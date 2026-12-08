@@ -11,6 +11,7 @@ import { songIsSharePublic } from '@/lib/songs/shareCard';
 import {
   ANONYMOUS_PLAY_HOUR_MAX,
   ANONYMOUS_PLAY_HOUR_MS,
+  clientCommentFunnelError,
   clientCreateFunnelError,
   isClientFunnelEvent,
   isPlayRateLimited,
@@ -156,8 +157,10 @@ function anonymousActor(visitorId: string): string {
 
 /**
  * POST /api/funnel
- * Signed-in client events: play, song_shared, create_started, face_set,
- * and create_submitted. face_set requires method upload or generate.
+ * Signed-in client events: play, song_shared, comment_posted,
+ * comment_reported, create_started, face_set, and create_submitted.
+ * face_set requires method upload or generate.
+ * comment_posted and comment_reported require songId and store only that id.
  * An unauthenticated body may only be a share-page play:
  * `{ event: 'play', songId, visitorId, source: 'share_page' }`.
  * play is limited to one per song per 30s. Anonymous plays are also
@@ -238,6 +241,11 @@ export async function POST(request: NextRequest) {
     if (createError) {
       return noStoreJson({ error: createError }, 400);
     }
+    const commentError = clientCommentFunnelError(event, { songId: parsed.data.songId });
+    if (commentError) {
+      return noStoreJson({ error: commentError }, 400);
+    }
+    const commentEvent = event === 'comment_posted' || event === 'comment_reported';
     if (event === 'play' && isPlayRateLimited(recentPlays, uid, parsed.data.songId, now)) {
       return noStoreJson({ ok: true });
     }
@@ -246,12 +254,16 @@ export async function POST(request: NextRequest) {
       await trackFunnelEvent(
         uid,
         event,
-        sanitizeFunnelProps({
-          songId: parsed.data.songId,
-          artistId: parsed.data.artistId,
-          ...(event === 'face_set' ? { method: parsed.data.method } : {}),
-          ...(event === 'create_submitted' ? { face: parsed.data.face } : {}),
-        }),
+        sanitizeFunnelProps(
+          commentEvent
+            ? { songId: parsed.data.songId }
+            : {
+                songId: parsed.data.songId,
+                artistId: parsed.data.artistId,
+                ...(event === 'face_set' ? { method: parsed.data.method } : {}),
+                ...(event === 'create_submitted' ? { face: parsed.data.face } : {}),
+              }
+        ),
         platform,
         event === 'play' && parsed.data.source === SHARE_PAGE_SOURCE ? SHARE_PAGE_SOURCE : undefined
       );
