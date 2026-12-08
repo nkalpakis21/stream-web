@@ -7,6 +7,7 @@ import {
   REPORT_THANKS,
   REPORTED_COMMENTS_MAX,
   blockConfirmCopy,
+  commentFocusAfterHide,
   commentMenuShowsModeration,
   commentMoreOptionsLabel,
   isHiddenComment,
@@ -76,6 +77,13 @@ describe('comment visibility', () => {
     assert.equal(commentMenuShowsModeration('me', 'ada', true), false);
     assert.equal(commentMenuShowsModeration('me', 'ada', false), true);
     assert.equal(commentMenuShowsModeration('me', '', false), false);
+  });
+
+  it('moves focus to the next comment, then the previous, then the heading', () => {
+    assert.deepEqual(commentFocusAfterHide('b', ['a', 'b', 'c']), { commentId: 'c' });
+    assert.deepEqual(commentFocusAfterHide('c', ['a', 'b', 'c']), { commentId: 'b' });
+    assert.deepEqual(commentFocusAfterHide('only', ['only']), { container: true });
+    assert.deepEqual(commentFocusAfterHide('gone', ['a']), { commentId: 'a' });
   });
 });
 

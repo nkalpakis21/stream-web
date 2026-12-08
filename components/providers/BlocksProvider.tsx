@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from '@/components/providers/AuthProvider';
 import { blockTargetAllowed, nextBlockedUids } from '@/lib/safety/blockList';
 import { subscribeBlockedUids, writeBlockedUids } from '@/lib/safety/blocks';
+import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
 
 type BlocksContextValue = {
   blockedUids: ReadonlySet<string>;
@@ -81,6 +82,16 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
         else pending.current.remove.delete(targetUid);
         const revert = action === 'block' ? 'unblock' : 'block';
         publish(nextBlockedUids(listRef.current, targetUid, revert));
+        if (error instanceof BlockWriteTimeoutError && action === 'block') {
+          void error.late.then(
+            () => {
+              pending.current.remove.delete(targetUid);
+              pending.current.add.add(targetUid);
+              publish(nextBlockedUids(listRef.current, targetUid, 'block'));
+            },
+            () => undefined
+          );
+        }
         throw error;
       }
     },

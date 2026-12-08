@@ -32,11 +32,13 @@ function focusableItems(root: HTMLElement): HTMLElement[] {
 }
 
 export function CommentMoreButton({
+  commentId,
   authorName,
   pending,
   expanded,
   onPress,
 }: {
+  commentId?: string;
   authorName: string;
   pending: boolean;
   expanded: boolean;
@@ -47,6 +49,7 @@ export function CommentMoreButton({
       type="button"
       className="comment-more"
       data-comment-more=""
+      data-comment-id={commentId}
       aria-label={commentMoreOptionsLabel(pending ? null : authorName)}
       aria-haspopup="menu"
       aria-expanded={expanded}

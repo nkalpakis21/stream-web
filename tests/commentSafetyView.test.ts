@@ -108,8 +108,16 @@ describe('comment safety view', () => {
     assert.match(css, /height:\s*100dvh/);
     assert.match(css, /max-height:[^;]*100dvh/);
     assert.match(css, /padding-bottom:[^;]*env\(safe-area-inset-bottom\)/);
-    assert.match(css, /accent-color:\s*#e8e6f2/i);
-    assert.match(css, /\.comment-safety-note:focus-visible\s*\{[^}]*outline:\s*2px solid #e8e6f2/i);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*appearance:\s*none/);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*width:\s*20px/);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*height:\s*20px/);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*border:\s*1\.5px solid #8b8896/i);
+    assert.match(css, /\.comment-safety-reason input\s*\{[^}]*background:\s*#1c1c28/i);
+    assert.match(css, /\.comment-safety-reason input:checked\s*\{[^}]*border:\s*6px solid #e8e6f2/i);
+    assert.doesNotMatch(css, /accent-color/);
+    assert.match(css, /\.comment-safety-row:focus-visible[\s\S]*\.comment-safety-note:focus-visible\s*\{[^}]*outline:\s*2px solid #e8e6f2/i);
+    assert.match(css, /\.comment-safety-submit:focus-visible/);
     assert.match(css, /\.comment-safety-question\s*\{[^}]*color:\s*#f5f4f8/i);
   });
 });

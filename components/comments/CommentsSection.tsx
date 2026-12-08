@@ -118,7 +118,9 @@ function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
     <div className="mt-12 border-t border-border pt-8">
       <div className="flex items-center gap-2 mb-6">
         <MessageSquare className="w-5 h-5 text-muted-foreground" />
-        <h2 className="text-2xl font-bold">Comments</h2>
+        <h2 id="comments-heading" tabIndex={-1} className="text-2xl font-bold">
+          Comments
+        </h2>
         {liveCount > 0 && (
           <span className="text-sm text-muted-foreground">({liveCount})</span>
         )}

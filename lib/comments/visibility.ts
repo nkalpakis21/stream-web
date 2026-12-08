@@ -50,6 +50,22 @@ export function blockConfirmCopy(name: string | null | undefined): string {
 }
 
 /** VoiceOver / aria name for the ••• control. Pending names omit the author. */
+/**
+ * After a reported comment leaves the list, focus the next •••, then the
+ * previous one, then the comments heading when nothing else remains.
+ */
+export function commentFocusAfterHide(
+  hiddenId: string,
+  orderedIds: readonly string[]
+): { commentId: string } | { container: true } {
+  const index = orderedIds.indexOf(hiddenId);
+  if (index >= 0 && orderedIds[index + 1]) return { commentId: orderedIds[index + 1] };
+  if (index > 0) return { commentId: orderedIds[index - 1] };
+  const other = orderedIds.find(id => id !== hiddenId);
+  if (other) return { commentId: other };
+  return { container: true };
+}
+
 export function commentMoreOptionsLabel(name: string | null | undefined): string {
   const who = name?.trim();
   if (!who) return 'More options';

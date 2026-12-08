@@ -7,7 +7,7 @@ import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { BLOCKED_UIDS_MAX, COLLECTIONS } from '@/lib/firebase/collections';
 import { db } from '@/lib/firebase/config';
 import { blockedCreatorIds } from '@/lib/safety/blockList';
-import { BLOCK_WRITE_TIMEOUT_MS, promiseWithTimeout } from '@/lib/safety/timeout';
+import { BLOCK_WRITE_TIMEOUT_MS, rejectOnTimeout } from '@/lib/safety/timeout';
 
 export { blockedCreatorIds, blockTargetAllowed, nextBlockedUids } from '@/lib/safety/blockList';
 
@@ -38,7 +38,7 @@ export async function writeBlockedUids(uid: string, blockedUids: string[]): Prom
   if (blockedUids.length > BLOCKED_UIDS_MAX) {
     throw new Error('Too many blocked users.');
   }
-  await promiseWithTimeout(
+  await rejectOnTimeout(
     setDoc(
       blocksRef(uid),
       {

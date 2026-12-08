@@ -130,6 +130,7 @@ export function CommentThread({
     const name = namePending ? '' : commentAuthorName(displayName);
     return (
       <CommentMoreButton
+        commentId={row.id}
         authorName={name}
         pending={namePending || !name}
         expanded={safety.menuCommentId === row.id}

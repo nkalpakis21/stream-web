@@ -8,6 +8,7 @@ import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
 import { authHref } from '@/lib/auth/returnTo';
 import {
   BLOCK_FAILED_COPY,
+  commentFocusAfterHide,
   loadReportedCommentIds,
   rememberReportedComment,
   reportFailureCopy,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/comments/visibility';
 import type { ReportReason } from '@/lib/safety/reportPayload';
 import { ReportSubmitError, submitCommentReport } from '@/lib/safety/submitReport';
-import { REPORT_FETCH_TIMEOUT_MS } from '@/lib/safety/timeout';
+import { BlockWriteTimeoutError, REPORT_FETCH_TIMEOUT_MS } from '@/lib/safety/timeout';
 import { CommentSafetyView, type CommentSafetyStep } from '@/components/comments/CommentSafetyView';
 
 export type CommentSafetyTarget = {
@@ -66,6 +67,7 @@ export function CommentSafetyProvider({
   const generation = useRef(0);
   const reportAbort = useRef<AbortController | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const focusAfterReport = useRef<{ commentId: string } | { container: true } | null>(null);
   const open = session != null;
 
   useEffect(() => {
@@ -95,10 +97,26 @@ export function CommentSafetyProvider({
   const reportedIds = useMemo(() => new Set(reported), [reported]);
 
   const restoreFocus = useCallback(() => {
+    const afterReport = focusAfterReport.current;
+    focusAfterReport.current = null;
     const back = returnFocus.current;
     returnFocus.current = null;
-    if (!back || !document.contains(back)) return;
-    requestAnimationFrame(() => back.focus());
+    requestAnimationFrame(() => {
+      if (afterReport && 'commentId' in afterReport) {
+        const button = document.querySelector<HTMLElement>(
+          `[data-comment-more][data-comment-id="${CSS.escape(afterReport.commentId)}"]`
+        );
+        if (button) {
+          button.focus();
+          return;
+        }
+      }
+      if (afterReport) {
+        document.getElementById('comments-heading')?.focus();
+        return;
+      }
+      if (back && document.contains(back)) back.focus();
+    });
   }, []);
 
   const openMenu = useCallback((target: CommentSafetyTarget) => {
@@ -164,15 +182,16 @@ export function CommentSafetyProvider({
     const reporter = user;
     const ticket = generation.current + 1;
     generation.current = ticket;
-    const controller = new AbortController();
-    reportAbort.current = controller;
-    const timer = setTimeout(() => controller.abort(), REPORT_FETCH_TIMEOUT_MS);
     setBusy(true);
     applyError('submit-report');
     void (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const token = await reporter.getIdToken();
         if (generation.current !== ticket) return;
+        const controller = new AbortController();
+        reportAbort.current = controller;
+        timer = setTimeout(() => controller.abort(), REPORT_FETCH_TIMEOUT_MS);
         await submitCommentReport(
           token,
           {
@@ -184,6 +203,10 @@ export function CommentSafetyProvider({
           controller.signal
         );
         if (generation.current !== ticket) return;
+        const orderedIds = [...document.querySelectorAll<HTMLElement>('[data-comment-more]')]
+          .map(button => button.getAttribute('data-comment-id') ?? '')
+          .filter(id => id.length > 0);
+        focusAfterReport.current = commentFocusAfterHide(current.target.commentId, orderedIds);
         setReported(ids => {
           const next = rememberReportedComment(ids, current.target.commentId);
           saveReportedCommentIds(window.localStorage, reporter.uid, next);
@@ -207,7 +230,7 @@ export function CommentSafetyProvider({
             : active
         );
       } finally {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
       }
     })();
   };
@@ -226,12 +249,20 @@ export function CommentSafetyProvider({
         setSession(null);
         restoreFocus();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (generation.current !== ticket) return;
         setBusy(false);
         setSession(active =>
           active ? { ...active, step: 'block', error: BLOCK_FAILED_COPY } : active
         );
+        if (error instanceof BlockWriteTimeoutError) {
+          void error.late.then(() => {
+            if (generation.current !== ticket) return;
+            setBusy(false);
+            setSession(null);
+            restoreFocus();
+          }, () => undefined);
+        }
       });
   };
 
