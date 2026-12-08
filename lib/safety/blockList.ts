@@ -17,6 +17,46 @@ export function blockTargetAllowed(selfUid: string, targetUid: string | null | u
   return targetUid !== selfUid;
 }
 
+/**
+ * A timed-out block stays in the list until the write itself fails.
+ * `timeout` and `late-resolve` keep the author hidden. `late-reject` removes them.
+ */
+export function nextBlockedAfterTimeout(input: {
+  blocked: readonly string[];
+  targetUid: string;
+  outcome: 'timeout' | 'late-resolve' | 'late-reject';
+}): string[] {
+  if (input.outcome === 'late-reject') {
+    return input.blocked.filter(id => id !== input.targetUid);
+  }
+  if (!input.targetUid || input.blocked.includes(input.targetUid)) return [...input.blocked];
+  return [...input.blocked, input.targetUid];
+}
+
+/**
+ * Optimistic list, the list while the late write is still pending, then the
+ * list after that write resolves or rejects. The resolve path never drops
+ * the author.
+ */
+export function blockTimeoutFrames(
+  before: readonly string[],
+  targetUid: string,
+  late: 'resolved' | 'rejected'
+): string[][] {
+  const optimistic = nextBlockedUids(before, targetUid, 'block');
+  const pending = nextBlockedAfterTimeout({
+    blocked: optimistic,
+    targetUid,
+    outcome: 'timeout',
+  });
+  const end = nextBlockedAfterTimeout({
+    blocked: pending,
+    targetUid,
+    outcome: late === 'resolved' ? 'late-resolve' : 'late-reject',
+  });
+  return [optimistic, pending, end];
+}
+
 /** Next `blocks/{uid}.blockedUids` array after a local block or unblock. */
 export function nextBlockedUids(
   current: readonly string[],

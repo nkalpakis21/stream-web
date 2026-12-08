@@ -80,10 +80,19 @@ describe('comment visibility', () => {
   });
 
   it('moves focus to the next comment, then the previous, then the heading', () => {
-    assert.deepEqual(commentFocusAfterHide('b', ['a', 'b', 'c']), { commentId: 'c' });
-    assert.deepEqual(commentFocusAfterHide('c', ['a', 'b', 'c']), { commentId: 'b' });
-    assert.deepEqual(commentFocusAfterHide('only', ['only']), { container: true });
-    assert.deepEqual(commentFocusAfterHide('gone', ['a']), { commentId: 'a' });
+    assert.deepEqual(commentFocusAfterHide('b', ['a', 'b', 'c'], ['a', 'c']), { commentId: 'c' });
+    assert.deepEqual(commentFocusAfterHide('c', ['a', 'b', 'c'], ['a', 'b']), { commentId: 'b' });
+    assert.deepEqual(commentFocusAfterHide('only', ['only'], []), { container: true });
+    assert.deepEqual(commentFocusAfterHide('gone', ['a'], ['a']), { commentId: 'a' });
+  });
+
+  it('skips replies hidden with a reported parent and focuses the comment below', () => {
+    const before = ['parent', 'reply-1', 'reply-2', 'below', 'later'];
+    const after = ['below', 'later'];
+    assert.deepEqual(commentFocusAfterHide('parent', before, after), { commentId: 'below' });
+    assert.deepEqual(commentFocusAfterHide('later', before, ['parent', 'reply-1']), {
+      commentId: 'reply-1',
+    });
   });
 });
 

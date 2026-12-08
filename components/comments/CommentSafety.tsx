@@ -8,6 +8,7 @@ import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
 import { authHref } from '@/lib/auth/returnTo';
 import {
   BLOCK_FAILED_COPY,
+  STILL_BLOCKING_COPY,
   commentFocusAfterHide,
   loadReportedCommentIds,
   rememberReportedComment,
@@ -33,6 +34,7 @@ type SafetySession = {
   step: CommentSafetyStep;
   target: CommentSafetyTarget;
   error: string | null;
+  pending: string | null;
 };
 
 type CommentSafetyContextValue = {
@@ -67,7 +69,7 @@ export function CommentSafetyProvider({
   const generation = useRef(0);
   const reportAbort = useRef<AbortController | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const focusAfterReport = useRef<{ commentId: string } | { container: true } | null>(null);
+  const focusAfterReport = useRef<{ hiddenId: string; beforeIds: string[] } | null>(null);
   const open = session != null;
 
   useEffect(() => {
@@ -102,17 +104,28 @@ export function CommentSafetyProvider({
     const back = returnFocus.current;
     returnFocus.current = null;
     requestAnimationFrame(() => {
-      if (afterReport && 'commentId' in afterReport) {
-        const button = document.querySelector<HTMLElement>(
-          `[data-comment-more][data-comment-id="${CSS.escape(afterReport.commentId)}"]`
-        );
-        if (button) {
-          button.focus();
-          return;
-        }
-      }
       if (afterReport) {
-        document.getElementById('comments-heading')?.focus();
+        const heading = document.getElementById('comments-heading');
+        const section = heading?.closest('[data-comments-section]') ?? document;
+        const buttons = [...section.querySelectorAll<HTMLElement>('[data-comment-more]')];
+        const afterIds = buttons
+          .map(button => button.getAttribute('data-comment-id') ?? '')
+          .filter(id => id.length > 0);
+        const decision = commentFocusAfterHide(
+          afterReport.hiddenId,
+          afterReport.beforeIds,
+          afterIds
+        );
+        if ('commentId' in decision) {
+          const button = buttons.find(
+            item => item.getAttribute('data-comment-id') === decision.commentId
+          );
+          if (button) {
+            button.focus();
+            return;
+          }
+        }
+        heading?.focus();
         return;
       }
       if (back && document.contains(back)) back.focus();
@@ -133,7 +146,7 @@ export function CommentSafetyProvider({
     setReason(null);
     setNote('');
     setBusy(false);
-    setSession({ step: 'menu', target, error: safetyErrorAfter('open-menu') });
+    setSession({ step: 'menu', target, error: safetyErrorAfter('open-menu'), pending: null });
   }, []);
 
   const isTopLevelVisible = useCallback(
@@ -203,10 +216,12 @@ export function CommentSafetyProvider({
           controller.signal
         );
         if (generation.current !== ticket) return;
-        const orderedIds = [...document.querySelectorAll<HTMLElement>('[data-comment-more]')]
+        const heading = document.getElementById('comments-heading');
+        const section = heading?.closest('[data-comments-section]') ?? document;
+        const beforeIds = [...section.querySelectorAll<HTMLElement>('[data-comment-more]')]
           .map(button => button.getAttribute('data-comment-id') ?? '')
           .filter(id => id.length > 0);
-        focusAfterReport.current = commentFocusAfterHide(current.target.commentId, orderedIds);
+        focusAfterReport.current = { hiddenId: current.target.commentId, beforeIds };
         setReported(ids => {
           const next = rememberReportedComment(ids, current.target.commentId);
           saveReportedCommentIds(window.localStorage, reporter.uid, next);
@@ -219,14 +234,14 @@ export function CommentSafetyProvider({
         setReason(null);
         setNote('');
         setBusy(false);
-        setSession({ step: 'thanks', target: current.target, error: null });
+        setSession({ step: 'thanks', target: current.target, error: null, pending: null });
       } catch (error) {
         if (generation.current !== ticket) return;
         const status = error instanceof ReportSubmitError ? error.status : undefined;
         setBusy(false);
         setSession(active =>
           active && active.target.commentId === current.target.commentId
-            ? { ...active, step: 'report', error: reportFailureCopy(status) }
+            ? { ...active, step: 'report', error: reportFailureCopy(status), pending: null }
             : active
         );
       } finally {
@@ -251,18 +266,36 @@ export function CommentSafetyProvider({
       })
       .catch((error: unknown) => {
         if (generation.current !== ticket) return;
+        if (error instanceof BlockWriteTimeoutError) {
+          setBusy(false);
+          setSession(active =>
+            active
+              ? { ...active, step: 'block', error: null, pending: STILL_BLOCKING_COPY }
+              : active
+          );
+          void error.late.then(
+            () => {
+              if (generation.current !== ticket) return;
+              setBusy(false);
+              setSession(null);
+              restoreFocus();
+            },
+            () => {
+              if (generation.current !== ticket) return;
+              setBusy(false);
+              setSession(active =>
+                active
+                  ? { ...active, step: 'block', error: BLOCK_FAILED_COPY, pending: null }
+                  : active
+              );
+            }
+          );
+          return;
+        }
         setBusy(false);
         setSession(active =>
-          active ? { ...active, step: 'block', error: BLOCK_FAILED_COPY } : active
+          active ? { ...active, step: 'block', error: BLOCK_FAILED_COPY, pending: null } : active
         );
-        if (error instanceof BlockWriteTimeoutError) {
-          void error.late.then(() => {
-            if (generation.current !== ticket) return;
-            setBusy(false);
-            setSession(null);
-            restoreFocus();
-          }, () => undefined);
-        }
       });
   };
 
@@ -276,6 +309,7 @@ export function CommentSafetyProvider({
           reason={reason}
           note={note}
           error={session.error}
+          pending={session.pending}
           busy={busy}
           onDismiss={dismiss}
           onReport={() => {
@@ -284,7 +318,9 @@ export function CommentSafetyProvider({
               return;
             }
             setSession(current =>
-              current ? { ...current, step: 'report', error: safetyErrorAfter('open-menu') } : current
+              current
+                ? { ...current, step: 'report', error: safetyErrorAfter('open-menu'), pending: null }
+                : current
             );
           }}
           onAskBlock={() => {
@@ -293,7 +329,9 @@ export function CommentSafetyProvider({
               return;
             }
             setSession(current =>
-              current ? { ...current, step: 'block', error: safetyErrorAfter('open-menu') } : current
+              current
+                ? { ...current, step: 'block', error: safetyErrorAfter('open-menu'), pending: null }
+                : current
             );
           }}
           onConfirmBlock={confirmBlock}

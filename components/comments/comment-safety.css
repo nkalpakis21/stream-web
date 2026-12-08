@@ -171,11 +171,20 @@
   color: #8b8896;
 }
 
-.comment-safety-error {
+.comment-safety-error,
+.comment-safety-pending {
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 18px;
+  text-align: center;
+}
+
+.comment-safety-error {
   color: #ff4d6a;
+}
+
+.comment-safety-pending {
+  color: #8b8896;
 }
 
 .comment-safety-submit {

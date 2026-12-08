@@ -11,6 +11,7 @@ export const REPORT_THANKS = "Thanks. We'll review this within 24 hours.";
 export const REPORT_FAILED_COPY = "Couldn't send that report. Try again.";
 export const REPORT_RATE_LIMIT_COPY = "You've sent a lot of reports. Try again in a bit.";
 export const BLOCK_FAILED_COPY = "Couldn't block. Try again.";
+export const STILL_BLOCKING_COPY = 'Still blocking…';
 export const REPORT_COMMENT_TITLE = 'Report this comment';
 export const REPORT_SUBMIT_LABEL = 'Submit report';
 export const REPORT_SENDING_LABEL = 'Sending…';
@@ -49,19 +50,31 @@ export function blockConfirmCopy(name: string | null | undefined): string {
   return `Block ${who}? ${COMMENT_BLOCK_BODY}`;
 }
 
-/** VoiceOver / aria name for the ••• control. Pending names omit the author. */
 /**
- * After a reported comment leaves the list, focus the next •••, then the
- * previous one, then the comments heading when nothing else remains.
+ * After the reported comment has left the DOM, pick a ••• that is still
+ * rendered. `beforeIds` is the button order before the hide. `afterIds` is
+ * the order after it. Replies that disappeared with the parent are skipped.
+ * Next remaining button after that position, then the previous one, then
+ * the comments heading.
  */
 export function commentFocusAfterHide(
   hiddenId: string,
-  orderedIds: readonly string[]
+  beforeIds: readonly string[],
+  afterIds: readonly string[]
 ): { commentId: string } | { container: true } {
-  const index = orderedIds.indexOf(hiddenId);
-  if (index >= 0 && orderedIds[index + 1]) return { commentId: orderedIds[index + 1] };
-  if (index > 0) return { commentId: orderedIds[index - 1] };
-  const other = orderedIds.find(id => id !== hiddenId);
+  const still = new Set(afterIds);
+  const index = beforeIds.indexOf(hiddenId);
+  if (index >= 0) {
+    for (let i = index + 1; i < beforeIds.length; i += 1) {
+      const id = beforeIds[i];
+      if (id !== hiddenId && still.has(id)) return { commentId: id };
+    }
+    for (let i = index - 1; i >= 0; i -= 1) {
+      const id = beforeIds[i];
+      if (id !== hiddenId && still.has(id)) return { commentId: id };
+    }
+  }
+  const other = afterIds.find(id => id !== hiddenId);
   if (other) return { commentId: other };
   return { container: true };
 }

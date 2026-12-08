@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { blockTargetAllowed, nextBlockedUids } from '@/lib/safety/blockList';
+import { blockTargetAllowed, nextBlockedAfterTimeout, nextBlockedUids } from '@/lib/safety/blockList';
 import { subscribeBlockedUids, writeBlockedUids } from '@/lib/safety/blocks';
 import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
 
@@ -78,20 +78,41 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
       try {
         await enqueueWrite(self);
       } catch (error) {
+        if (error instanceof BlockWriteTimeoutError && action === 'block') {
+          publish(
+            nextBlockedAfterTimeout({
+              blocked: listRef.current,
+              targetUid,
+              outcome: 'timeout',
+            })
+          );
+          void error.late.then(
+            () => {
+              publish(
+                nextBlockedAfterTimeout({
+                  blocked: listRef.current,
+                  targetUid,
+                  outcome: 'late-resolve',
+                })
+              );
+            },
+            () => {
+              pending.current.add.delete(targetUid);
+              publish(
+                nextBlockedAfterTimeout({
+                  blocked: listRef.current,
+                  targetUid,
+                  outcome: 'late-reject',
+                })
+              );
+            }
+          );
+          throw error;
+        }
         if (action === 'block') pending.current.add.delete(targetUid);
         else pending.current.remove.delete(targetUid);
         const revert = action === 'block' ? 'unblock' : 'block';
         publish(nextBlockedUids(listRef.current, targetUid, revert));
-        if (error instanceof BlockWriteTimeoutError && action === 'block') {
-          void error.late.then(
-            () => {
-              pending.current.remove.delete(targetUid);
-              pending.current.add.add(targetUid);
-              publish(nextBlockedUids(listRef.current, targetUid, 'block'));
-            },
-            () => undefined
-          );
-        }
         throw error;
       }
     },

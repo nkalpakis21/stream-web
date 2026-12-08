@@ -65,6 +65,12 @@ describe('comment safety view', () => {
   it('confirms a block with the iOS sentence and shows the report form', () => {
     const block = view('block');
     assert.match(block, /Block Ada\? You won&#x27;t see their comments\./);
+    const waiting = view('block', { pending: 'Still blocking…' });
+    assert.match(waiting, /data-safety-pending=""/);
+    assert.match(waiting, /Still blocking…/);
+    assert.match(waiting, /comment-safety-pending/);
+    assert.doesNotMatch(waiting, /data-safety-error=""/);
+    assert.match(css, /\.comment-safety-pending\s*\{[^}]*color:\s*#8b8896/i);
     assert.match(block, /comment-safety-question/);
     assert.match(block, /comment-safety-danger[^>]*>Block</);
     assert.doesNotMatch(block, /disabled=""/);

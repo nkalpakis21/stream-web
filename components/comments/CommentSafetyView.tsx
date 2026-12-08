@@ -66,6 +66,7 @@ export function CommentSafetyView({
   reason,
   note,
   error,
+  pending = null,
   busy,
   onDismiss,
   onReport,
@@ -80,6 +81,7 @@ export function CommentSafetyView({
   reason: ReportReason | null;
   note: string;
   error: string | null;
+  pending?: string | null;
   busy: boolean;
   onDismiss: () => void;
   onReport: () => void;
@@ -182,7 +184,11 @@ export function CommentSafetyView({
             <p id={titleId} className="comment-safety-question">
               {blockConfirmCopy(authorName)}
             </p>
-            {error ? (
+            {pending ? (
+              <p className="comment-safety-pending" data-safety-pending="">
+                {pending}
+              </p>
+            ) : error ? (
               <p className="comment-safety-error" role="alert" data-safety-error="">
                 {error}
               </p>
