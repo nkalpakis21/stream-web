@@ -206,6 +206,9 @@ describe('trackFunnelEvent', () => {
     assert.equal(clientCommentFunnelError('comment_reported', { songId: '  ' }), 'Invalid funnel event');
     assert.equal(clientCommentFunnelError('comment_posted', { songId: 'song-1' }), null);
     assert.equal(clientCommentFunnelError('comment_reported', { songId: 'song-1' }), null);
+    assert.equal(clientCommentFunnelError('comment_reported', { artistId: 'artist-1' }), null);
+    assert.equal(clientCommentFunnelError('comment_reported', {}), 'Invalid funnel event');
+    assert.equal(clientCommentFunnelError('comment_posted', { artistId: 'artist-1' }), 'Invalid funnel event');
     assert.equal(clientCommentFunnelError('song_shared', {}), null);
     assert.equal(clientCommentFunnelError('play', {}), null);
   });

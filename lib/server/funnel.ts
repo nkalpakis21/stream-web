@@ -303,19 +303,34 @@ export function clientCreateFunnelError(
   return null;
 }
 
+function trimmedId(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /**
- * comment_posted and comment_reported require a song id.
- * They carry no other prop. The route drops anything else.
+ * comment_posted requires a song id.
+ * comment_reported requires a song id or an artist id. A song id wins when
+ * both are present, so an iOS song report that also sends artistId stays a
+ * song report. The route drops every other prop.
  */
 export function clientCommentFunnelError(
   event: string,
-  input: { songId?: unknown }
+  input: { songId?: unknown; artistId?: unknown }
 ): string | null {
   if (event !== 'comment_posted' && event !== 'comment_reported') return null;
-  if (typeof input.songId !== 'string' || input.songId.trim().length === 0) {
-    return 'Invalid funnel event';
-  }
-  return null;
+  if (trimmedId(input.songId)) return null;
+  if (event === 'comment_reported' && trimmedId(input.artistId)) return null;
+  return 'Invalid funnel event';
+}
+
+/** Props stored for a comment event. Song id wins over artist id. */
+export function commentEventProps(input: {
+  songId?: string | null;
+  artistId?: string | null;
+}): { songId: string } | { artistId: string } {
+  const songId = trimmedId(input.songId);
+  if (songId) return { songId };
+  return { artistId: trimmedId(input.artistId) };
 }
 
 export function shouldRecordSignedUp(creationTimeMs: number, nowMs: number): boolean {

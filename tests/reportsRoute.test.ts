@@ -353,6 +353,66 @@ describe('POST /api/reports', () => {
     assert.equal(stored.data.songId, 'song-9');
     assert.equal(stored.data.targetOwnerId, 'author-9');
     assert.equal(Object.hasOwn(stored.data, 'content'), false);
+    assert.equal(Object.hasOwn(stored.data, 'artistId'), false);
+  });
+
+  it('stores an artist comment report with artistId and no songId', async () => {
+    const memory = createMemoryAdminDb();
+    await memory.seed(COLLECTIONS.comments, 'comment-2', {
+      authorId: 'author-2',
+      targetType: 'artist',
+      targetId: 'artist-2',
+      deletedAt: null,
+    });
+    setAdminDbForTests(memory.db);
+    setReportAuthForTests(async () => ({ uid: UID }));
+
+    const response = await POST(
+      postReport(
+        {
+          targetType: 'comment',
+          artistId: 'artist-2',
+          commentId: 'comment-2',
+          reason: 'spam_scam',
+          note: '  bought followers  ',
+        },
+        'Bearer token-1'
+      )
+    );
+    assert.equal(response.status, 201);
+    const stored = memory.list(COLLECTIONS.reports)[0];
+    assert.equal(stored.data.targetId, 'comment-2');
+    assert.equal(stored.data.artistId, 'artist-2');
+    assert.equal(stored.data.targetOwnerId, 'author-2');
+    assert.equal(stored.data.note, 'bought followers');
+    assert.equal(Object.hasOwn(stored.data, 'songId'), false);
+
+    const both = await POST(
+      postReport(
+        {
+          targetType: 'comment',
+          artistId: 'artist-2',
+          songId: 'song-9',
+          commentId: 'comment-2',
+          reason: 'other',
+        },
+        'Bearer token-1'
+      )
+    );
+    assert.equal(both.status, 400);
+    const wrongParent = await POST(
+      postReport(
+        {
+          targetType: 'comment',
+          artistId: 'artist-9',
+          commentId: 'comment-2',
+          reason: 'other',
+        },
+        'Bearer token-1'
+      )
+    );
+    assert.equal(wrongParent.status, 404);
+    assert.equal(memory.list(COLLECTIONS.reports).length, 1);
   });
 
   it('returns 404 when the comment is not on that song and does not count the attempt', async () => {

@@ -7,7 +7,11 @@ import { CommentActions } from './CommentActions';
 import { DeletedCommentLine } from './DeletedCommentLine';
 import { CommentAuthor } from './CommentAuthor';
 import { CommentTimestamp } from './CommentTimestamp';
+import { CommentMoreButton } from './CommentSafetyView';
+import { useCommentSafety } from './CommentSafety';
 import { getReplies } from '@/lib/services/comments';
+import { commentAuthorName } from '@/lib/comments/author';
+import { commentMenuShowsModeration, visibleThread } from '@/lib/comments/visibility';
 import type { CommentDeleteOutcome } from '@/lib/comments/live';
 import { useUserDisplayName, useUsersDisplayNames } from '@/hooks/useUserDisplayName';
 import type { CommentDocument } from '@/types/firestore';
@@ -40,6 +44,7 @@ export function CommentThread({
   onLiveCommentsChanged,
 }: CommentThreadProps) {
   const { user } = useAuth();
+  const safety = useCommentSafety();
   const pathname = usePathname();
   const now = Date.now();
   const [replies, setReplies] = useState<SerializedCommentDocument[]>([]);
@@ -105,9 +110,40 @@ export function CommentThread({
     setReplies(prev => prev.map(r => r.id === updatedReply.id ? updatedReply : r));
   };
 
-  if (comment.deleted && repliesLoaded && replies.length === 0) {
-    return null;
-  }
+  const decision = visibleThread(
+    comment,
+    replies,
+    repliesLoaded,
+    safety.blockedUids,
+    safety.reportedIds,
+    comment.replyCount
+  );
+  if (!decision) return null;
+  const shownReplies = decision.replies;
+
+  const moreButton = (
+    row: { id: string; authorId: string; deleted?: boolean },
+    displayName: string | null,
+    namePending: boolean
+  ) => {
+    if (!commentMenuShowsModeration(user?.uid, row.authorId, row.deleted === true)) return null;
+    const name = namePending ? '' : commentAuthorName(displayName);
+    return (
+      <CommentMoreButton
+        commentId={row.id}
+        authorName={name}
+        pending={namePending || !name}
+        expanded={safety.menuCommentId === row.id}
+        onPress={() =>
+          safety.openMenu({
+            commentId: row.id,
+            authorId: row.authorId,
+            authorName: name,
+          })
+        }
+      />
+    );
+  };
 
   return (
     <div className="border-b border-border pb-6 last:border-b-0">
@@ -122,12 +158,14 @@ export function CommentThread({
                   <CommentAuthor displayName={authorDisplayName} loading={authorLoading} />
                   <CommentTimestamp createdAt={comment.createdAt} now={now} />
                 </div>
-                {user && user.uid === comment.authorId && (
+                {user && user.uid === comment.authorId ? (
                   <CommentActions
                     comment={comment}
                     onCommentDeleted={onCommentDeleted}
                     onCommentUpdated={onCommentUpdated}
                   />
+                ) : (
+                  moreButton(comment, authorDisplayName, authorLoading && !authorDisplayName?.trim())
                 )}
               </div>
               <p className="text-sm text-foreground whitespace-pre-wrap break-words mb-3">
@@ -150,12 +188,12 @@ export function CommentThread({
                 <Reply className="w-3 h-3" />
                 Reply
               </button>
-              {replies.length > 0 && (
+              {shownReplies.length > 0 && (
                 <button
                   onClick={loadReplies}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
+                  {shownReplies.length} {shownReplies.length === 1 ? 'reply' : 'replies'}
                 </button>
               )}
             </div>
@@ -181,9 +219,9 @@ export function CommentThread({
             </div>
           )}
 
-          {replies.length > 0 && (
+          {shownReplies.length > 0 && (
             <div className="mt-4 ml-4 pl-4 border-l-2 border-border space-y-4">
-              {replies.map(reply => {
+              {shownReplies.map(reply => {
                 if (reply.deleted) {
                   return (
                     <div key={reply.id} className="pb-4 last:pb-0">
@@ -192,23 +230,27 @@ export function CommentThread({
                   );
                 }
                 const replyAuthorName = replyDisplayNames.get(reply.authorId) ?? null;
+                const replyNamePending =
+                  replyNamesLoading && !replyDisplayNames.has(reply.authorId);
                 return (
                   <div key={reply.id} className="pb-4 last:pb-0">
                     <div className="flex items-start justify-between mb-1">
                       <div className="flex min-w-0 items-center">
                         <CommentAuthor
                           displayName={replyAuthorName}
-                          loading={replyNamesLoading && !replyDisplayNames.has(reply.authorId)}
+                          loading={replyNamePending}
                           nameClassName="font-medium text-xs"
                         />
                         <CommentTimestamp createdAt={reply.createdAt} now={now} />
                       </div>
-                    {user && user.uid === reply.authorId && (
+                    {user && user.uid === reply.authorId ? (
                       <CommentActions
                         comment={reply}
                         onCommentDeleted={handleReplyDeleted}
                         onCommentUpdated={handleReplyUpdated}
                       />
+                    ) : (
+                      moreButton(reply, replyAuthorName, replyNamePending)
                     )}
                   </div>
                     <p className="text-xs text-foreground whitespace-pre-wrap break-words">

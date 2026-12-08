@@ -204,6 +204,11 @@ describe('POST /api/funnel', () => {
     assert.equal(memory.list()[1]?.data.event, 'comment_reported');
     assert.equal(memory.list()[1]?.data.platform, 'ios');
     assert.deepEqual(memory.list()[1]?.data.props, { songId: 'song-2' });
+    const artistReport = await POST(
+      postFunnel({ event: 'comment_reported', artistId: 'artist-4' }, 'Bearer token', 'web')
+    );
+    assert.equal(artistReport.status, 200);
+    assert.deepEqual(memory.list()[3]?.data.props, { artistId: 'artist-4' });
     assert.equal(memory.list()[2]?.data.event, 'comment_posted');
     assert.equal(memory.list()[2]?.id.startsWith('auto-'), true);
 
@@ -212,7 +217,7 @@ describe('POST /api/funnel', () => {
     );
     assert.equal(unknown.status, 400);
     assert.equal((await unknown.json()).error, 'Invalid funnel event');
-    assert.equal(memory.list().length, 3);
+    assert.equal(memory.list().length, 4);
   });
 
   it('stores unknown when the platform header is missing or invalid', async () => {
