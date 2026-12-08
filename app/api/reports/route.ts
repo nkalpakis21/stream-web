@@ -7,9 +7,15 @@
  *   targetId: string,
  *   reason, note?
  * }
- * Body for a comment: {
+ * Body for a song comment: {
  *   targetType: 'comment',
  *   songId: string,
+ *   commentId: string,
+ *   reason, note?
+ * }
+ * Body for an artist comment: {
+ *   targetType: 'comment',
+ *   artistId: string,
  *   commentId: string,
  *   reason, note?
  * }
@@ -18,7 +24,7 @@
  * note is optional and at most 500 characters.
  *
  * reporterUid comes from the token. The target must exist or the response
- * is 404. A comment must be on that song; targetOwnerId is the author's uid.
+ * is 404. A comment must be on that song or artist; targetOwnerId is the author's uid.
  * 201 { id }. More than 20 reports from one user in an hour returns 429.
  */
 

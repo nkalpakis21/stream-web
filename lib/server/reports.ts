@@ -40,8 +40,10 @@ export type ReportInput = {
   targetId: string;
   reason: ReportReason;
   note?: string;
-  /** Present only for a comment. The comment must belong to this song. */
+  /** Song comment. The comment must belong to this song. */
   songId?: string;
+  /** Artist comment. The comment must belong to this artist. */
+  artistId?: string;
 };
 
 function readId(value: unknown, field: string): string {
@@ -83,16 +85,21 @@ export function parseReportRequest(body: unknown): ReportInput {
 
   const reason = record.reason as ReportReason;
   if (targetType === 'comment') {
-    const songId = readId(record.songId, 'songId');
     const commentId = readId(record.commentId, 'commentId');
     if (record.targetId != null && readId(record.targetId, 'targetId') !== commentId) {
       throw new HttpError(400, 'targetId does not match commentId');
     }
+    const songId = record.songId == null ? undefined : readId(record.songId, 'songId');
+    const artistId = record.artistId == null ? undefined : readId(record.artistId, 'artistId');
+    if ((songId && artistId) || (!songId && !artistId)) {
+      throw new HttpError(400, 'A comment report needs a songId or an artistId');
+    }
     return {
       targetType,
       targetId: commentId,
-      songId,
       reason,
+      ...(songId ? { songId } : {}),
+      ...(artistId ? { artistId } : {}),
       ...(note ? { note } : {}),
     };
   }
@@ -151,6 +158,7 @@ export type ReportAlert = {
   reason: ReportReason;
   targetOwnerId?: string;
   songId?: string;
+  artistId?: string;
 };
 
 /**
@@ -168,6 +176,7 @@ export function sendReportAlert(report: ReportAlert): void {
     reason: report.reason,
     targetOwnerId: report.targetOwnerId ?? null,
     songId: report.songId ?? null,
+    artistId: report.artistId ?? null,
     to: SUPPORT_EMAIL,
   });
 }
@@ -175,6 +184,7 @@ export function sendReportAlert(report: ReportAlert): void {
 type LocatedTarget = {
   targetOwnerId?: string;
   songId?: string;
+  artistId?: string;
 };
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -202,18 +212,25 @@ async function locateTarget(db: Firestore, input: ReportInput): Promise<LocatedT
   }
 
   const songId = input.songId;
-  if (!songId) throw new HttpError(400, 'songId is required');
+  const artistId = input.artistId;
+  if (!songId && !artistId) throw new HttpError(400, 'songId is required');
   const snap = await db.collection(COLLECTIONS.comments).doc(input.targetId).get();
   const data = snap.exists ? (snap.data() as Record<string, unknown>) : undefined;
   if (!snap.exists || isDeleted(data)) {
     throw new HttpError(404, 'Not found');
   }
-  if (data?.targetType !== 'song' || data.targetId !== songId) {
+  if (artistId) {
+    if (data?.targetType !== 'artist' || data.targetId !== artistId) {
+      throw new HttpError(404, 'Not found');
+    }
+  } else if (data?.targetType !== 'song' || data.targetId !== songId) {
     throw new HttpError(404, 'Not found');
   }
   const authorId = nonEmptyString(data.authorId);
   if (!authorId) throw new HttpError(404, 'Not found');
-  return { targetOwnerId: authorId, songId };
+  return artistId
+    ? { targetOwnerId: authorId, artistId }
+    : { targetOwnerId: authorId, songId };
 }
 
 function millisOf(value: unknown): number | null {
@@ -227,7 +244,8 @@ function millisOf(value: unknown): number | null {
 /**
  * Writes reports/{id} and increments the reporter's hourly counter.
  * A missing song, artist, or comment is 404 and does not use a rate-limit slot.
- * A comment report stores songId and the author's uid as targetOwnerId.
+ * A song comment report stores songId and the author's uid as targetOwnerId.
+ * An artist comment report stores artistId instead of songId.
  */
 export async function createContentReport(
   reporterUid: string,
@@ -261,6 +279,7 @@ export async function createContentReport(
     if (input.note) report.note = input.note;
     if (located.targetOwnerId) report.targetOwnerId = located.targetOwnerId;
     if (located.songId) report.songId = located.songId;
+    if (located.artistId) report.artistId = located.artistId;
 
     tx.set(reportRef, report);
     tx.set(limitRef, {
@@ -278,6 +297,7 @@ export async function createContentReport(
       reason: input.reason,
       targetOwnerId: located.targetOwnerId,
       songId: located.songId,
+      artistId: located.artistId,
     });
   } catch (error) {
     console.error('[reports] alert failed', error);

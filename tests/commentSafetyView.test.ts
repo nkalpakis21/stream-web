@@ -1,0 +1,101 @@
+import './render-setup';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CommentMoreButton, CommentSafetyView } from '../components/comments/CommentSafetyView';
+import { REPORT_REASONS } from '../lib/safety/reportPayload';
+
+const css = readFileSync(new URL('../components/comments/comment-safety.css', import.meta.url), 'utf8');
+
+const noop = () => undefined;
+
+function view(step: 'menu' | 'block' | 'report' | 'thanks', extra: Record<string, unknown> = {}) {
+  return renderToStaticMarkup(
+    createElement(CommentSafetyView, {
+      step,
+      authorName: 'Ada',
+      reason: null,
+      note: '',
+      error: null,
+      busy: false,
+      onDismiss: noop,
+      onReport: noop,
+      onAskBlock: noop,
+      onConfirmBlock: noop,
+      onSelectReason: noop,
+      onNote: noop,
+      onSubmitReport: noop,
+      ...extra,
+    })
+  );
+}
+
+describe('comment safety view', () => {
+  it('shows Report and Block user on someone else, with the author in the button name', () => {
+    const menu = view('menu');
+    assert.match(menu, /data-comment-safety="menu"/);
+    assert.match(menu, />Report</);
+    assert.match(menu, /comment-safety-danger[^>]*>Block user</);
+    assert.doesNotMatch(menu, />Edit</);
+    assert.doesNotMatch(menu, />Delete</);
+    const button = renderToStaticMarkup(
+      createElement(CommentMoreButton, {
+        authorName: 'Ada',
+        pending: false,
+        expanded: false,
+        onPress: noop,
+      })
+    );
+    assert.match(button, /aria-label="More options for comment by Ada"/);
+    assert.match(button, /comment-more/);
+    assert.match(button, /•••/);
+    const pending = renderToStaticMarkup(
+      createElement(CommentMoreButton, {
+        authorName: '',
+        pending: true,
+        expanded: false,
+        onPress: noop,
+      })
+    );
+    assert.match(pending, /aria-label="More options"/);
+  });
+
+  it('confirms a block with the iOS sentence and shows the report form', () => {
+    const block = view('block');
+    assert.match(block, /Block Ada\? You won&#x27;t see their comments\./);
+    assert.match(block, /comment-safety-danger[^>]*>Block</);
+    const report = view('report');
+    assert.match(report, /Report this comment/);
+    for (const reason of REPORT_REASONS) {
+      assert.match(report, new RegExp(reason.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    }
+    assert.match(report, /Add details \(optional\)/);
+    assert.match(report, /data-report-submit=""/);
+    assert.match(report, /disabled=""/);
+    const ready = view('report', { reason: 'spam_scam' });
+    assert.doesNotMatch(ready, /data-report-submit=""[^>]*disabled/);
+    const failed = view('report', { error: "Couldn't send that report. Try again." });
+    assert.match(failed, /data-safety-error=""/);
+    assert.match(failed, /Couldn&#x27;t send that report\. Try again\./);
+    const thanks = view('thanks');
+    assert.match(thanks, /Thanks\. We&#x27;ll review this within 24 hours\./);
+    assert.match(thanks, />Close</);
+  });
+
+  it('uses a 44px target, 12px radius, red block text, and a solid disabled submit', () => {
+    assert.match(css, /\.comment-more\s*\{[^}]*width:\s*44px/);
+    assert.match(css, /\.comment-more\s*\{[^}]*height:\s*44px/);
+    assert.match(css, /\.comment-safety-card\s*\{[^}]*border-radius:\s*12px/);
+    assert.match(css, /\.comment-safety-row\s*\{[^}]*border-radius:\s*12px/);
+    assert.match(css, /\.comment-safety-submit\s*\{[^}]*border-radius:\s*12px/);
+    assert.match(css, /\.comment-safety-note\s*\{[^}]*border-radius:\s*12px/);
+    assert.match(css, /\.comment-safety-danger\s*\{[^}]*color:\s*#ff4d6a/i);
+    const disabled = css.slice(css.indexOf('.comment-safety-submit:disabled'));
+    assert.match(disabled, /background:\s*#2a2a38/i);
+    assert.match(disabled, /color:\s*#8b8896/i);
+    assert.match(disabled, /opacity:\s*1/);
+    assert.doesNotMatch(disabled, /opacity:\s*0\./);
+  });
+});

@@ -1,0 +1,105 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { blockTargetAllowed, nextBlockedUids } from '@/lib/safety/blockList';
+import { subscribeBlockedUids, writeBlockedUids } from '@/lib/safety/blocks';
+
+type BlocksContextValue = {
+  blockedUids: ReadonlySet<string>;
+  blockUser: (targetUid: string) => Promise<void>;
+};
+
+const BlocksContext = createContext<BlocksContextValue | undefined>(undefined);
+
+export function BlocksProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(() => new Set());
+  const listRef = useRef<string[]>([]);
+  const pending = useRef<{ add: Set<string>; remove: Set<string> }>({
+    add: new Set(),
+    remove: new Set(),
+  });
+  const writeChain = useRef<Promise<void>>(Promise.resolve());
+
+  const publish = useCallback((uids: readonly string[]) => {
+    listRef.current = [...uids];
+    setBlocked(new Set(uids));
+  }, []);
+
+  useEffect(() => {
+    pending.current.add.clear();
+    pending.current.remove.clear();
+    if (!uid) {
+      publish([]);
+      return;
+    }
+    return subscribeBlockedUids(uid, uids => {
+      for (const id of [...pending.current.add]) {
+        if (uids.includes(id)) pending.current.add.delete(id);
+      }
+      for (const id of [...pending.current.remove]) {
+        if (!uids.includes(id)) pending.current.remove.delete(id);
+      }
+      const merged = new Set(uids);
+      pending.current.add.forEach(id => merged.add(id));
+      pending.current.remove.forEach(id => merged.delete(id));
+      publish([...merged]);
+    });
+  }, [publish, uid]);
+
+  const enqueueWrite = useCallback((self: string) => {
+    const task = writeChain.current.then(
+      () => writeBlockedUids(self, listRef.current),
+      () => writeBlockedUids(self, listRef.current)
+    );
+    writeChain.current = task.then(
+      () => undefined,
+      () => undefined
+    );
+    return task;
+  }, []);
+
+  const mutate = useCallback(
+    async (targetUid: string, action: 'block' | 'unblock') => {
+      const self = uid;
+      if (!self || !blockTargetAllowed(self, targetUid)) return;
+      if (action === 'block') {
+        pending.current.remove.delete(targetUid);
+        pending.current.add.add(targetUid);
+      } else {
+        pending.current.add.delete(targetUid);
+        pending.current.remove.add(targetUid);
+      }
+      const next = nextBlockedUids(listRef.current, targetUid, action);
+      publish(next);
+      try {
+        await enqueueWrite(self);
+      } catch (error) {
+        if (action === 'block') pending.current.add.delete(targetUid);
+        else pending.current.remove.delete(targetUid);
+        const revert = action === 'block' ? 'unblock' : 'block';
+        publish(nextBlockedUids(listRef.current, targetUid, revert));
+        throw error;
+      }
+    },
+    [enqueueWrite, publish, uid]
+  );
+
+  const value = useMemo<BlocksContextValue>(
+    () => ({
+      blockedUids: blocked,
+      blockUser: targetUid => mutate(targetUid, 'block'),
+    }),
+    [blocked, mutate]
+  );
+
+  return <BlocksContext.Provider value={value}>{children}</BlocksContext.Provider>;
+}
+
+export function useBlocks(): BlocksContextValue {
+  const context = useContext(BlocksContext);
+  if (!context) throw new Error('useBlocks must be used within BlocksProvider');
+  return context;
+}

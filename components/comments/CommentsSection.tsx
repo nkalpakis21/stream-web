@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { CommentThread } from './CommentThread';
 import { CommentForm } from './CommentForm';
+import { CommentSafetyProvider, useCommentSafety } from './CommentSafety';
 import { getCommentCount, getComments } from '@/lib/services/comments';
 import type { CommentDeleteOutcome } from '@/lib/comments/live';
 import type { CommentDocument } from '@/types/firestore';
@@ -28,7 +29,16 @@ type SerializedCommentDocument = Omit<CommentDocument, 'createdAt' | 'updatedAt'
 };
 
 export function CommentsSection({ targetType, targetId }: CommentsSectionProps) {
+  return (
+    <CommentSafetyProvider targetType={targetType} targetId={targetId}>
+      <CommentsSectionBody targetType={targetType} targetId={targetId} />
+    </CommentSafetyProvider>
+  );
+}
+
+function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
   const { user } = useAuth();
+  const safety = useCommentSafety();
   const pathname = usePathname();
   const [comments, setComments] = useState<SerializedCommentDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +112,8 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
     setComments(prev => prev.map(c => c.id === updatedComment.id ? updatedComment : c));
   };
 
+  const visibleComments = comments.filter(comment => safety.isTopLevelVisible(comment));
+
   return (
     <div className="mt-12 border-t border-border pt-8">
       <div className="flex items-center gap-2 mb-6">
@@ -149,9 +161,25 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
             />
           </div>
         ) : null
+      ) : visibleComments.length === 0 ? (
+        hasMore ? (
+          <button
+            onClick={() => loadComments(cursor)}
+            className="w-full py-3 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Load more comments...
+          </button>
+        ) : user ? (
+          <div className="py-8">
+            <EmptyAction
+              label="Write a comment"
+              onClick={() => document.getElementById('comment-composer')?.focus()}
+            />
+          </div>
+        ) : null
       ) : (
         <div className="space-y-6">
-          {comments.map(comment => (
+          {visibleComments.map(comment => (
             <CommentThread
               key={comment.id}
               comment={comment}
