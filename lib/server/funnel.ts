@@ -3,8 +3,9 @@
  *
  * Client Firebase Analytics records page views and CTA clicks. It cannot see
  * the MusicGPT webhook. First-time milestones use doc id `${uid}_${event}`
- * and create-if-absent. `play`, `song_shared`, `x_post`, `create_options_used`,
- * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, and the beat-first events are a new auto-id doc each time.
+ * and create-if-absent. `play`, `song_shared`, `comment_posted`, `comment_reported`,
+ * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
+ * `voice_picked`, and the beat-first events are a new auto-id doc each time.
  * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
  * `voice_picked`, and the beat-first events
  * are server-only. `platform` is
@@ -40,6 +41,8 @@ export const FIRST_FUNNEL_EVENTS = [
 export const REPEAT_FUNNEL_EVENTS = [
   'play',
   'song_shared',
+  'comment_posted',
+  'comment_reported',
   'x_post',
   'create_options_used',
   'take_picked',
@@ -54,10 +57,16 @@ export const REPEAT_FUNNEL_EVENTS = [
 ] as const;
 
 /**
- * Repeat events the browser may report. `x_post`, `create_options_used`,
+ * Repeat events the browser may report. `comment_posted` and `comment_reported`
+ * require a song id and store only that. `x_post`, `create_options_used`,
  * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, and the beat-first events stay server-only.
  */
-const CLIENT_REPEAT_EVENTS = ['play', 'song_shared'] as const;
+const CLIENT_REPEAT_EVENTS = [
+  'play',
+  'song_shared',
+  'comment_posted',
+  'comment_reported',
+] as const;
 
 export const FUNNEL_EVENTS = [...FIRST_FUNNEL_EVENTS, ...REPEAT_FUNNEL_EVENTS] as const;
 
@@ -67,7 +76,8 @@ export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
 /**
  * Signed-in browser actions. create_started, face_set, and create_submitted
- * are first-time milestones. play and song_shared are written every time.
+ * are first-time milestones. play, song_shared, comment_posted, and
+ * comment_reported are written every time.
  * Everything else is server-side. Anonymous callers may only report a
  * share-page play.
  */
@@ -293,6 +303,21 @@ export function clientCreateFunnelError(
   return null;
 }
 
+/**
+ * comment_posted and comment_reported require a song id.
+ * They carry no other prop. The route drops anything else.
+ */
+export function clientCommentFunnelError(
+  event: string,
+  input: { songId?: unknown }
+): string | null {
+  if (event !== 'comment_posted' && event !== 'comment_reported') return null;
+  if (typeof input.songId !== 'string' || input.songId.trim().length === 0) {
+    return 'Invalid funnel event';
+  }
+  return null;
+}
+
 export function shouldRecordSignedUp(creationTimeMs: number, nowMs: number): boolean {
   if (!Number.isFinite(creationTimeMs) || !Number.isFinite(nowMs)) return false;
   const age = nowMs - creationTimeMs;
@@ -412,7 +437,8 @@ function eventData(
 
 /**
  * First-time events create `${uid}_${event}` once. `play`, `song_shared`,
- * `x_post`, `create_options_used`, `take_picked`, `voice_change`, and the beat-first events
+ * `comment_posted`, `comment_reported`, `x_post`, `create_options_used`,
+ * `take_picked`, `voice_change`, and the beat-first events
  * always add a new doc.
  * Throws on an unknown event, platform, or uid.
  */

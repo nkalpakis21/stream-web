@@ -6,6 +6,7 @@ import {
   SIGNED_UP_WINDOW_MS,
   artistFunnelPlan,
   artistHasFace,
+  clientCommentFunnelError,
   clientCreateFunnelError,
   funnelEventDocId,
   isClientFunnelEvent,
@@ -94,6 +95,11 @@ describe('trackFunnelEvent', () => {
     assert.equal(isClientFunnelEvent('create_submitted'), true);
     assert.equal(isFunnelEvent('x_post'), true);
     assert.equal(isClientFunnelEvent('x_post'), false);
+    assert.equal(isFunnelEvent('comment_posted'), true);
+    assert.equal(isFunnelEvent('comment_reported'), true);
+    assert.equal(isClientFunnelEvent('comment_posted'), true);
+    assert.equal(isClientFunnelEvent('comment_reported'), true);
+    assert.equal(isClientFunnelEvent('comment_deleted'), false);
   });
 
   it('writes each event once per user and keeps only id props', async () => {
@@ -193,6 +199,15 @@ describe('trackFunnelEvent', () => {
     assert.equal(clientCreateFunnelError('create_submitted', { face: 'upload' }), null);
     assert.equal(clientCreateFunnelError('create_submitted', { face: 'generate' }), null);
     assert.equal(clientCreateFunnelError('create_started', { method: 'skip' }), null);
+  });
+
+  it('requires a song id for comment events and ignores them on other events', () => {
+    assert.equal(clientCommentFunnelError('comment_posted', {}), 'Invalid funnel event');
+    assert.equal(clientCommentFunnelError('comment_reported', { songId: '  ' }), 'Invalid funnel event');
+    assert.equal(clientCommentFunnelError('comment_posted', { songId: 'song-1' }), null);
+    assert.equal(clientCommentFunnelError('comment_reported', { songId: 'song-1' }), null);
+    assert.equal(clientCommentFunnelError('song_shared', {}), null);
+    assert.equal(clientCommentFunnelError('play', {}), null);
   });
 });
 
