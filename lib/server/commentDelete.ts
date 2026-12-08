@@ -1,9 +1,10 @@
 /**
  * Delete a user's comments.
  * A comment with replies is overwritten (not merged) with a tombstone:
- *   { deleted, parentCommentId, targetType, targetId, createdAt }
+ *   { deleted, parentCommentId, targetType, targetId, createdAt, replyCount? }
  * A comment with no replies is hard-deleted.
- * There is no denormalized comment counter on songs, artists, or comments.
+ * Top-level comments store replyCount. Tombstones still show, so they keep
+ * counting. A hard delete decrements the parent, floored at 0.
  * Live counts come from the comments query and skip tombstones.
  * An empty tombstone (replies all gone) is hard-deleted so the thread does not
  * keep a placeholder with nothing under it.
@@ -28,6 +29,7 @@ export interface CommentTombstone {
   targetType: 'artist' | 'song';
   targetId: string;
   createdAt: unknown;
+  replyCount?: number;
 }
 
 type CommentData = Record<string, unknown>;
@@ -42,13 +44,46 @@ export function commentTombstone(data: CommentData): CommentTombstone {
   const parent = data.parentCommentId;
   const targetType = data.targetType === 'artist' ? 'artist' : 'song';
   const targetId = typeof data.targetId === 'string' ? data.targetId : '';
-  return {
+  const tombstone: CommentTombstone = {
     deleted: true,
     parentCommentId: typeof parent === 'string' ? parent : null,
     targetType,
     targetId,
     createdAt: data.createdAt ?? null,
   };
+  if (typeof data.replyCount === 'number' && Number.isFinite(data.replyCount)) {
+    tombstone.replyCount = data.replyCount < 0 ? 0 : data.replyCount;
+  }
+  return tombstone;
+}
+
+function noteRemovedReply(deltas: Map<string, number>, data: CommentData): void {
+  const parent = data.parentCommentId;
+  if (typeof parent !== 'string' || !parent) return;
+  deltas.set(parent, (deltas.get(parent) ?? 0) + 1);
+}
+
+/**
+ * Hard-deleted replies lower the parent's replyCount. Missing parents are
+ * skipped. The write is `max(0, current - removed)` inside a transaction.
+ */
+async function applyReplyCountDecrements(
+  db: Firestore,
+  deltas: Map<string, number>
+): Promise<void> {
+  for (const [parentId, removed] of deltas) {
+    if (!parentId || removed <= 0) continue;
+    const ref = db.collection(COLLECTIONS.comments).doc(parentId);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const raw = snap.get('replyCount');
+      const current = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+      const next = Math.max(0, current - removed);
+      if (raw === next) return;
+      tx.update(ref, { replyCount: next });
+    });
+  }
 }
 
 async function commitBulkSets(
@@ -114,7 +149,8 @@ async function hasReplies(db: Firestore, commentId: string): Promise<boolean> {
 export async function collapseEmptyTombstones(
   db: Firestore,
   writer: BulkWriter,
-  seeds: readonly string[]
+  seeds: readonly string[],
+  deltas: Map<string, number> = new Map()
 ): Promise<void> {
   let frontier = [...new Set(seeds.filter(id => typeof id === 'string' && id))];
   const visited = new Set<string>();
@@ -131,6 +167,7 @@ export async function collapseEmptyTombstones(
       if (data.deleted !== true) continue;
       if (await hasReplies(db, id)) continue;
       toDelete.push(ref);
+      noteRemovedReply(deltas, data);
       if (typeof data.parentCommentId === 'string' && data.parentCommentId) {
         next.push(data.parentCommentId);
       }
@@ -161,6 +198,7 @@ export async function deleteAuthoredComments(
 
   const tombstones = authored.filter(comment => withReplies.has(comment.id));
   const removed = authored.filter(comment => !withReplies.has(comment.id));
+  const deltas = new Map<string, number>();
 
   for (let i = 0; i < tombstones.length; i += PAGE_SIZE) {
     const page = tombstones.slice(i, i + PAGE_SIZE);
@@ -176,6 +214,7 @@ export async function deleteAuthoredComments(
       removed.slice(i, i + PAGE_SIZE).map(comment => comment.ref)
     );
   }
+  for (const comment of removed) noteRemovedReply(deltas, comment.data);
 
   const seeds = [
     ...tombstones.map(comment => comment.id),
@@ -183,7 +222,8 @@ export async function deleteAuthoredComments(
       typeof comment.data.parentCommentId === 'string' ? comment.data.parentCommentId : ''
     ),
   ];
-  await collapseEmptyTombstones(db, writer, seeds);
+  await collapseEmptyTombstones(db, writer, seeds, deltas);
+  await applyReplyCountDecrements(db, deltas);
 }
 
 /**
@@ -211,9 +251,12 @@ export async function deleteOneComment(
     return { outcome: 'tombstone', authorMatches: true, found: true };
   }
 
+  const deltas = new Map<string, number>();
   await commitBulkDeletes(writer, [ref]);
-  if (typeof data.parentCommentId === 'string') {
-    await collapseEmptyTombstones(db, writer, [data.parentCommentId]);
+  noteRemovedReply(deltas, data);
+  if (typeof data.parentCommentId === 'string' && data.parentCommentId) {
+    await collapseEmptyTombstones(db, writer, [data.parentCommentId], deltas);
   }
+  await applyReplyCountDecrements(db, deltas);
   return { outcome: 'removed', authorMatches: true, found: true };
 }

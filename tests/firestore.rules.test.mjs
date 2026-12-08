@@ -27,6 +27,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 const hostPort = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -1205,6 +1206,7 @@ test('comments are publicly readable and only the author can write', async () =>
     authorId: 'alice',
     content: 'nice',
     parentCommentId: null,
+    replyCount: 0,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -1223,6 +1225,163 @@ test('comments are publicly readable and only the author can write', async () =>
   await assertSucceeds(updateDoc(doc(alice, 'comments/c1'), { content: 'edited', updatedAt: now }));
   await assertFails(updateDoc(doc(dbFor('bob'), 'comments/c1'), { content: 'nope' }));
   await assertSucceeds(updateDoc(doc(alice, 'comments/c1'), { deletedAt: now }));
+  await assertFails(setDoc(doc(alice, 'comments/c4'), {
+    id: 'c4',
+    targetType: 'song',
+    targetId: 'song1',
+    authorId: 'alice',
+    content: 'missing count',
+    parentCommentId: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  }));
+  await assertFails(setDoc(doc(alice, 'comments/c5'), {
+    id: 'c5',
+    targetType: 'song',
+    targetId: 'song1',
+    authorId: 'alice',
+    content: 'inflated',
+    parentCommentId: null,
+    replyCount: 4,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  }));
+});
+
+function replyBody(id, parentId, authorId) {
+  return {
+    id,
+    targetType: 'song',
+    targetId: 'song1',
+    authorId,
+    content: 'a reply',
+    parentCommentId: parentId,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
+
+test('a reply increments the parent replyCount by exactly 1 in the same batch', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'comments/c1'), {
+      id: 'c1',
+      targetType: 'song',
+      targetId: 'song1',
+      authorId: 'alice',
+      content: 'hello',
+      parentCommentId: null,
+      replyCount: 2,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+  });
+  const bob = dbFor('bob');
+  const batch = writeBatch(bob);
+  batch.set(doc(bob, 'comments/r1'), replyBody('r1', 'c1', 'bob'));
+  batch.update(doc(bob, 'comments/c1'), { replyCount: increment(1), lastReplyId: 'r1' });
+  await assertSucceeds(batch.commit());
+  const parent = await assertSucceeds(getDoc(doc(dbFor(null), 'comments/c1')));
+  assert.equal(parent.data().replyCount, 3);
+  assert.equal(parent.data().content, 'hello');
+
+  await assertFails(setDoc(doc(bob, 'comments/r2'), replyBody('r2', 'c1', 'bob')));
+  const lone = writeBatch(bob);
+  lone.update(doc(bob, 'comments/c1'), { replyCount: increment(1), lastReplyId: 'missing' });
+  await assertFails(lone.commit());
+  const byTwo = writeBatch(bob);
+  byTwo.set(doc(bob, 'comments/r3'), replyBody('r3', 'c1', 'bob'));
+  byTwo.update(doc(bob, 'comments/c1'), { replyCount: 5, lastReplyId: 'r3' });
+  await assertFails(byTwo.commit());
+  await assertFails(updateDoc(doc(bob, 'comments/c1'), { replyCount: increment(-1), lastReplyId: 'r1' }));
+  await assertFails(updateDoc(doc(bob, 'comments/c1'), {
+    content: 'nope',
+    replyCount: increment(1),
+    lastReplyId: 'r1',
+  }));
+
+  await seed(async (db) => {
+    await setDoc(doc(db, 'comments/old'), {
+      id: 'old',
+      targetType: 'song',
+      targetId: 'song1',
+      authorId: 'alice',
+      content: 'before replyCount existed',
+      parentCommentId: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+  });
+  const legacy = writeBatch(bob);
+  legacy.set(doc(bob, 'comments/r4'), replyBody('r4', 'old', 'bob'));
+  legacy.update(doc(bob, 'comments/old'), { replyCount: increment(1), lastReplyId: 'r4' });
+  await assertSucceeds(legacy.commit());
+  const oldParent = await assertSucceeds(getDoc(doc(dbFor(null), 'comments/old')));
+  assert.equal(oldParent.data().replyCount, 1);
+});
+
+test('replyCount can drop by 1 only when that reply is deleted in the same write', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'comments/c1'), {
+      id: 'c1',
+      targetType: 'song',
+      targetId: 'song1',
+      authorId: 'alice',
+      content: 'hello',
+      parentCommentId: null,
+      replyCount: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+    await setDoc(doc(db, 'comments/r1'), replyBody('r1', 'c1', 'bob'));
+  });
+  const bob = dbFor('bob');
+  const batch = writeBatch(bob);
+  batch.delete(doc(bob, 'comments/r1'));
+  batch.update(doc(bob, 'comments/c1'), { replyCount: increment(-1), lastReplyId: 'r1' });
+  await assertFails(batch.commit());
+  const parent = await assertSucceeds(getDoc(doc(dbFor(null), 'comments/c1')));
+  assert.equal(parent.data().replyCount, 1);
+  await assertFails(deleteDoc(doc(bob, 'comments/r1')));
+});
+
+test('a reply whose parent is a different comment cannot bump this replyCount', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'comments/c1'), {
+      id: 'c1',
+      targetType: 'song',
+      targetId: 'song1',
+      authorId: 'alice',
+      content: 'hello',
+      parentCommentId: null,
+      replyCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+    await setDoc(doc(db, 'comments/c2'), {
+      id: 'c2',
+      targetType: 'song',
+      targetId: 'song1',
+      authorId: 'alice',
+      content: 'other',
+      parentCommentId: null,
+      replyCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+  });
+  const bob = dbFor('bob');
+  const batch = writeBatch(bob);
+  batch.set(doc(bob, 'comments/r1'), replyBody('r1', 'c2', 'bob'));
+  batch.update(doc(bob, 'comments/c1'), { replyCount: increment(1), lastReplyId: 'r1' });
+  await assertFails(batch.commit());
 });
 
 const TOMBSTONE_KEYS = ['createdAt', 'deleted', 'parentCommentId', 'targetId', 'targetType'];

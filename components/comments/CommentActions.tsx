@@ -18,6 +18,7 @@ interface CommentActionsProps {
     createdAt: number;
     updatedAt: number;
     deletedAt: number | null;
+    replyCount: number;
   };
   onCommentDeleted: (commentId: string, outcome: CommentDeleteOutcome) => void;
   onCommentUpdated: (comment: CommentActionsProps['comment']) => void;

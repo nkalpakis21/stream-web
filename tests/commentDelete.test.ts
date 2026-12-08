@@ -124,7 +124,31 @@ function createDb() {
   };
 
   return {
-    db: { collection } as unknown as Firestore,
+    db: {
+      collection,
+      async runTransaction<T>(
+        fn: (tx: {
+          get: (ref: { get: () => Promise<ReturnType<typeof snapshot>> }) => Promise<ReturnType<typeof snapshot>>;
+          update: (ref: { path: string }, data: Stored) => void;
+        }) => Promise<T>
+      ): Promise<T> {
+        const pending: Array<() => void> = [];
+        const result = await fn({
+          get(ref) {
+            return ref.get();
+          },
+          update(ref, data) {
+            pending.push(() => {
+              const current = docs.get(ref.path);
+              if (!current) return;
+              docs.set(ref.path, { ...current, ...data });
+            });
+          },
+        });
+        for (const apply of pending) apply();
+        return result;
+      },
+    } as unknown as Firestore,
     writer: writer as never,
     docs,
   };
@@ -292,5 +316,71 @@ describe('comment delete', () => {
     assert.equal(wrong.authorMatches, false);
     assert.equal((denied.docs.get('comments/solo') as Stored).authorId, 'user-1');
     assert.equal((denied.docs.get('comments/solo') as Stored).content, 'hello');
+  });
+
+  it('decrements replyCount on a hard-deleted reply and floors at 0', async () => {
+    const { db, writer, docs } = createDb();
+    docs.set('comments/parent', liveComment('parent', { authorId: 'user-2', replyCount: 1 }));
+    docs.set('comments/reply', liveComment('reply', { parentCommentId: 'parent' }));
+
+    const removed = await deleteOneComment(db, writer, 'reply', 'user-1');
+    assert.equal(removed.outcome, 'removed');
+    assert.equal(docs.has('comments/reply'), false);
+    assert.equal((docs.get('comments/parent') as Stored).replyCount, 0);
+    assert.equal((docs.get('comments/parent') as Stored).content, 'hello');
+
+    docs.set('comments/again', liveComment('again', { parentCommentId: 'parent' }));
+    await deleteOneComment(db, writer, 'again', 'user-1');
+    assert.equal((docs.get('comments/parent') as Stored).replyCount, 0);
+  });
+
+  it('keeps replyCount when a comment with replies becomes a tombstone', async () => {
+    const { db, writer, docs } = createDb();
+    docs.set('comments/parent', liveComment('parent', { replyCount: 4 }));
+    docs.set(
+      'comments/reply',
+      liveComment('reply', { authorId: 'user-2', parentCommentId: 'parent' })
+    );
+
+    const tombstoned = await deleteOneComment(db, writer, 'parent', 'user-1');
+    assert.equal(tombstoned.outcome, 'tombstone');
+    const stored = docs.get('comments/parent') as Stored;
+    assert.equal(stored.deleted, true);
+    assert.equal(stored.replyCount, 4);
+    assert.equal(stored.content, undefined);
+    assert.equal((docs.get('comments/reply') as Stored).content, 'hello');
+  });
+
+  it('does not decrement when a reply with children is soft-deleted', async () => {
+    const { db, writer, docs } = createDb();
+    docs.set('comments/parent', liveComment('parent', { authorId: 'user-2', replyCount: 1 }));
+    docs.set('comments/reply', liveComment('reply', { parentCommentId: 'parent' }));
+    docs.set(
+      'comments/child',
+      liveComment('child', { authorId: 'user-2', parentCommentId: 'reply' })
+    );
+
+    const tombstoned = await deleteOneComment(db, writer, 'reply', 'user-1');
+    assert.equal(tombstoned.outcome, 'tombstone');
+    assert.equal((docs.get('comments/parent') as Stored).replyCount, 1);
+    assert.equal((docs.get('comments/reply') as Stored).deleted, true);
+    assert.equal(docs.has('comments/child'), true);
+  });
+
+  it('decrements the parent when an empty reply tombstone is removed', async () => {
+    const { db, writer, docs } = createDb();
+    docs.set('comments/parent', liveComment('parent', { authorId: 'user-2', replyCount: 1 }));
+    docs.set(
+      'comments/reply',
+      commentTombstone(liveComment('reply', { parentCommentId: 'parent' })) as unknown as Stored
+    );
+    docs.set('comments/child', liveComment('child', { parentCommentId: 'reply' }));
+
+    await deleteOneComment(db, writer, 'child', 'user-1');
+
+    assert.equal(docs.has('comments/child'), false);
+    assert.equal(docs.has('comments/reply'), false);
+    assert.equal((docs.get('comments/parent') as Stored).replyCount, 0);
+    assert.equal((docs.get('comments/parent') as Stored).deleted, undefined);
   });
 });
