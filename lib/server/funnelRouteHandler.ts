@@ -13,6 +13,7 @@ import {
   ANONYMOUS_PLAY_HOUR_MS,
   clientCommentFunnelError,
   clientCreateFunnelError,
+  commentEventProps,
   isClientFunnelEvent,
   isPlayRateLimited,
   playRateKey,
@@ -160,7 +161,8 @@ function anonymousActor(visitorId: string): string {
  * Signed-in client events: play, song_shared, comment_posted,
  * comment_reported, create_started, face_set, and create_submitted.
  * face_set requires method upload or generate.
- * comment_posted and comment_reported require songId and store only that id.
+ * comment_posted requires songId and stores only that id.
+ * comment_reported stores songId, or artistId when there is no song id.
  * An unauthenticated body may only be a share-page play:
  * `{ event: 'play', songId, visitorId, source: 'share_page' }`.
  * play is limited to one per song per 30s. Anonymous plays are also
@@ -241,7 +243,10 @@ export async function POST(request: NextRequest) {
     if (createError) {
       return noStoreJson({ error: createError }, 400);
     }
-    const commentError = clientCommentFunnelError(event, { songId: parsed.data.songId });
+    const commentError = clientCommentFunnelError(event, {
+      songId: parsed.data.songId,
+      artistId: parsed.data.artistId,
+    });
     if (commentError) {
       return noStoreJson({ error: commentError }, 400);
     }
@@ -256,7 +261,10 @@ export async function POST(request: NextRequest) {
         event,
         sanitizeFunnelProps(
           commentEvent
-            ? { songId: parsed.data.songId }
+            ? commentEventProps({
+                songId: parsed.data.songId,
+                artistId: event === 'comment_reported' ? parsed.data.artistId : undefined,
+              })
             : {
                 songId: parsed.data.songId,
                 artistId: parsed.data.artistId,

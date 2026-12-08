@@ -13,6 +13,7 @@ import {
   loadReportedCommentIds,
   readReportedCommentIds,
   rememberReportedComment,
+  reportFailureCopy,
   reportedCommentsStorageKey,
   safetyErrorAfter,
   saveReportedCommentIds,
@@ -68,8 +69,9 @@ describe('comment visibility', () => {
     assert.ok(visibleThread(deletedByBen, [adaReply], true, new Set(['ben']), new Set(), 1));
   });
 
-  it('shows report and block only for someone else, and only when signed in', () => {
-    assert.equal(commentMenuShowsModeration(null, 'ada', false), false);
+  it('shows the menu on someone else, and on every live comment when signed out', () => {
+    assert.equal(commentMenuShowsModeration(null, 'ada', false), true);
+    assert.equal(commentMenuShowsModeration(null, 'ada', true), false);
     assert.equal(commentMenuShowsModeration('me', 'me', false), false);
     assert.equal(commentMenuShowsModeration('me', 'ada', true), false);
     assert.equal(commentMenuShowsModeration('me', 'ada', false), true);
@@ -99,6 +101,9 @@ describe('report and block copy', () => {
     }
     assert.equal(safetyErrorAfter('report-failed'), REPORT_FAILED_COPY);
     assert.equal(safetyErrorAfter('block-failed'), BLOCK_FAILED_COPY);
+    assert.equal(reportFailureCopy(429), "You've sent a lot of reports. Try again in a bit.");
+    assert.equal(reportFailureCopy(500), REPORT_FAILED_COPY);
+    assert.equal(reportFailureCopy(undefined), REPORT_FAILED_COPY);
   });
 });
 

@@ -65,7 +65,9 @@ describe('comment safety view', () => {
   it('confirms a block with the iOS sentence and shows the report form', () => {
     const block = view('block');
     assert.match(block, /Block Ada\? You won&#x27;t see their comments\./);
+    assert.match(block, /comment-safety-question/);
     assert.match(block, /comment-safety-danger[^>]*>Block</);
+    assert.doesNotMatch(block, /disabled=""/);
     const report = view('report');
     assert.match(report, /Report this comment/);
     for (const reason of REPORT_REASONS) {
@@ -76,6 +78,11 @@ describe('comment safety view', () => {
     assert.match(report, /disabled=""/);
     const ready = view('report', { reason: 'spam_scam' });
     assert.doesNotMatch(ready, /data-report-submit=""[^>]*disabled/);
+    const sending = view('report', { reason: 'spam_scam', busy: true });
+    assert.match(sending, /Sending…/);
+    assert.match(sending, /disabled=""/);
+    const limited = view('report', { error: "You've sent a lot of reports. Try again in a bit." });
+    assert.match(limited, /You&#x27;ve sent a lot of reports\. Try again in a bit\./);
     const failed = view('report', { error: "Couldn't send that report. Try again." });
     assert.match(failed, /data-safety-error=""/);
     assert.match(failed, /Couldn&#x27;t send that report\. Try again\./);
@@ -97,5 +104,12 @@ describe('comment safety view', () => {
     assert.match(disabled, /color:\s*#8b8896/i);
     assert.match(disabled, /opacity:\s*1/);
     assert.doesNotMatch(disabled, /opacity:\s*0\./);
+    assert.match(css, /height:\s*100vh/);
+    assert.match(css, /height:\s*100dvh/);
+    assert.match(css, /max-height:[^;]*100dvh/);
+    assert.match(css, /padding-bottom:[^;]*env\(safe-area-inset-bottom\)/);
+    assert.match(css, /accent-color:\s*#e8e6f2/i);
+    assert.match(css, /\.comment-safety-note:focus-visible\s*\{[^}]*outline:\s*2px solid #e8e6f2/i);
+    assert.match(css, /\.comment-safety-question\s*\{[^}]*color:\s*#f5f4f8/i);
   });
 });

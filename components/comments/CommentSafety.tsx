@@ -1,12 +1,16 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useBlocks } from '@/components/providers/BlocksProvider';
 import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
+import { authHref } from '@/lib/auth/returnTo';
 import {
+  BLOCK_FAILED_COPY,
   loadReportedCommentIds,
   rememberReportedComment,
+  reportFailureCopy,
   safetyErrorAfter,
   saveReportedCommentIds,
   visibleThread,
@@ -14,7 +18,8 @@ import {
   type VisibilityComment,
 } from '@/lib/comments/visibility';
 import type { ReportReason } from '@/lib/safety/reportPayload';
-import { submitCommentReport } from '@/lib/safety/submitReport';
+import { ReportSubmitError, submitCommentReport } from '@/lib/safety/submitReport';
+import { REPORT_FETCH_TIMEOUT_MS } from '@/lib/safety/timeout';
 import { CommentSafetyView, type CommentSafetyStep } from '@/components/comments/CommentSafetyView';
 
 export type CommentSafetyTarget = {
@@ -50,14 +55,23 @@ export function CommentSafetyProvider({
 }) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
+  const router = useRouter();
+  const pathname = usePathname();
   const { blockedUids, blockUser } = useBlocks();
   const [reported, setReported] = useState<string[]>([]);
   const [session, setSession] = useState<SafetySession | null>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  const reportAbort = useRef<AbortController | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const open = session != null;
 
   useEffect(() => {
+    generation.current += 1;
+    reportAbort.current?.abort();
+    reportAbort.current = null;
     setSession(null);
     setReason(null);
     setNote('');
@@ -70,25 +84,34 @@ export function CommentSafetyProvider({
   }, [uid]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) {
-        setSession(null);
-        setBusy(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = previous;
-      document.removeEventListener('keydown', onKey);
     };
-  }, [busy, session]);
+  }, [open]);
 
   const reportedIds = useMemo(() => new Set(reported), [reported]);
 
+  const restoreFocus = useCallback(() => {
+    const back = returnFocus.current;
+    returnFocus.current = null;
+    if (!back || !document.contains(back)) return;
+    requestAnimationFrame(() => back.focus());
+  }, []);
+
   const openMenu = useCallback((target: CommentSafetyTarget) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) {
+      const more = active.closest('.comment-more');
+      returnFocus.current = more instanceof HTMLElement ? more : active;
+    } else {
+      returnFocus.current = null;
+    }
+    generation.current += 1;
+    reportAbort.current?.abort();
+    reportAbort.current = null;
     setReason(null);
     setNote('');
     setBusy(false);
@@ -121,45 +144,70 @@ export function CommentSafetyProvider({
     });
   };
 
-  const dismiss = () => {
-    if (busy) return;
+  const dismiss = useCallback(() => {
+    generation.current += 1;
+    reportAbort.current?.abort();
+    reportAbort.current = null;
+    setBusy(false);
     setSession(null);
-  };
+    restoreFocus();
+  }, [restoreFocus]);
+
+  const goSignIn = useCallback(() => {
+    dismiss();
+    router.push(authHref('/signin', pathname));
+  }, [dismiss, pathname, router]);
 
   const submitReport = () => {
     if (!session || !reason || busy || !user || !uid) return;
     const current = session;
     const reporter = user;
+    const ticket = generation.current + 1;
+    generation.current = ticket;
+    const controller = new AbortController();
+    reportAbort.current = controller;
+    const timer = setTimeout(() => controller.abort(), REPORT_FETCH_TIMEOUT_MS);
     setBusy(true);
     applyError('submit-report');
     void (async () => {
       try {
         const token = await reporter.getIdToken();
-        await submitCommentReport(token, {
-          reason,
-          note,
-          commentId: current.target.commentId,
-          ...(targetType === 'song' ? { songId: targetId } : { artistId: targetId }),
-        });
+        if (generation.current !== ticket) return;
+        await submitCommentReport(
+          token,
+          {
+            reason,
+            note,
+            commentId: current.target.commentId,
+            ...(targetType === 'song' ? { songId: targetId } : { artistId: targetId }),
+          },
+          controller.signal
+        );
+        if (generation.current !== ticket) return;
         setReported(ids => {
           const next = rememberReportedComment(ids, current.target.commentId);
           saveReportedCommentIds(window.localStorage, reporter.uid, next);
           return next;
         });
-        if (targetType === 'song') {
-          reportClientFunnelEvent('comment_reported', { songId: targetId });
-        }
+        reportClientFunnelEvent(
+          'comment_reported',
+          targetType === 'song' ? { songId: targetId } : { artistId: targetId }
+        );
         setReason(null);
         setNote('');
         setBusy(false);
         setSession({ step: 'thanks', target: current.target, error: null });
-      } catch {
+      } catch (error) {
+        if (generation.current !== ticket) return;
+        const status = error instanceof ReportSubmitError ? error.status : undefined;
         setBusy(false);
         setSession(active =>
           active && active.target.commentId === current.target.commentId
-            ? { ...active, step: 'report', error: safetyErrorAfter('report-failed') }
+            ? { ...active, step: 'report', error: reportFailureCopy(status) }
             : active
         );
+      } finally {
+        clearTimeout(timer);
       }
     })();
   };
@@ -167,17 +215,22 @@ export function CommentSafetyProvider({
   const confirmBlock = () => {
     if (!session || busy) return;
     const authorId = session.target.authorId;
+    const ticket = generation.current + 1;
+    generation.current = ticket;
     setBusy(true);
     applyError('confirm-block');
     void blockUser(authorId)
       .then(() => {
+        if (generation.current !== ticket) return;
         setBusy(false);
         setSession(null);
+        restoreFocus();
       })
       .catch(() => {
+        if (generation.current !== ticket) return;
         setBusy(false);
         setSession(active =>
-          active ? { ...active, step: 'block', error: safetyErrorAfter('block-failed') } : active
+          active ? { ...active, step: 'block', error: BLOCK_FAILED_COPY } : active
         );
       });
   };
@@ -195,11 +248,19 @@ export function CommentSafetyProvider({
           busy={busy}
           onDismiss={dismiss}
           onReport={() => {
+            if (!uid) {
+              goSignIn();
+              return;
+            }
             setSession(current =>
               current ? { ...current, step: 'report', error: safetyErrorAfter('open-menu') } : current
             );
           }}
           onAskBlock={() => {
+            if (!uid) {
+              goSignIn();
+              return;
+            }
             setSession(current =>
               current ? { ...current, step: 'block', error: safetyErrorAfter('open-menu') } : current
             );

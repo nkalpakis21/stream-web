@@ -1,10 +1,20 @@
-import { REPORT_FAILED_COPY } from '@/lib/comments/visibility';
+import { REPORT_FAILED_COPY, reportFailureCopy } from '@/lib/comments/visibility';
 import { webPlatformHeaders } from '@/lib/funnel/platform';
 import {
   buildReportPayload,
   type ReportPayload,
   type ReportReason,
 } from '@/lib/safety/reportPayload';
+
+export class ReportSubmitError extends Error {
+  status: number;
+
+  constructor(status: number) {
+    super(reportFailureCopy(status));
+    this.name = 'ReportSubmitError';
+    this.status = status;
+  }
+}
 
 export async function submitCommentReport(
   token: string,
@@ -14,7 +24,8 @@ export async function submitCommentReport(
     commentId: string;
     songId?: string;
     artistId?: string;
-  }
+  },
+  signal?: AbortSignal
 ): Promise<{ id: string }> {
   if (!token) throw new Error(REPORT_FAILED_COPY);
   const payload: ReportPayload = buildReportPayload({
@@ -35,8 +46,9 @@ export async function submitCommentReport(
       'Content-Type': 'application/json',
     }),
     body: JSON.stringify(payload),
+    signal,
   });
-  if (!response.ok) throw new Error(REPORT_FAILED_COPY);
+  if (!response.ok) throw new ReportSubmitError(response.status);
   let data: { id?: unknown };
   try {
     data = (await response.json()) as { id?: unknown };

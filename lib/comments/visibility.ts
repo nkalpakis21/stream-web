@@ -9,9 +9,11 @@ export const REPORTED_COMMENTS_MAX = 500;
 export const COMMENT_BLOCK_BODY = "You won't see their comments.";
 export const REPORT_THANKS = "Thanks. We'll review this within 24 hours.";
 export const REPORT_FAILED_COPY = "Couldn't send that report. Try again.";
+export const REPORT_RATE_LIMIT_COPY = "You've sent a lot of reports. Try again in a bit.";
 export const BLOCK_FAILED_COPY = "Couldn't block. Try again.";
 export const REPORT_COMMENT_TITLE = 'Report this comment';
 export const REPORT_SUBMIT_LABEL = 'Submit report';
+export const REPORT_SENDING_LABEL = 'Sending…';
 export const REPORT_NOTE_PLACEHOLDER = 'Add details (optional)';
 
 export type VisibilityComment = {
@@ -37,6 +39,11 @@ export function safetyErrorAfter(action: SafetyAction): string | null {
   return null;
 }
 
+/** A 429 from POST /api/reports. Every other failure uses the generic copy. */
+export function reportFailureCopy(status: number | undefined): string {
+  return status === 429 ? REPORT_RATE_LIMIT_COPY : REPORT_FAILED_COPY;
+}
+
 export function blockConfirmCopy(name: string | null | undefined): string {
   const who = name?.trim() || 'this person';
   return `Block ${who}? ${COMMENT_BLOCK_BODY}`;
@@ -50,8 +57,9 @@ export function commentMoreOptionsLabel(name: string | null | undefined): string
 }
 
 /**
- * Signed-out viewers get no menu. Your own comments keep edit and delete.
- * Report and block are only for someone else's live comment.
+ * Signed-out viewers see the menu on every live comment. Report and block
+ * then go to sign-in, matching iOS. Signed-in viewers do not see it on
+ * their own comments; those keep edit and delete.
  */
 export function commentMenuShowsModeration(
   viewerId: string | null | undefined,
@@ -59,7 +67,8 @@ export function commentMenuShowsModeration(
   deleted: boolean
 ): boolean {
   if (deleted) return false;
-  if (!viewerId || !authorId) return false;
+  if (!viewerId) return true;
+  if (!authorId) return false;
   return viewerId !== authorId;
 }
 

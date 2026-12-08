@@ -5,7 +5,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
   padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
 .comment-safety-scrim {
@@ -27,6 +31,7 @@
   z-index: 1;
   width: min(420px, 100%);
   max-height: min(640px, calc(100vh - 32px));
+  max-height: min(640px, calc(100dvh - 32px - env(safe-area-inset-bottom)));
   overflow: auto;
   background: #14141c;
   border: 1px solid #2a2a38;
@@ -44,12 +49,20 @@
   text-align: center;
 }
 
-.comment-safety-confirm {
+.comment-safety-confirm,
+.comment-safety-question {
   margin: 0 0 8px;
   font-size: 15px;
   line-height: 20px;
   text-align: center;
+}
+
+.comment-safety-confirm {
   color: #8b8896;
+}
+
+.comment-safety-question {
+  color: #f5f4f8;
 }
 
 .comment-safety-row {
@@ -110,6 +123,16 @@
   min-height: 48px;
   font-size: 16px;
   cursor: pointer;
+}
+
+.comment-safety-reason input {
+  accent-color: #e8e6f2;
+}
+
+.comment-safety-reason input:focus-visible,
+.comment-safety-note:focus-visible {
+  outline: 2px solid #e8e6f2;
+  outline-offset: 2px;
 }
 
 .comment-safety-note {

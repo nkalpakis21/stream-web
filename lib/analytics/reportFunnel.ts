@@ -24,7 +24,7 @@ export function reportClientFunnelEvent(
 ): void {
   try {
     const user = auth.currentUser;
-    if (event === 'comment_reported' && !props?.songId?.trim()) return;
+    if (event === 'comment_reported' && !props?.songId?.trim() && !props?.artistId?.trim()) return;
     const sharePlay = event === 'play' && props?.source === 'share_page' && Boolean(props.songId);
     if (!user) {
       if (!sharePlay || !props?.songId) return;
