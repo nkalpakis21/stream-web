@@ -1583,15 +1583,21 @@ test('notification reads and read-receipts are recipient-scoped; creates are den
   });
 
   const alice = dbFor('alice');
+  const bob = dbFor('bob');
+  const own = await assertSucceeds(getDoc(doc(alice, 'notifications/n1')));
+  assert.equal(own.data().userId, 'alice');
   await assertSucceeds(getDocs(query(
     collection(alice, 'notifications'),
     where('userId', '==', 'alice'),
   )));
+  await assertFails(getDoc(doc(bob, 'notifications/n1')));
   await assertFails(getDocs(query(
-    collection(dbFor('bob'), 'notifications'),
+    collection(bob, 'notifications'),
     where('userId', '==', 'alice'),
   )));
-  await assertSucceeds(getDocs(query(
+  // Alice owns song1 and is not n2's recipient.
+  await assertFails(getDoc(doc(alice, 'notifications/n2')));
+  await assertFails(getDocs(query(
     collection(alice, 'notifications'),
     where('songId', '==', 'song1'),
   )));
@@ -1599,8 +1605,17 @@ test('notification reads and read-receipts are recipient-scoped; creates are den
     collection(dbFor('carol'), 'notifications'),
     where('songId', '==', 'song1'),
   )));
+  await assertFails(getDoc(doc(dbFor(null), 'notifications/n1')));
+
   await assertSucceeds(updateDoc(doc(alice, 'notifications/n1'), { read: true }));
-  await assertSucceeds(updateDoc(doc(alice, 'notifications/n2'), { deletedAt: now }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n1'), { read: false }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n1'), { deletedAt: now }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n1'), { userId: 'bob' }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n1'), { read: true, songId: 'song2' }));
+  await assertFails(deleteDoc(doc(alice, 'notifications/n1')));
+  await assertFails(updateDoc(doc(bob, 'notifications/n1'), { read: true }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n2'), { read: true }));
+  await assertFails(updateDoc(doc(alice, 'notifications/n2'), { deletedAt: now }));
   await assertFails(setDoc(doc(alice, 'notifications/n3'), {
     id: 'n3',
     userId: 'alice',
@@ -1611,7 +1626,6 @@ test('notification reads and read-receipts are recipient-scoped; creates are den
     createdAt: now,
     deletedAt: null,
   }));
-  await assertFails(updateDoc(doc(dbFor('bob'), 'notifications/n1'), { read: true }));
 });
 
 test('artist versions follow the parent artist and only the owner can create them', async () => {
@@ -2744,7 +2758,8 @@ test('client list queries are allowed only for the principal the rules expect', 
   )));
   assert.deepEqual(followers.docs.map(snapshot => snapshot.id), ['f1']);
 
-  // UserMenu and getUnreadNotifications, plus the song-owner list.
+  // UserMenu and getUnreadNotifications. A songId list is denied, including
+  // for the song owner, because it is not limited to the recipient.
   const unread = await assertSucceeds(getDocs(query(
     collection(alice, 'notifications'),
     where('userId', '==', 'alice'),
@@ -2763,12 +2778,11 @@ test('client list queries are allowed only for the principal the rules expect', 
     where('userId', '==', 'alice'),
     where('read', '==', false),
   )));
-  const bySong = await assertSucceeds(getDocs(query(
+  await assertFails(getDocs(query(
     collection(alice, 'notifications'),
     where('songId', '==', 'song1'),
     orderBy('createdAt', 'desc'),
   )));
-  assert.deepEqual(bySong.docs.map(snapshot => snapshot.id), ['n1']);
   await assertFails(getDocs(query(
     collection(carol, 'notifications'),
     where('songId', '==', 'song1'),
@@ -2781,13 +2795,12 @@ test('client list queries are allowed only for the principal the rules expect', 
     where('generationId', '==', 'gen1'),
   )));
   assert.deepEqual(idempotent.docs.map(snapshot => snapshot.id), ['n1']);
-  const ownerLookup = await assertSucceeds(getDocs(query(
+  await assertFails(getDocs(query(
     collection(alice, 'notifications'),
     where('userId', '==', 'bob'),
     where('songId', '==', 'song1'),
     where('generationId', '==', 'gen1'),
   )));
-  assert.equal(ownerLookup.size, 0);
   await assertFails(getDocs(query(
     collection(bob, 'notifications'),
     where('userId', '==', 'alice'),
