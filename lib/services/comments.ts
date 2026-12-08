@@ -8,10 +8,11 @@ import {
   collection,
   doc,
   getDoc,
-  setDoc,
   updateDoc,
+  writeBatch,
   Timestamp,
   serverTimestamp,
+  increment,
   type DocumentData,
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase/config';
@@ -21,6 +22,7 @@ import {
   getCommentPath,
 } from '@/lib/firebase/collections';
 import { isLiveCommentData, type CommentDeleteOutcome } from '@/lib/comments/live';
+import { readReplyCount } from '@/lib/comments/replyCount';
 import type { CommentDocument } from '@/types/firestore';
 
 function commentFromSnapshot(id: string, data: DocumentData): CommentDocument {
@@ -37,6 +39,7 @@ function commentFromSnapshot(id: string, data: DocumentData): CommentDocument {
     updatedAt: (data.updatedAt as Timestamp) || createdAt,
     deletedAt: (data.deletedAt as Timestamp) || null,
     deleted,
+    replyCount: readReplyCount(data.replyCount),
   };
 }
 
@@ -76,7 +79,7 @@ export async function createComment(
 
   const now = Timestamp.now();
 
-  const comment: CommentDocument = {
+  const stored = {
     id: commentId,
     targetType,
     targetId,
@@ -85,10 +88,25 @@ export async function createComment(
     parentCommentId,
     createdAt: now,
     updatedAt: now,
-    deletedAt: null,
+    deletedAt: null as Timestamp | null,
   };
 
-  await setDoc(commentRef, comment);
+  const batch = writeBatch(db);
+  if (parentCommentId) {
+    // Same commit as the reply. Rules allow replyCount to move by exactly +1
+    // only when this new reply id is created with that parentId.
+    batch.set(commentRef, stored);
+    batch.update(doc(db, getCommentPath(parentCommentId)), {
+      replyCount: increment(1),
+      lastReplyId: commentId,
+    });
+    await batch.commit();
+    return { ...stored, replyCount: 0 };
+  }
+
+  const comment: CommentDocument = { ...stored, replyCount: 0 };
+  batch.set(commentRef, comment);
+  await batch.commit();
   return comment;
 }
 
@@ -127,6 +145,7 @@ function commentFromApi(raw: DocumentData): CommentDocument {
     updatedAt,
     deletedAt: typeof raw.deletedAt === 'number' ? Timestamp.fromMillis(raw.deletedAt) : null,
     deleted: raw.deleted === true,
+    replyCount: readReplyCount(raw.replyCount),
   };
 }
 

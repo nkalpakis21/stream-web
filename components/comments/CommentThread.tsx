@@ -6,11 +6,11 @@ import { CommentForm } from './CommentForm';
 import { CommentActions } from './CommentActions';
 import { DeletedCommentLine } from './DeletedCommentLine';
 import { CommentAuthor } from './CommentAuthor';
+import { CommentTimestamp } from './CommentTimestamp';
 import { getReplies } from '@/lib/services/comments';
 import type { CommentDeleteOutcome } from '@/lib/comments/live';
 import { useUserDisplayName, useUsersDisplayNames } from '@/hooks/useUserDisplayName';
 import type { CommentDocument } from '@/types/firestore';
-import { formatDistanceToNow } from 'date-fns';
 import { Reply } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -41,6 +41,7 @@ export function CommentThread({
 }: CommentThreadProps) {
   const { user } = useAuth();
   const pathname = usePathname();
+  const now = Date.now();
   const [replies, setReplies] = useState<SerializedCommentDocument[]>([]);
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [repliesLoaded, setRepliesLoaded] = useState(false);
@@ -119,9 +120,7 @@ export function CommentThread({
               <div className="flex items-start justify-between mb-2">
                 <div className="flex min-w-0 items-center">
                   <CommentAuthor displayName={authorDisplayName} loading={authorLoading} />
-                  <span className="text-xs text-muted-foreground ml-2">
-                    {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
-                  </span>
+                  <CommentTimestamp createdAt={comment.createdAt} now={now} />
                 </div>
                 {user && user.uid === comment.authorId && (
                   <CommentActions
@@ -202,9 +201,7 @@ export function CommentThread({
                           loading={replyNamesLoading && !replyDisplayNames.has(reply.authorId)}
                           nameClassName="font-medium text-xs"
                         />
-                        <span className="text-xs text-muted-foreground ml-2">
-                          {formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true })}
-                        </span>
+                        <CommentTimestamp createdAt={reply.createdAt} now={now} />
                       </div>
                     {user && user.uid === reply.authorId && (
                       <CommentActions

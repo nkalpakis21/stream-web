@@ -163,6 +163,58 @@ describe('POST /api/funnel', () => {
     assert.equal(memory.list().length, 3);
   });
 
+  it('accepts comment events with songId, rejects them without it, and rejects unknown events', async () => {
+    const memory = memoryStore();
+    setFunnelStoreForTests(memory.store);
+    setFunnelRouteAuthForTests(async () => ({ uid: 'alice' }));
+
+    for (const event of ['comment_posted', 'comment_reported'] as const) {
+      const missing = await POST(postFunnel({ event }, 'Bearer token'));
+      assert.equal(missing.status, 400, event);
+      assert.equal((await missing.json()).error, 'Invalid funnel event');
+
+      const extra = await POST(
+        postFunnel({ event, songId: 'song-1', commentId: 'comment-1' }, 'Bearer token')
+      );
+      assert.equal(extra.status, 400, `${event} extra field`);
+    }
+    assert.equal(memory.list().length, 0);
+
+    const posted = await POST(
+      postFunnel({ event: 'comment_posted', songId: 'song-1' }, 'Bearer token', 'web')
+    );
+    const reported = await POST(
+      postFunnel(
+        { event: 'comment_reported', songId: 'song-2', artistId: 'artist-9' },
+        'Bearer token',
+        'ios'
+      )
+    );
+    const postedAgain = await POST(
+      postFunnel({ event: 'comment_posted', songId: 'song-1' }, 'Bearer token', 'web')
+    );
+    assert.equal(posted.status, 200);
+    assert.equal(reported.status, 200);
+    assert.equal(postedAgain.status, 200);
+    assert.equal(memory.list().length, 3);
+    assert.equal(memory.list()[0]?.data.event, 'comment_posted');
+    assert.equal(memory.list()[0]?.data.uid, 'alice');
+    assert.equal(memory.list()[0]?.data.platform, 'web');
+    assert.deepEqual(memory.list()[0]?.data.props, { songId: 'song-1' });
+    assert.equal(memory.list()[1]?.data.event, 'comment_reported');
+    assert.equal(memory.list()[1]?.data.platform, 'ios');
+    assert.deepEqual(memory.list()[1]?.data.props, { songId: 'song-2' });
+    assert.equal(memory.list()[2]?.data.event, 'comment_posted');
+    assert.equal(memory.list()[2]?.id.startsWith('auto-'), true);
+
+    const unknown = await POST(
+      postFunnel({ event: 'comment_deleted', songId: 'song-1' }, 'Bearer token')
+    );
+    assert.equal(unknown.status, 400);
+    assert.equal((await unknown.json()).error, 'Invalid funnel event');
+    assert.equal(memory.list().length, 3);
+  });
+
   it('stores unknown when the platform header is missing or invalid', async () => {
     const memory = memoryStore();
     setFunnelStoreForTests(memory.store);

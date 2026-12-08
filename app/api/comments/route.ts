@@ -78,6 +78,7 @@ export async function GET(request: NextRequest) {
         updatedAt: comment.updatedAt.toMillis(),
         deletedAt: comment.deletedAt ? comment.deletedAt.toMillis() : null,
         deleted: comment.deleted === true,
+        replyCount: comment.replyCount,
       })
     );
 
@@ -142,6 +143,7 @@ export async function POST(request: NextRequest) {
       updatedAt: comment.updatedAt.toMillis(),
       deletedAt: comment.deletedAt ? comment.deletedAt.toMillis() : null,
       deleted: comment.deleted === true,
+      replyCount: comment.replyCount,
     });
 
     return NextResponse.json({

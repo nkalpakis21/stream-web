@@ -22,6 +22,7 @@ interface CommentFormProps {
     createdAt: number;
     updatedAt: number;
     deletedAt: number | null;
+    replyCount: number;
   }) => void;
   onCancel?: () => void;
 }

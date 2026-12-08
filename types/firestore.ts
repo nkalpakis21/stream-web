@@ -722,8 +722,14 @@ export interface CommentDocument {
   updatedAt: Timestamp;
   deletedAt: Timestamp | null;
   /**
+   * Direct replies that still exist, including tombstones the thread still shows.
+   * Older docs omit it; readers use 0. Written on top-level comments.
+   */
+  replyCount: number;
+  /**
    * Tombstone left when a deleted comment still has replies.
-   * The stored doc is only { deleted, parentCommentId, targetType, targetId, createdAt }.
+   * The stored doc keeps replyCount when the live comment had one, and otherwise
+   * only { deleted, parentCommentId, targetType, targetId, createdAt }.
    */
   deleted?: boolean;
 }
