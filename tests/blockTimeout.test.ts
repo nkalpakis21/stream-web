@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isHiddenComment } from '../lib/comments/visibility';
-import { blockTimeoutFrames } from '../lib/safety/blockList';
+import {
+  applyLateBlockWrite,
+  beginBlockWrite,
+  blockTimeoutFrames,
+  nextBlockedAfterTimeout,
+  type BlockWriteLedger,
+} from '../lib/safety/blockList';
 import { BlockWriteTimeoutError, rejectOnTimeout } from '../lib/safety/timeout';
 
 describe('block write timeout', () => {
@@ -42,6 +48,36 @@ describe('block write timeout', () => {
     assert.equal(isHiddenComment(comment, new Set(rejected[1]), new Set()), true);
     assert.equal(isHiddenComment(comment, new Set(rejected[2]), new Set()), false);
     assert.deepEqual(rejected[2], ['ada']);
+  });
+
+  it('ignores an older late reject after a second block and keeps the comments hidden', () => {
+    const comment = { id: 'c-ben', authorId: 'ben', deleted: false };
+    const ledger: BlockWriteLedger = { nextId: 0, latestByUid: {} };
+    const first = beginBlockWrite(ledger, 'ben');
+    let blocked = nextBlockedAfterTimeout({
+      blocked: ['ada', 'ben'],
+      targetUid: 'ben',
+      outcome: 'timeout',
+    });
+    const second = beginBlockWrite(first.ledger, 'ben');
+    blocked = nextBlockedAfterTimeout({
+      blocked,
+      targetUid: 'ben',
+      outcome: 'timeout',
+    });
+    const afterOldReject = applyLateBlockWrite(
+      { ledger: second.ledger, blocked },
+      { targetUid: 'ben', writeId: first.writeId, outcome: 'reject' }
+    );
+    assert.notEqual(first.writeId, second.writeId);
+    assert.ok(afterOldReject.blocked.includes('ben'));
+    assert.equal(isHiddenComment(comment, new Set(afterOldReject.blocked), new Set()), true);
+    const currentReject = applyLateBlockWrite(afterOldReject, {
+      targetUid: 'ben',
+      writeId: second.writeId,
+      outcome: 'reject',
+    });
+    assert.equal(currentReject.blocked.includes('ben'), false);
   });
 
   it('keeps a real write failure instead of calling it a timeout', async () => {

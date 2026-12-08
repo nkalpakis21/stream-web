@@ -103,6 +103,13 @@
   color: #ff4d6a;
 }
 
+.comment-safety-row.comment-safety-danger:disabled {
+  background: #2a2a38;
+  color: #8b8896;
+  opacity: 1;
+  cursor: default;
+}
+
 .comment-safety-legend {
   position: absolute;
   width: 1px;

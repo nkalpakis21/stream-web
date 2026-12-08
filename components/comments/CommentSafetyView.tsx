@@ -193,7 +193,12 @@ export function CommentSafetyView({
                 {error}
               </p>
             ) : null}
-            <button type="button" className="comment-safety-row comment-safety-danger" onClick={onConfirmBlock}>
+            <button
+              type="button"
+              className="comment-safety-row comment-safety-danger"
+              onClick={onConfirmBlock}
+              disabled={Boolean(pending)}
+            >
               Block
             </button>
             <button type="button" className="comment-safety-row" onClick={onDismiss}>

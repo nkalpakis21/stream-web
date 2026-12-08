@@ -2,7 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { blockTargetAllowed, nextBlockedAfterTimeout, nextBlockedUids } from '@/lib/safety/blockList';
+import {
+  beginBlockWrite,
+  blockTargetAllowed,
+  isCurrentBlockWrite,
+  nextBlockedAfterTimeout,
+  nextBlockedUids,
+  type BlockWriteLedger,
+} from '@/lib/safety/blockList';
 import { subscribeBlockedUids, writeBlockedUids } from '@/lib/safety/blocks';
 import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
 
@@ -23,6 +30,7 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
     remove: new Set(),
   });
   const writeChain = useRef<Promise<void>>(Promise.resolve());
+  const blockWrites = useRef<BlockWriteLedger>({ nextId: 0, latestByUid: {} });
 
   const publish = useCallback((uids: readonly string[]) => {
     listRef.current = [...uids];
@@ -66,6 +74,10 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
     async (targetUid: string, action: 'block' | 'unblock') => {
       const self = uid;
       if (!self || !blockTargetAllowed(self, targetUid)) return;
+      const started =
+        action === 'block' ? beginBlockWrite(blockWrites.current, targetUid) : null;
+      if (started) blockWrites.current = started.ledger;
+      const writeId = started?.writeId ?? 0;
       if (action === 'block') {
         pending.current.remove.delete(targetUid);
         pending.current.add.add(targetUid);
@@ -88,6 +100,7 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
           );
           void error.late.then(
             () => {
+              if (!isCurrentBlockWrite(blockWrites.current, targetUid, writeId)) return;
               publish(
                 nextBlockedAfterTimeout({
                   blocked: listRef.current,
@@ -97,6 +110,7 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
               );
             },
             () => {
+              if (!isCurrentBlockWrite(blockWrites.current, targetUid, writeId)) return;
               pending.current.add.delete(targetUid);
               publish(
                 nextBlockedAfterTimeout({

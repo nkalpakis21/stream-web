@@ -69,7 +69,20 @@ describe('comment safety view', () => {
     assert.match(waiting, /data-safety-pending=""/);
     assert.match(waiting, /Still blocking…/);
     assert.match(waiting, /comment-safety-pending/);
+    assert.match(waiting, /comment-safety-danger[^"]*" disabled=""/);
     assert.doesNotMatch(waiting, /data-safety-error=""/);
+    assert.match(
+      css,
+      /\.comment-safety-row\.comment-safety-danger:disabled\s*\{[^}]*background:\s*#2a2a38/i
+    );
+    assert.match(
+      css,
+      /\.comment-safety-row\.comment-safety-danger:disabled\s*\{[^}]*color:\s*#8b8896/i
+    );
+    assert.match(
+      css,
+      /\.comment-safety-row\.comment-safety-danger:disabled\s*\{[^}]*opacity:\s*1/
+    );
     assert.match(css, /\.comment-safety-pending\s*\{[^}]*color:\s*#8b8896/i);
     assert.match(block, /comment-safety-question/);
     assert.match(block, /comment-safety-danger[^>]*>Block</);

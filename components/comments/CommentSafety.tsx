@@ -251,7 +251,7 @@ export function CommentSafetyProvider({
   };
 
   const confirmBlock = () => {
-    if (!session || busy) return;
+    if (!session || busy || session.pending) return;
     const authorId = session.target.authorId;
     const ticket = generation.current + 1;
     generation.current = ticket;

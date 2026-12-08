@@ -57,6 +57,55 @@ export function blockTimeoutFrames(
   return [optimistic, pending, end];
 }
 
+export type BlockWriteLedger = {
+  nextId: number;
+  latestByUid: Record<string, number>;
+};
+
+/** A new block write for this person. Older late results for them are no longer current. */
+export function beginBlockWrite(
+  ledger: BlockWriteLedger,
+  targetUid: string
+): { ledger: BlockWriteLedger; writeId: number } {
+  const writeId = ledger.nextId + 1;
+  return {
+    writeId,
+    ledger: {
+      nextId: writeId,
+      latestByUid: { ...ledger.latestByUid, [targetUid]: writeId },
+    },
+  };
+}
+
+export function isCurrentBlockWrite(
+  ledger: BlockWriteLedger,
+  targetUid: string,
+  writeId: number
+): boolean {
+  return ledger.latestByUid[targetUid] === writeId;
+}
+
+/**
+ * Apply a late resolve or reject only when this write is still the latest
+ * for that person. An older write leaves the list alone.
+ */
+export function applyLateBlockWrite(
+  state: { ledger: BlockWriteLedger; blocked: readonly string[] },
+  input: { targetUid: string; writeId: number; outcome: 'resolve' | 'reject' }
+): { ledger: BlockWriteLedger; blocked: string[] } {
+  if (!isCurrentBlockWrite(state.ledger, input.targetUid, input.writeId)) {
+    return { ledger: state.ledger, blocked: [...state.blocked] };
+  }
+  return {
+    ledger: state.ledger,
+    blocked: nextBlockedAfterTimeout({
+      blocked: state.blocked,
+      targetUid: input.targetUid,
+      outcome: input.outcome === 'resolve' ? 'late-resolve' : 'late-reject',
+    }),
+  };
+}
+
 /** Next `blocks/{uid}.blockedUids` array after a local block or unblock. */
 export function nextBlockedUids(
   current: readonly string[],
