@@ -729,23 +729,99 @@ service cloud.firestore {
     }
 
     function isCommentTombstone() {
-      return resource.data.deleted == true
+      return resource.data.get('deleted', false) == true
         && resource.data.keys().hasOnly([
           'deleted',
           'parentCommentId',
           'targetType',
           'targetId',
-          'createdAt'
+          'createdAt',
+          'replyCount'
         ]);
+    }
+
+    function commentPath(id) {
+      return /databases/$(database)/documents/comments/$(id);
+    }
+
+    // Missing replyCount is 0. Older comments predate the field.
+    function replyCountOf(data) {
+      return data.get('replyCount', 0);
+    }
+
+    // The parent replyCount changes by exactly `step` in this commit.
+    // lastReplyId names the reply created or deleted alongside it.
+    function parentReplyCountSteps(parentId, step) {
+      let path = commentPath(parentId);
+      let before = replyCountOf(get(path).data);
+      let after = replyCountOf(getAfter(path).data);
+      return exists(path)
+        && existsAfter(path)
+        && get(path).data.get('deleted', false) != true
+        && after is int
+        && before is int
+        && after >= 0
+        && before >= 0
+        && after == before + step
+        && getAfter(path).data.get('lastReplyId', '') is string;
+    }
+
+    // `created` is the reply write in this commit: it did not exist before,
+    // and it does after. A delete is the opposite. get/getAfter and
+    // exists/existsAfter are what tie the counter to that one reply.
+    function replyLinked(parentId, replyId, created) {
+      let path = commentPath(replyId);
+      return replyId is string
+        && replyId.size() > 0
+        && replyId != parentId
+        && (
+          created
+            ? (
+              !exists(path)
+              && existsAfter(path)
+              && getAfter(path).data.parentCommentId == parentId
+              && getAfter(path).data.authorId == request.auth.uid
+            )
+            : (
+              exists(path)
+              && !existsAfter(path)
+              && get(path).data.parentCommentId == parentId
+              && get(path).data.authorId == request.auth.uid
+            )
+        );
+    }
+
+    function replyCountAdjust(commentId) {
+      let before = replyCountOf(resource.data);
+      let after = replyCountOf(request.resource.data);
+      let step = after - before;
+      let replyId = request.resource.data.get('lastReplyId', '');
+      return signedIn()
+        && resource.data.get('deleted', false) != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'replyCount',
+          'lastReplyId'
+        ])
+        && after is int
+        && before is int
+        && after >= 0
+        && before >= 0
+        && (step == 1 || step == -1)
+        && after == before + step
+        && (
+          (step == 1 && replyLinked(commentId, replyId, true))
+          || (step == -1 && replyLinked(commentId, replyId, false))
+        );
     }
 
     match /comments/{commentId} {
       // List stays `deletedAt == null` so the existing comment queries are
       // valid (rules are not filters). Get of a tombstone that still carries
       // authorId, content, name, or avatar is denied. A proper tombstone has
-      // none of those fields.
+      // none of those fields. replyCount may remain so a deleted thread can
+      // still show how many replies it has.
       allow get: if isCommentTombstone()
-        || (resource.data.deleted != true && resource.data.deletedAt == null);
+        || (resource.data.get('deleted', false) != true && resource.data.deletedAt == null);
       allow list: if resource.data.deletedAt == null;
       allow create: if signedIn()
         && request.resource.data.id == commentId
@@ -755,8 +831,26 @@ service cloud.firestore {
         && request.resource.data.targetId is string
         && request.resource.data.content is string
         && request.resource.data.content.size() > 0
-        && request.resource.data.content.size() <= 2000;
-      allow update: if signedIn()
+        && request.resource.data.content.size() <= 2000
+        && (
+          (
+            (
+              !('parentCommentId' in request.resource.data)
+              || request.resource.data.parentCommentId == null
+            )
+            && request.resource.data.get('replyCount', -1) == 0
+          )
+          || (
+            request.resource.data.parentCommentId is string
+            && request.resource.data.parentCommentId.size() > 0
+            && request.resource.data.parentCommentId != commentId
+            && !('replyCount' in request.resource.data)
+            && parentReplyCountSteps(request.resource.data.parentCommentId, 1)
+            && getAfter(commentPath(request.resource.data.parentCommentId)).data.get('lastReplyId', '') == commentId
+          )
+        );
+      allow update: if replyCountAdjust(commentId) || (
+        signedIn()
         && resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
         && request.resource.data.targetId == resource.data.targetId
@@ -768,7 +862,11 @@ service cloud.firestore {
           'content',
           'updatedAt',
           'deletedAt'
-        ]);
+        ])
+      );
+      // Clients cannot delete. Admin hard-deletes decrement replyCount.
+      // The -1 branch above is only reachable in a batch that also deletes
+      // the reply, which this rule rejects.
       allow delete: if false;
     }
 

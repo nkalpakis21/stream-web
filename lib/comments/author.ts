@@ -1,3 +1,4 @@
+import { readReplyCount } from '@/lib/comments/replyCount';
 import { getInitials } from '@/lib/utils/avatar';
 
 export const LISTENER_NAME = 'Listener';
@@ -35,6 +36,7 @@ export interface CommentClientPayload {
   updatedAt: number;
   deletedAt: number | null;
   deleted: boolean;
+  replyCount: number;
 }
 
 /**
@@ -54,6 +56,7 @@ export function commentClientPayload(raw: Record<string, unknown>): CommentClien
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0,
     deletedAt: typeof raw.deletedAt === 'number' ? raw.deletedAt : null,
     deleted,
+    replyCount: readReplyCount(raw.replyCount),
   };
   return payload;
 }

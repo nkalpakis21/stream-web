@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase/admin';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { HttpError } from '@/lib/api/requireAuth';
 import { countLiveComments, type CommentDeleteOutcome } from '@/lib/comments/live';
+import { readReplyCount } from '@/lib/comments/replyCount';
 import { deleteOneComment } from '@/lib/server/commentDelete';
 import type { CommentDocument } from '@/types/firestore';
 
@@ -27,17 +28,10 @@ export async function adminCreateComment(
     throw new HttpError(400, 'Comment content cannot exceed 2000 characters');
   }
 
-  if (parentCommentId) {
-    const parent = await adminGetComment(parentCommentId);
-    if (!parent) throw new HttpError(400, 'Parent comment not found');
-    if (parent.targetType !== targetType || parent.targetId !== targetId) {
-      throw new HttpError(400, 'Parent comment does not match target');
-    }
-  }
-
-  const commentRef = getAdminDb().collection(COLLECTIONS.comments).doc();
+  const db = getAdminDb();
+  const commentRef = db.collection(COLLECTIONS.comments).doc();
   const now = Timestamp.now();
-  const comment = {
+  const stored = {
     id: commentRef.id,
     targetType,
     targetId,
@@ -46,10 +40,33 @@ export async function adminCreateComment(
     parentCommentId,
     createdAt: now,
     updatedAt: now,
-    deletedAt: null,
+    deletedAt: null as Timestamp | null,
   };
-  await commentRef.set(comment);
-  return comment as unknown as CommentDocument;
+
+  if (!parentCommentId) {
+    const comment = { ...stored, replyCount: 0 };
+    await commentRef.set(comment);
+    return comment as unknown as CommentDocument;
+  }
+
+  const parentRef = db.collection(COLLECTIONS.comments).doc(parentCommentId);
+  await db.runTransaction(async tx => {
+    const parentSnap = await tx.get(parentRef);
+    if (!parentSnap.exists) throw new HttpError(400, 'Parent comment not found');
+    const parent = parentSnap.data() as CommentDocument;
+    if (parent.deletedAt || parent.deleted === true) {
+      throw new HttpError(400, 'Parent comment not found');
+    }
+    if (parent.targetType !== targetType || parent.targetId !== targetId) {
+      throw new HttpError(400, 'Parent comment does not match target');
+    }
+    tx.set(commentRef, stored);
+    tx.update(parentRef, {
+      replyCount: FieldValue.increment(1),
+      lastReplyId: commentRef.id,
+    });
+  });
+  return { ...stored, replyCount: 0 } as unknown as CommentDocument;
 }
 
 export async function adminUpdateComment(
@@ -112,6 +129,7 @@ function presentComment(id: string, data: FirebaseFirestore.DocumentData): Comme
       updatedAt: createdAt,
       deletedAt: null,
       deleted: true,
+      replyCount: readReplyCount(data.replyCount),
     } as unknown as CommentDocument;
   }
   if (data.deletedAt) return null;
@@ -126,6 +144,7 @@ function presentComment(id: string, data: FirebaseFirestore.DocumentData): Comme
     updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt : createdAt,
     deletedAt: null,
     deleted: false,
+    replyCount: readReplyCount(data.replyCount),
   } as unknown as CommentDocument;
 }
 
