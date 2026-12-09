@@ -26,8 +26,9 @@
   overflow: hidden;
 }
 
-.blocked-accounts-card[aria-busy='true'] {
-  min-height: 68px;
+.blocked-accounts-skeleton {
+  height: 56px;
+  background: #1c1c28;
 }
 
 .blocked-accounts-list {
@@ -80,7 +81,15 @@
   color: #f5f4f8;
 }
 
+.blocked-accounts-name-skeleton {
+  flex: 0 1 120px;
+  height: 14px;
+  border-radius: 6px;
+  background: #1c1c28;
+}
+
 .blocked-accounts-unblock {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -99,8 +108,59 @@
   cursor: pointer;
 }
 
+.blocked-accounts-unblock::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
 html.listen button.blocked-accounts-unblock:focus-visible,
 .blocked-accounts-unblock:focus-visible {
+  outline: 2px solid var(--accent, #e8e6f2);
+  outline-offset: 2px;
+}
+
+.blocked-accounts-load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px;
+}
+
+.blocked-accounts-load-error {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: #8b8896;
+}
+
+.blocked-accounts-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #e8e6f2;
+  color: #0a0a10;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+html.listen button.blocked-accounts-retry:focus-visible,
+.blocked-accounts-retry:focus-visible {
   outline: 2px solid var(--accent, #e8e6f2);
   outline-offset: 2px;
 }
@@ -148,6 +208,7 @@ html.listen button.blocked-accounts-unblock:focus-visible,
 }
 
 .blocked-accounts-undo {
+  position: relative;
   flex: 0 0 auto;
   margin: 0;
   padding: 0;
@@ -161,6 +222,16 @@ html.listen button.blocked-accounts-unblock:focus-visible,
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.blocked-accounts-undo::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 
 html.listen button.blocked-accounts-undo:focus-visible,

@@ -9,12 +9,18 @@ import { BlockedAccountsView } from '../components/settings/BlockedAccountsView'
 import { nextBlockedUids } from '../lib/safety/blockList';
 import {
   BLOCKED_ACCOUNTS_EMPTY,
+  BLOCKED_ACCOUNTS_LOAD_ERROR,
   UNBLOCK_TOAST_MS,
+  UNDO_FAILED_COPY,
   blockedAccountName,
   blockedAccountPhoto,
   blockedAccountRows,
+  focusAfterUnblock,
+  toastForUnblockFailure,
+  toastForUndoFailure,
   toastsAfterUnblock,
   toastsAfterUndo,
+  unblockFailedCopy,
   unblockToastCopy,
   type BlockedAccountRow,
   type UnblockToast,
@@ -34,21 +40,30 @@ function view(rows: BlockedAccountRow[], extra: Record<string, unknown> = {}) {
     createElement(BlockedAccountsView, {
       rows,
       ready: true,
+      loadError: false,
       toasts: [],
       onUnblock: () => undefined,
       onUndo: () => undefined,
+      onRetry: () => undefined,
       ...extra,
     })
   );
 }
 
-function Harness() {
-  const [rows, setRows] = useState<BlockedAccountRow[]>([ada, ben]);
+async function nextFrame() {
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function Harness({ people = [ada, ben] }: { people?: BlockedAccountRow[] }) {
+  const [rows, setRows] = useState<BlockedAccountRow[]>(people);
   const [toasts, setToasts] = useState<UnblockToast[]>([]);
   return createElement(BlockedAccountsView, {
     rows,
     ready: true,
+    loadError: false,
     toasts,
+    onRetry: () => undefined,
     onUnblock: (row: BlockedAccountRow) => {
       setRows(current => current.filter(item => item.uid !== row.uid));
       setToasts(current => toastsAfterUnblock(current, row, row.uid));
@@ -87,9 +102,16 @@ describe('blocked account rows', () => {
     assert.deepEqual(nextBlockedUids(['ada', 'ben'], 'ada', 'unblock'), ['ben']);
     assert.deepEqual(nextBlockedUids(['ben'], 'ada', 'block'), ['ben', 'ada']);
     const toast = toastsAfterUnblock([], ada, '1');
-    assert.deepEqual(toast, [{ id: '1', uid: 'ada', name: 'Ada Lovelace' }]);
+    assert.deepEqual(toast, [{ id: '1', uid: 'ada', name: 'Ada Lovelace', kind: 'unblocked' }]);
     assert.equal(unblockToastCopy(toast[0].name), 'Unblocked Ada Lovelace');
+    assert.equal(unblockFailedCopy('Ada Lovelace'), "Couldn't unblock Ada Lovelace. Try again.");
+    assert.equal(UNDO_FAILED_COPY, "Couldn't undo. Try again.");
+    assert.equal(toastForUnblockFailure(ada, '2').kind, 'unblock-failed');
+    assert.equal(toastForUndoFailure(toast[0], '3').kind, 'undo-failed');
     assert.deepEqual(toastsAfterUndo(toast, '1'), []);
+    assert.deepEqual(focusAfterUnblock(0, 2), { index: 0 });
+    assert.deepEqual(focusAfterUnblock(2, 2), { index: 1 });
+    assert.deepEqual(focusAfterUnblock(0, 0), { heading: true });
     assert.equal(UNBLOCK_TOAST_MS, 5000);
     assert.match(provider, /unblockUser: targetUid => mutate\(targetUid, 'unblock'\)/);
     assert.match(provider, /beginBlockWrite\(blockWrites\.current, targetUid\)/);
@@ -112,6 +134,8 @@ describe('blocked accounts view', () => {
     assert.equal(BLOCKED_ACCOUNTS_EMPTY, "You haven't blocked anyone.");
     assert.doesNotMatch(empty, /data-unblock=/);
     const list = view([ada, ben]);
+    assert.match(list, /tabindex="-1"/);
+    assert.match(list, /id="blocked-accounts-heading"/);
     assert.match(list, /data-blocked-uid="ada"/);
     assert.match(list, /Ada Lovelace/);
     assert.match(list, /src="https:\/\/cdn\.example\/ada\.png"/);
@@ -120,16 +144,44 @@ describe('blocked accounts view', () => {
     assert.match(list, /blocked-accounts-avatar[^>]*>B</);
     assert.doesNotMatch(list, /data-blocked-empty/);
     const waiting = view([], { ready: false });
+    assert.match(waiting, /data-blocked-loading=""/);
     assert.match(waiting, /aria-busy="true"/);
+    assert.equal(waiting.match(/blocked-accounts-skeleton/g)?.length, 2);
     assert.doesNotMatch(waiting, /data-blocked-empty/);
+    const failed = view([], { loadError: true });
+    assert.match(failed, /data-blocked-load-error=""/);
+    assert.match(failed, /Couldn&#x27;t load blocked accounts/);
+    assert.match(failed, /data-blocked-retry=""/);
+    assert.match(failed, />Try again</);
+    assert.equal(BLOCKED_ACCOUNTS_LOAD_ERROR, "Couldn't load blocked accounts");
+    assert.doesNotMatch(failed, /data-blocked-empty/);
+    const pending = view([{ uid: 'gone', name: 'Blocked user', photoURL: null, namePending: true }]);
+    assert.match(pending, /data-name-pending=""/);
+    assert.doesNotMatch(pending, /Blocked user/);
     const toast = view([ben], {
-      toasts: [{ id: '1', uid: 'ada', name: 'Ada Lovelace' }],
+      toasts: [{ id: '1', uid: 'ada', name: 'Ada Lovelace', kind: 'unblocked' }],
     });
     assert.match(toast, /role="status"/);
     assert.match(toast, /data-unblock-toast="ada"/);
     assert.match(toast, /Unblocked Ada Lovelace/);
     assert.match(toast, /data-undo="1"/);
     assert.match(toast, />Undo</);
+    const unblockFailed = view([ben], {
+      toasts: [{ id: 'e', uid: 'ada', name: 'Ada Lovelace', kind: 'unblock-failed' }],
+    });
+    assert.match(unblockFailed, /role="status"/);
+    assert.match(unblockFailed, /data-toast-kind="unblock-failed"/);
+    assert.match(unblockFailed, /Couldn&#x27;t unblock Ada Lovelace\. Try again\./);
+    assert.doesNotMatch(unblockFailed, /data-undo=/);
+    const undoFailed = view([ada], {
+      toasts: [{ id: 'u', uid: 'ada', name: 'Ada Lovelace', kind: 'undo-failed' }],
+    });
+    assert.match(undoFailed, /Couldn&#x27;t undo\. Try again\./);
+    assert.match(undoFailed, /role="status"/);
+    assert.doesNotMatch(undoFailed, /data-undo=/);
+    assert.match(settings, /toastForUnblockFailure/);
+    assert.match(settings, /toastForUndoFailure/);
+    assert.match(settings, /BlockWriteTimeoutError/);
   });
 
   it('uses the blocked-accounts card, row, button, toast, and empty type', () => {
@@ -149,6 +201,14 @@ describe('blocked accounts view', () => {
     assert.match(css, /\.blocked-accounts-name\s*\{[^}]*font-weight:\s*500/);
     assert.match(css, /\.blocked-accounts-name\s*\{[^}]*color:\s*#f5f4f8/i);
     assert.match(css, /\.blocked-accounts-unblock\s*\{[^}]*height:\s*32px/);
+    assert.match(css, /\.blocked-accounts-unblock::before\s*\{[^}]*height:\s*44px/);
+    assert.match(css, /\.blocked-accounts-undo::before\s*\{[^}]*height:\s*44px/);
+    assert.match(css, /\.blocked-accounts-name-skeleton\s*\{[^}]*background:\s*#1c1c28/i);
+    assert.match(css, /\.blocked-accounts-skeleton\s*\{[^}]*height:\s*56px/);
+    assert.match(css, /\.blocked-accounts-skeleton\s*\{[^}]*background:\s*#1c1c28/i);
+    assert.match(css, /\.blocked-accounts-load-error\s*\{[^}]*color:\s*#8b8896/i);
+    assert.match(css, /\.blocked-accounts-retry\s*\{[^}]*height:\s*44px/);
+    assert.match(css, /\.blocked-accounts-retry\s*\{[^}]*background:\s*#e8e6f2/i);
     assert.match(css, /\.blocked-accounts-unblock\s*\{[^}]*border-radius:\s*12px/);
     assert.match(css, /\.blocked-accounts-unblock\s*\{[^}]*border:\s*1px solid #2a2a38/i);
     assert.match(css, /\.blocked-accounts-unblock\s*\{[^}]*background:\s*transparent/);
@@ -190,6 +250,109 @@ describe('blocked accounts view', () => {
       assert.equal(host.querySelector('[data-unblock-toast="ada"]'), null);
       assert.ok(host.querySelector('[data-unblock="ada"]'));
       assert.match(host.textContent ?? '', /Ada Lovelace/);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('moves focus to the next Unblock button, then the previous, then the heading', async () => {
+    const cy: BlockedAccountRow = { uid: 'cy', name: 'Cy', photoURL: null };
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const mount = async (people: BlockedAccountRow[]) => {
+      await act(async () => {
+        root.render(
+          createElement(Harness, { people, key: people.map(person => person.uid).join('-') })
+        );
+      });
+    };
+    try {
+      await mount([ada, ben, cy]);
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-unblock="ada"]')?.click();
+      });
+      await nextFrame();
+      assert.ok(document.activeElement === host.querySelector('[data-unblock="ben"]'));
+
+      await mount([ada, ben, cy]);
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-unblock="cy"]')?.click();
+      });
+      await nextFrame();
+      assert.ok(document.activeElement === host.querySelector('[data-unblock="ben"]'));
+
+      await mount([ada]);
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-unblock="ada"]')?.click();
+      });
+      await nextFrame();
+      const heading = document.getElementById('blocked-accounts-heading');
+      assert.ok(document.activeElement === heading);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('focuses the restored Unblock button after Undo', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(createElement(Harness, { people: [ada, ben] }));
+      });
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-unblock="ben"]')?.click();
+      });
+      await nextFrame();
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-undo="ben"]')?.click();
+      });
+      await nextFrame();
+      assert.ok(document.activeElement === host.querySelector('[data-unblock="ben"]'));
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('retries a failed blocked-accounts load', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    let retries = 0;
+    try {
+      await act(async () => {
+        root.render(
+          createElement(BlockedAccountsView, {
+            rows: [],
+            ready: true,
+            loadError: true,
+            toasts: [],
+            onUnblock: () => undefined,
+            onUndo: () => undefined,
+            onRetry: () => {
+              retries += 1;
+            },
+          })
+        );
+      });
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-blocked-retry]')?.click();
+      });
+      assert.equal(retries, 1);
     } finally {
       await act(async () => {
         root.unmount();

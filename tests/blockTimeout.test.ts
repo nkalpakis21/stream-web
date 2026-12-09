@@ -6,6 +6,7 @@ import {
   beginBlockWrite,
   blockTimeoutFrames,
   nextBlockedAfterTimeout,
+  unblockTimeoutFrames,
   type BlockWriteLedger,
 } from '../lib/safety/blockList';
 import { BlockWriteTimeoutError, rejectOnTimeout } from '../lib/safety/timeout';
@@ -78,6 +79,37 @@ describe('block write timeout', () => {
       outcome: 'reject',
     });
     assert.equal(currentReject.blocked.includes('ben'), false);
+  });
+
+  it('keeps an unblock after timeout and puts them back only if that write fails', () => {
+    const kept = unblockTimeoutFrames(['ada', 'ben'], 'ben', 'resolved');
+    assert.deepEqual(kept, [['ada'], ['ada'], ['ada']]);
+    const restored = unblockTimeoutFrames(['ada', 'ben'], 'ben', 'rejected');
+    assert.deepEqual(restored[0], ['ada']);
+    assert.deepEqual(restored[1], ['ada']);
+    assert.deepEqual(restored[2], ['ada', 'ben']);
+
+    const ledger: BlockWriteLedger = { nextId: 0, latestByUid: {} };
+    const first = beginBlockWrite(ledger, 'ben');
+    const unblocked = nextBlockedAfterTimeout({
+      blocked: ['ada'],
+      targetUid: 'ben',
+      outcome: 'timeout',
+      action: 'unblock',
+    });
+    const second = beginBlockWrite(first.ledger, 'ben');
+    const afterOldReject = applyLateBlockWrite(
+      { ledger: second.ledger, blocked: unblocked },
+      { targetUid: 'ben', writeId: first.writeId, outcome: 'reject', action: 'unblock' }
+    );
+    assert.deepEqual(afterOldReject.blocked, ['ada']);
+    const currentReject = applyLateBlockWrite(afterOldReject, {
+      targetUid: 'ben',
+      writeId: second.writeId,
+      outcome: 'reject',
+      action: 'unblock',
+    });
+    assert.deepEqual(currentReject.blocked, ['ada', 'ben']);
   });
 
   it('keeps a real write failure instead of calling it a timeout', async () => {

@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocks } from '@/components/providers/BlocksProvider';
 import { getUsersData } from '@/lib/services/users';
+import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
 import {
   UNBLOCK_TOAST_MS,
   blockedAccountRows,
-  toastsAfterUnblock,
+  toastForUnblockFailure,
+  toastForUndoFailure,
   toastsAfterUndo,
   type BlockedAccountRow,
   type BlockedProfile,
@@ -27,10 +29,11 @@ async function loadProfiles(uids: readonly string[]): Promise<Map<string, Blocke
 }
 
 export function BlockedAccounts() {
-  const { blockedUids, blockedReady, blockUser, unblockUser } = useBlocks();
+  const { blockedUids, blockedReady, blockedError, retryBlocked, blockUser, unblockUser } = useBlocks();
   const ids = useMemo(() => [...blockedUids], [blockedUids]);
   const idsKey = ids.join('\n');
   const [profiles, setProfiles] = useState<Map<string, BlockedProfile>>(() => new Map());
+  const [settledKey, setSettledKey] = useState('');
   const [toasts, setToasts] = useState<UnblockToast[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<string, number>());
@@ -44,18 +47,20 @@ export function BlockedAccounts() {
   }, []);
 
   useEffect(() => {
-    const nextIds = idsKey ? idsKey.split('\n') : [];
     let cancelled = false;
-    if (nextIds.length === 0) {
+    if (!idsKey) {
       setProfiles(new Map());
       return;
     }
-    void loadProfiles(nextIds)
+    void loadProfiles(idsKey.split('\n'))
       .then(next => {
         if (!cancelled) setProfiles(next);
       })
       .catch(() => {
         if (!cancelled) setProfiles(new Map());
+      })
+      .finally(() => {
+        if (!cancelled) setSettledKey(idsKey);
       });
     return () => {
       cancelled = true;
@@ -69,7 +74,11 @@ export function BlockedAccounts() {
     timers.current.delete(id);
   }, []);
 
-  const rows = blockedAccountRows(ids, profiles);
+  const namesSettled = settledKey === idsKey;
+  const rows = blockedAccountRows(ids, profiles).map(row => ({
+    ...row,
+    namePending: !namesSettled && !profiles.has(row.uid),
+  }));
 
   const dismiss = useCallback(
     (id: string) => {
@@ -79,11 +88,11 @@ export function BlockedAccounts() {
     [clearTimer]
   );
 
-  const show = useCallback(
-    (row: BlockedAccountRow, id: string) => {
-      setToasts(current => toastsAfterUnblock(current, row, id));
-      const handle = window.setTimeout(() => dismiss(id), UNBLOCK_TOAST_MS);
-      timers.current.set(id, handle);
+  const showToast = useCallback(
+    (toast: UnblockToast) => {
+      setToasts(current => [...current.filter(item => item.id !== toast.id), toast]);
+      const handle = window.setTimeout(() => dismiss(toast.id), UNBLOCK_TOAST_MS);
+      timers.current.set(toast.id, handle);
     },
     [dismiss]
   );
@@ -91,14 +100,23 @@ export function BlockedAccounts() {
   const onUnblock = (row: BlockedAccountRow) => {
     const id = String(nextId.current);
     nextId.current += 1;
-    show(row, id);
-    void unblockUser(row.uid).catch(() => dismiss(id));
+    showToast({ id, uid: row.uid, name: row.name, kind: 'unblocked' });
+    void unblockUser(row.uid).catch((error: unknown) => {
+      if (error instanceof BlockWriteTimeoutError) return;
+      dismiss(id);
+      const errorId = String(nextId.current);
+      nextId.current += 1;
+      showToast(toastForUnblockFailure(row, errorId));
+    });
   };
 
   const onUndo = (toast: UnblockToast) => {
     dismiss(toast.id);
-    void blockUser(toast.uid).catch(() => {
-      show({ uid: toast.uid, name: toast.name, photoURL: null }, toast.id);
+    void blockUser(toast.uid).catch((error: unknown) => {
+      if (error instanceof BlockWriteTimeoutError) return;
+      const errorId = String(nextId.current);
+      nextId.current += 1;
+      showToast(toastForUndoFailure(toast, errorId));
     });
   };
 
@@ -106,9 +124,11 @@ export function BlockedAccounts() {
     <BlockedAccountsView
       rows={rows}
       ready={blockedReady}
+      loadError={blockedError}
       toasts={toasts}
       onUnblock={onUnblock}
       onUndo={onUndo}
+      onRetry={retryBlocked}
     />
   );
 }

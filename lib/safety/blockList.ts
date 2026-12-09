@@ -18,14 +18,25 @@ export function blockTargetAllowed(selfUid: string, targetUid: string | null | u
 }
 
 /**
- * A timed-out block stays in the list until the write itself fails.
- * `timeout` and `late-resolve` keep the author hidden. `late-reject` removes them.
+ * A timed-out block stays in the list until that write fails.
+ * A timed-out unblock stays off the list until that write fails.
+ * `timeout` and `late-resolve` keep the optimistic result.
+ * `late-reject` undoes it. `action` defaults to block.
  */
 export function nextBlockedAfterTimeout(input: {
   blocked: readonly string[];
   targetUid: string;
   outcome: 'timeout' | 'late-resolve' | 'late-reject';
+  action?: 'block' | 'unblock';
 }): string[] {
+  const action = input.action ?? 'block';
+  if (action === 'unblock') {
+    if (input.outcome === 'late-reject') {
+      if (!input.targetUid || input.blocked.includes(input.targetUid)) return [...input.blocked];
+      return [...input.blocked, input.targetUid];
+    }
+    return input.blocked.filter(id => id !== input.targetUid);
+  }
   if (input.outcome === 'late-reject') {
     return input.blocked.filter(id => id !== input.targetUid);
   }
@@ -91,7 +102,12 @@ export function isCurrentBlockWrite(
  */
 export function applyLateBlockWrite(
   state: { ledger: BlockWriteLedger; blocked: readonly string[] },
-  input: { targetUid: string; writeId: number; outcome: 'resolve' | 'reject' }
+  input: {
+    targetUid: string;
+    writeId: number;
+    outcome: 'resolve' | 'reject';
+    action?: 'block' | 'unblock';
+  }
 ): { ledger: BlockWriteLedger; blocked: string[] } {
   if (!isCurrentBlockWrite(state.ledger, input.targetUid, input.writeId)) {
     return { ledger: state.ledger, blocked: [...state.blocked] };
@@ -102,8 +118,35 @@ export function applyLateBlockWrite(
       blocked: state.blocked,
       targetUid: input.targetUid,
       outcome: input.outcome === 'resolve' ? 'late-resolve' : 'late-reject',
+      action: input.action,
     }),
   };
+}
+
+/**
+ * Optimistic unblock, the list while that write is still pending, then the
+ * list after the write resolves or rejects. Timeout keeps them unblocked.
+ * Only a current late reject puts them back.
+ */
+export function unblockTimeoutFrames(
+  before: readonly string[],
+  targetUid: string,
+  late: 'resolved' | 'rejected'
+): string[][] {
+  const optimistic = nextBlockedUids(before, targetUid, 'unblock');
+  const pending = nextBlockedAfterTimeout({
+    blocked: optimistic,
+    targetUid,
+    outcome: 'timeout',
+    action: 'unblock',
+  });
+  const end = nextBlockedAfterTimeout({
+    blocked: pending,
+    targetUid,
+    outcome: late === 'resolved' ? 'late-resolve' : 'late-reject',
+    action: 'unblock',
+  });
+  return [optimistic, pending, end];
 }
 
 /** Next `blocks/{uid}.blockedUids` array after a local block or unblock. */

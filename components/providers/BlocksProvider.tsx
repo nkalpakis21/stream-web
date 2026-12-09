@@ -17,6 +17,9 @@ type BlocksContextValue = {
   blockedUids: ReadonlySet<string>;
   /** False until the first snapshot (or a signed-out clear) for this user. */
   blockedReady: boolean;
+  /** The blocks subscription failed. The list is not "nobody is blocked". */
+  blockedError: boolean;
+  retryBlocked: () => void;
   blockUser: (targetUid: string) => Promise<void>;
   unblockUser: (targetUid: string) => Promise<void>;
 };
@@ -28,6 +31,8 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
   const uid = user?.uid ?? null;
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(() => new Set());
   const [blockedReady, setBlockedReady] = useState(false);
+  const [blockedError, setBlockedError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const listRef = useRef<string[]>([]);
   const pending = useRef<{ add: Set<string>; remove: Set<string> }>({
     add: new Set(),
@@ -45,6 +50,7 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
     pending.current.add.clear();
     pending.current.remove.clear();
     setBlockedReady(false);
+    setBlockedError(false);
     if (!uid) {
       publish([]);
       setBlockedReady(true);
@@ -63,11 +69,15 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
         pending.current.add.forEach(id => merged.add(id));
         pending.current.remove.forEach(id => merged.delete(id));
         publish([...merged]);
+        setBlockedError(false);
         setBlockedReady(true);
       },
-      () => setBlockedReady(true)
+      () => {
+        setBlockedError(true);
+        setBlockedReady(true);
+      }
     );
-  }, [publish, uid]);
+  }, [publish, reloadKey, uid]);
 
   const enqueueWrite = useCallback((self: string) => {
     const task = writeChain.current.then(
@@ -102,12 +112,13 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
       try {
         await enqueueWrite(self);
       } catch (error) {
-        if (error instanceof BlockWriteTimeoutError && action === 'block') {
+        if (error instanceof BlockWriteTimeoutError) {
           publish(
             nextBlockedAfterTimeout({
               blocked: listRef.current,
               targetUid,
               outcome: 'timeout',
+              action,
             })
           );
           void error.late.then(
@@ -118,17 +129,20 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
                   blocked: listRef.current,
                   targetUid,
                   outcome: 'late-resolve',
+                  action,
                 })
               );
             },
             () => {
               if (!isCurrentBlockWrite(blockWrites.current, targetUid, writeId)) return;
-              pending.current.add.delete(targetUid);
+              if (action === 'block') pending.current.add.delete(targetUid);
+              else pending.current.remove.delete(targetUid);
               publish(
                 nextBlockedAfterTimeout({
                   blocked: listRef.current,
                   targetUid,
                   outcome: 'late-reject',
+                  action,
                 })
               );
             }
@@ -145,14 +159,20 @@ export function BlocksProvider({ children }: { children: React.ReactNode }) {
     [enqueueWrite, publish, uid]
   );
 
+  const retryBlocked = useCallback(() => {
+    setReloadKey(key => key + 1);
+  }, []);
+
   const value = useMemo<BlocksContextValue>(
     () => ({
       blockedUids: blocked,
       blockedReady,
+      blockedError,
+      retryBlocked,
       blockUser: targetUid => mutate(targetUid, 'block'),
       unblockUser: targetUid => mutate(targetUid, 'unblock'),
     }),
-    [blocked, blockedReady, mutate]
+    [blocked, blockedError, blockedReady, mutate, retryBlocked]
   );
 
   return <BlocksContext.Provider value={value}>{children}</BlocksContext.Provider>;

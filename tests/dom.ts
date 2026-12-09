@@ -57,6 +57,14 @@ export class DomNode {
     this.attributes.set('class', this.classValue);
   }
 
+  get id() {
+    return this.getAttribute('id') ?? '';
+  }
+
+  set id(value: string) {
+    this.setAttribute('id', String(value));
+  }
+
   get disabled() {
     return this.attributes.has('disabled');
   }
@@ -244,6 +252,10 @@ class DomDocument extends DomNode {
     node.ownerDocument = this;
     node.textContent = text;
     return node;
+  }
+
+  getElementById(id: string) {
+    return this.querySelector(`[id="${id}"]`);
   }
 
   querySelector(selector: string) {
