@@ -240,3 +240,10 @@
   background: #1c1c28;
   color: #f5f4f8;
 }
+
+/* Same 2px Ice ring as the dialog controls. Beats the page outline so the offset stays 2px. */
+html.listen button.comment-more:focus-visible,
+.comment-more:focus-visible {
+  outline: 2px solid var(--accent, #e8e6f2);
+  outline-offset: 2px;
+}

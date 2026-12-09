@@ -92,14 +92,34 @@ export function CommentSafetyView({
   onSubmitReport: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const blockButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const moveFocusToCancel = useRef(false);
   const canSubmit = Boolean(reason) && !busy;
   const titleId = 'comment-safety-title';
+
+  // Read focus before React disables Block. A disabled button drops focus on commit.
+  if (
+    step === 'block' &&
+    pending &&
+    blockButtonRef.current &&
+    typeof document !== 'undefined' &&
+    document.activeElement === blockButtonRef.current
+  ) {
+    moveFocusToCancel.current = true;
+  }
 
   useEffect(() => {
     const card = cardRef.current;
     if (!card) return;
     focusableItems(card)[0]?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (!moveFocusToCancel.current) return;
+    moveFocusToCancel.current = false;
+    cancelButtonRef.current?.focus();
+  }, [pending, step]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -185,7 +205,7 @@ export function CommentSafetyView({
               {blockConfirmCopy(authorName)}
             </p>
             {pending ? (
-              <p className="comment-safety-pending" data-safety-pending="">
+              <p className="comment-safety-pending" role="status" data-safety-pending="">
                 {pending}
               </p>
             ) : error ? (
@@ -195,13 +215,21 @@ export function CommentSafetyView({
             ) : null}
             <button
               type="button"
+              data-safety-block=""
               className="comment-safety-row comment-safety-danger"
+              ref={blockButtonRef}
               onClick={onConfirmBlock}
               disabled={Boolean(pending)}
             >
               Block
             </button>
-            <button type="button" className="comment-safety-row" onClick={onDismiss}>
+            <button
+              type="button"
+              data-safety-cancel=""
+              className="comment-safety-row"
+              ref={cancelButtonRef}
+              onClick={onDismiss}
+            >
               Cancel
             </button>
           </>

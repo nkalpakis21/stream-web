@@ -81,8 +81,8 @@ export function commentFocusAfterHide(
 
 export function commentMoreOptionsLabel(name: string | null | undefined): string {
   const who = name?.trim();
-  if (!who) return 'More options';
-  return `More options for comment by ${who}`;
+  if (!who) return 'Comment options';
+  return `Comment options, ${who}`;
 }
 
 /**

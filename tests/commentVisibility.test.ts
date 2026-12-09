@@ -100,8 +100,8 @@ describe('report and block copy', () => {
   it('uses the iOS block confirmation and the author in the more-options label', () => {
     assert.equal(blockConfirmCopy('Ada'), "Block Ada? You won't see their comments.");
     assert.equal(blockConfirmCopy('  '), "Block this person? You won't see their comments.");
-    assert.equal(commentMoreOptionsLabel('Ada'), 'More options for comment by Ada');
-    assert.equal(commentMoreOptionsLabel(null), 'More options');
+    assert.equal(commentMoreOptionsLabel('Ada'), 'Comment options, Ada');
+    assert.equal(commentMoreOptionsLabel(null), 'Comment options');
     assert.equal(REPORT_THANKS, "Thanks. We'll review this within 24 hours.");
   });
 
