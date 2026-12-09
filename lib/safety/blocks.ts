@@ -17,7 +17,8 @@ function blocksRef(uid: string) {
 
 export function subscribeBlockedUids(
   uid: string,
-  onChange: (uids: string[]) => void
+  onChange: (uids: string[]) => void,
+  onError?: (error: unknown) => void
 ): () => void {
   if (!uid) {
     onChange([]);
@@ -30,6 +31,7 @@ export function subscribeBlockedUids(
     },
     error => {
       console.warn('[blocks] subscribe', error);
+      onError?.(error);
     }
   );
 }

@@ -2,10 +2,12 @@ import './render-setup';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CommentMoreButton, CommentSafetyView } from '../components/comments/CommentSafetyView';
 import { REPORT_REASONS } from '../lib/safety/reportPayload';
+import { installTestDom } from './dom';
 
 const css = readFileSync(new URL('../components/comments/comment-safety.css', import.meta.url), 'utf8');
 
@@ -48,7 +50,7 @@ describe('comment safety view', () => {
         onPress: noop,
       })
     );
-    assert.match(button, /aria-label="More options for comment by Ada"/);
+    assert.match(button, /aria-label="Comment options, Ada"/);
     assert.match(button, /comment-more/);
     assert.match(button, /•••/);
     const pending = renderToStaticMarkup(
@@ -59,7 +61,7 @@ describe('comment safety view', () => {
         onPress: noop,
       })
     );
-    assert.match(pending, /aria-label="More options"/);
+    assert.match(pending, /aria-label="Comment options"/);
   });
 
   it('confirms a block with the iOS sentence and shows the report form', () => {
@@ -67,6 +69,7 @@ describe('comment safety view', () => {
     assert.match(block, /Block Ada\? You won&#x27;t see their comments\./);
     const waiting = view('block', { pending: 'Still blocking…' });
     assert.match(waiting, /data-safety-pending=""/);
+    assert.match(waiting, /role="status"/);
     assert.match(waiting, /Still blocking…/);
     assert.match(waiting, /comment-safety-pending/);
     assert.match(waiting, /comment-safety-danger[^"]*" disabled=""/);
@@ -136,7 +139,55 @@ describe('comment safety view', () => {
     assert.match(css, /\.comment-safety-reason input:checked\s*\{[^}]*border:\s*6px solid #e8e6f2/i);
     assert.doesNotMatch(css, /accent-color/);
     assert.match(css, /\.comment-safety-row:focus-visible[\s\S]*\.comment-safety-note:focus-visible\s*\{[^}]*outline:\s*2px solid #e8e6f2/i);
+    assert.match(
+      css,
+      /html\.listen button\.comment-more:focus-visible,\s*\.comment-more:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent,\s*#e8e6f2\)[^}]*outline-offset:\s*2px/i
+    );
     assert.match(css, /\.comment-safety-submit:focus-visible/);
     assert.match(css, /\.comment-safety-question\s*\{[^}]*color:\s*#f5f4f8/i);
+  });
+
+  it('moves focus from Block to Cancel when Block becomes disabled', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const props = {
+      authorName: 'Ada',
+      reason: null,
+      note: '',
+      error: null,
+      busy: false,
+      onDismiss: noop,
+      onReport: noop,
+      onAskBlock: noop,
+      onConfirmBlock: noop,
+      onSelectReason: noop,
+      onNote: noop,
+      onSubmitReport: noop,
+    };
+    try {
+      await act(async () => {
+        root.render(createElement(CommentSafetyView, { ...props, step: 'block', pending: null }));
+      });
+      const block = document.querySelector('[data-safety-block]');
+      const cancel = document.querySelector('[data-safety-cancel]');
+      assert.ok(block);
+      assert.ok(cancel);
+      assert.equal(document.activeElement, block);
+      await act(async () => {
+        root.render(
+          createElement(CommentSafetyView, { ...props, step: 'block', pending: 'Still blocking…' })
+        );
+      });
+      assert.equal(block.hasAttribute('disabled'), true);
+      assert.equal(document.activeElement, cancel);
+      assert.match(document.body.textContent ?? '', /Still blocking…/);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
   });
 });

@@ -58,7 +58,12 @@ export function MobileTabBar() {
   const [createOpen, setCreateOpen] = useState(false);
   const youHref = user ? '/dashboard' : authHref('/signin', pathname);
   const youLabel = user ? 'You' : 'Log in';
-  const youActive = pathname.startsWith('/dashboard') || pathname.startsWith('/me') || pathname.startsWith('/signin') || pathname.startsWith('/signup');
+  const youActive =
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/me') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/signin') ||
+    pathname.startsWith('/signup');
   const createActive = pathname.startsWith('/create');
   const openCreateSheet = Boolean(user) && createEntryTarget({ signedIn: true, hasArtists }) === 'sheet';
 
