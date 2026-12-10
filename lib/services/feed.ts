@@ -13,13 +13,47 @@ import {
   getDocs,
   getDoc,
   doc,
-  Timestamp,
+  startAfter,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { COLLECTIONS, getSongPath } from '@/lib/firebase/collections';
+import { COLLECTIONS } from '@/lib/firebase/collections';
 import type { SongDocument } from '@/types/firestore';
 import { getFollowingArtistIds } from './follows';
-import { omitExpiredAudioSongs } from './songs';
+import { unplayablePublicSongIds } from './songs';
+import {
+  SHELF_BATCH_GUARD,
+  decodeShelfCursor,
+  followedPageAfterMissingCursor,
+  pageFollowedGroups,
+  type ShelfSongRef,
+} from '@/lib/songs/shelfPage';
+
+const FEED_WINDOW_CAP = 80;
+
+function feedWindowSize(limitCount: number): number {
+  return Math.min(Math.max(limitCount * 4, limitCount), FEED_WINDOW_CAP);
+}
+
+function toShelfSong(song: SongDocument): SongDocument & ShelfSongRef {
+  const createdAtMs =
+    song.createdAt && typeof song.createdAt.toMillis === 'function' ? song.createdAt.toMillis() : 0;
+  return { ...song, createdAtMs };
+}
+
+async function cursorSnapshot(
+  cursor: string | null
+): Promise<QueryDocumentSnapshot | null> {
+  const decoded = decodeShelfCursor(cursor);
+  if (!decoded) return null;
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.songs, decoded.id));
+    return snap.exists() ? snap : null;
+  } catch (error) {
+    console.warn('[getFollowedArtistsSongs] cursor read failed', error);
+    return null;
+  }
+}
 
 /**
  * Get paginated songs from artists the user follows
@@ -47,161 +81,107 @@ export async function getFollowedArtistsSongs(
     };
   }
 
-  // Firestore `in` query has a limit of 10 items
-  // If more than 10 artists, we need to batch queries
-  if (followingArtistIds.length <= 10) {
-    return getSongsFromArtists(followingArtistIds, limitCount, cursor);
-  } else {
-    // Batch queries for more than 10 artists
-    const batches: Promise<SongDocument[]>[] = [];
-    for (let i = 0; i < followingArtistIds.length; i += 10) {
-      const batch = followingArtistIds.slice(i, i + 10);
-      batches.push(
-        getSongsFromArtists(batch, limitCount * 2, null).then(result => result.songs)
-      );
-    }
-
-    const allSongsArrays = await Promise.all(batches);
-    const allSongs = allSongsArrays.flat();
-
-    // Remove duplicates and sort by createdAt descending
-    const uniqueSongs = Array.from(
-      new Map(allSongs.map(song => [song.id, song])).values()
-    ).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-    // Apply cursor if provided
-    let filteredSongs = uniqueSongs;
-    if (cursor) {
-      const cursorIndex = uniqueSongs.findIndex(song => song.id === cursor);
-      if (cursorIndex >= 0) {
-        filteredSongs = uniqueSongs.slice(cursorIndex + 1);
-      }
-    }
-
-    // Apply limit
-    const hasMore = filteredSongs.length > limitCount;
-    const page = filteredSongs.slice(0, limitCount);
-    const songs = await omitExpiredAudioSongs(page);
-    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
-
-    return {
-      songs,
-      nextCursor,
-      hasMore,
-    };
+  const groups: string[][] = [];
+  for (let i = 0; i < followingArtistIds.length; i += 10) {
+    groups.push(followingArtistIds.slice(i, i + 10));
   }
+  return loadFollowedPage(groups, limitCount, cursor);
 }
 
-/**
- * Helper function to get songs from a list of artist IDs (max 10)
- */
-async function getSongsFromArtists(
-  artistIds: string[],
+async function loadFollowedPage(
+  groups: string[][],
   limitCount: number,
   cursor: string | null
+): Promise<{ songs: SongDocument[]; nextCursor: string | null; hasMore: boolean }> {
+  const window = feedWindowSize(limitCount);
+  const songs: SongDocument[] = [];
+  let roundCursor = cursor;
+  let hasMore = false;
+  for (let round = 0; round < SHELF_BATCH_GUARD && songs.length < limitCount; round += 1) {
+    const after = await cursorSnapshot(roundCursor);
+    if (roundCursor && !after) {
+      return followedPageAfterMissingCursor(songs.slice(0, limitCount));
+    }
+    const chunks = await Promise.all(
+      groups.map(artistIds => fetchRawArtistSongs(artistIds, window, after))
+    );
+    const refs = chunks.map(chunk => ({
+      songs: chunk.songs.map(toShelfSong),
+      full: chunk.full,
+    }));
+    const candidates = refs.flatMap(group => group.songs);
+    const blocked = await unplayablePublicSongIds(candidates);
+    const page = pageFollowedGroups({
+      groups: refs,
+      limit: limitCount - songs.length,
+      cursor: roundCursor,
+      playable: song => !blocked.has(song.id),
+    });
+    if (page.hasMore && !page.nextCursor) {
+      return followedPageAfterMissingCursor([...songs, ...page.songs].slice(0, limitCount));
+    }
+    songs.push(...page.songs);
+    hasMore = page.hasMore;
+    if (!page.hasMore || !page.nextCursor || page.nextCursor === roundCursor) break;
+    roundCursor = page.nextCursor;
+  }
+  if (hasMore && !roundCursor) {
+    return followedPageAfterMissingCursor(songs.slice(0, limitCount));
+  }
+  return {
+    songs: songs.slice(0, limitCount),
+    nextCursor: hasMore ? roundCursor : null,
+    hasMore,
+  };
+}
+
+async function fetchRawArtistSongs(
+  artistIds: string[],
+  window: number,
+  after: QueryDocumentSnapshot | null
 ): Promise<{
   songs: SongDocument[];
-  nextCursor: string | null;
-  hasMore: boolean;
+  last: QueryDocumentSnapshot | null;
+  full: boolean;
 }> {
-  try {
-    let q = query(
-      collection(db, COLLECTIONS.songs),
+  const size = window + 1;
+  const build = (withDeleted: boolean) => {
+    const base = [
       where('artistId', 'in', artistIds),
       where('isPublic', '==', true),
-      where('deletedAt', '==', null),
+      ...(withDeleted ? [where('deletedAt', '==', null)] : []),
       orderBy('createdAt', 'desc'),
-      limit(limitCount + 1) // Fetch one extra to check if there are more
-    );
-
-    // Add cursor if provided
-    if (cursor) {
-      try {
-        const cursorDoc = await getDoc(doc(db, getSongPath(cursor)));
-        if (cursorDoc.exists()) {
-          q = query(
-            collection(db, COLLECTIONS.songs),
-            where('artistId', 'in', artistIds),
-            where('isPublic', '==', true),
-            where('deletedAt', '==', null),
-            orderBy('createdAt', 'desc'),
-            limit(limitCount + 1)
-          );
-          // Note: Firestore doesn't support startAfter with 'in' queries easily
-          // We'll filter in memory instead
-        }
-      } catch (error) {
-        console.warn('[getSongsFromArtists] Invalid cursor, starting from beginning:', error);
-      }
-    }
-
-    const snapshot = await getDocs(q);
-    const docs = snapshot.docs;
-
-    // Filter by cursor in memory if needed (due to 'in' query limitation)
-    let filteredDocs = docs;
-    if (cursor) {
-      const cursorIndex = docs.findIndex(d => d.id === cursor);
-      if (cursorIndex >= 0) {
-        filteredDocs = docs.slice(cursorIndex + 1);
-      }
-    }
-
-    // Check if there are more results
-    const hasMore = filteredDocs.length > limitCount;
-    const page = filteredDocs.slice(0, limitCount).map(doc => doc.data() as SongDocument);
-    const songs = await omitExpiredAudioSongs(page);
-
-    // Cursor stays on the last document read so a shell does not end the feed.
-    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
-
+    ];
+    return after
+      ? query(collection(db, COLLECTIONS.songs), ...base, startAfter(after), limit(size))
+      : query(collection(db, COLLECTIONS.songs), ...base, limit(size));
+  };
+  try {
+    const snapshot = await getDocs(build(true));
+    const songs = snapshot.docs.map(songDoc => songDoc.data() as SongDocument).filter(song => !song.deletedAt);
+    const full = snapshot.size > window;
+    const kept = full ? snapshot.docs.slice(0, window) : snapshot.docs;
     return {
-      songs,
-      nextCursor,
-      hasMore,
+      songs: full ? songs.slice(0, window) : songs,
+      last: kept[kept.length - 1] ?? null,
+      full,
     };
   } catch (error: any) {
-    // Fallback if composite index doesn't exist
-    if (error?.code === 'failed-precondition' || error?.message?.includes('index')) {
-      console.warn('[getSongsFromArtists] Composite index missing, using fallback');
-      
-      // Fallback: fetch all songs and filter in memory
-      const fallbackQuery = query(
+    if (error?.code !== 'failed-precondition' && !error?.message?.includes('index')) throw error;
+    console.warn('[getFollowedArtistsSongs] Composite index missing, using fallback');
+    const snapshot = await getDocs(
+      query(
         collection(db, COLLECTIONS.songs),
         where('isPublic', '==', true),
         orderBy('createdAt', 'desc'),
-        limit(limitCount * 5) // Fetch more to account for filtering
-      );
-      
-      const snapshot = await getDocs(fallbackQuery);
-      const allSongs = snapshot.docs
-        .map(doc => doc.data() as SongDocument)
-        .filter(song => 
-          !song.deletedAt && 
-          artistIds.includes(song.artistId)
-        )
-        .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-      // Apply cursor
-      let filteredSongs = allSongs;
-      if (cursor) {
-        const cursorIndex = allSongs.findIndex(song => song.id === cursor);
-        if (cursorIndex >= 0) {
-          filteredSongs = allSongs.slice(cursorIndex + 1);
-        }
-      }
-
-      const hasMore = filteredSongs.length > limitCount;
-      const page = filteredSongs.slice(0, limitCount);
-      const songs = await omitExpiredAudioSongs(page);
-      const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
-
-      return {
-        songs,
-        nextCursor,
-        hasMore,
-      };
-    }
-    throw error;
+        limit(size)
+      )
+    );
+    const songs = snapshot.docs
+      .map(songDoc => songDoc.data() as SongDocument)
+      .filter(song => !song.deletedAt && artistIds.includes(song.artistId))
+      .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    const full = songs.length > window;
+    return { songs: full ? songs.slice(0, window) : songs, last: null, full };
   }
 }

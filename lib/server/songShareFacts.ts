@@ -6,9 +6,11 @@ import { resolveCoverPoster } from '@/lib/covers/resolve';
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
 import {
   coverFaceVersionMs,
+  shareGateForAudience,
   sharePageGate,
   type SongShareFacts,
 } from '@/lib/songs/shareCard';
+import { songUnavailableCopy } from '@/lib/songs/unavailable';
 import { adminGetSong, adminGetSongVersions } from '@/lib/server/songsAdmin';
 import type { AIArtistDocument } from '@/types/firestore';
 
@@ -62,12 +64,19 @@ export async function loadSongShareFacts(
   viewerId: string | null
 ): Promise<SongShareFacts> {
   const song = await adminGetSong(songId);
-  const gate = sharePageGate(song, viewerId);
-  if (gate !== 'public' || !song) return { gate: gate === 'public' ? 'not-found' : gate };
-  const [versions, face] = await Promise.all([
-    adminGetSongVersions(song.id || songId),
-    song.artistId ? readFace(song.artistId) : Promise.resolve(null),
-  ]);
+  if (!song) return { gate: 'not-found' };
+  const preliminary = sharePageGate(song, viewerId);
+  if (preliminary === 'hidden') return { gate: 'hidden' };
+  if (preliminary !== 'public') {
+    return { gate: 'unavailable', message: songUnavailableCopy(song) };
+  }
+  const versions = await adminGetSongVersions(song.id || songId);
+  const gate = shareGateForAudience(song, viewerId, versions);
+  if (gate === 'hidden') return { gate: 'hidden' };
+  if (gate !== 'public') {
+    return { gate: 'unavailable', message: songUnavailableCopy(song) };
+  }
+  const face = song.artistId ? await readFace(song.artistId) : null;
   const audioReady = playableAudioUrl(versions) != null;
   const coverUrl = coverIsPublic(song, isCoverModerationEnabled()) ? resolveCoverPoster(song) : null;
   const faceUrl = face?.photoUrl ?? null;

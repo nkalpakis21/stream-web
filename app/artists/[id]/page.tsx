@@ -94,15 +94,26 @@ async function ArtistPageBody({
     getArtistCardContext([artist.id]),
     adminCountFollowers(artist.id),
   ]);
-  const versionsBySong = await adminListVersionsForSongs(fetchedSongs.map(song => song.id));
-  const audioExpired = (song: { id: string }) =>
-    songAudioExpired(versionsBySong.get(song.id) ?? []);
+  const versionIds = fetchedSongs
+    .filter(song => ownerView || (song.audioReady !== true && song.audioReady !== false))
+    .map(song => song.id);
+  const versionsBySong = await adminListVersionsForSongs(versionIds);
+  const versionsOf = (song: { id?: string }) => {
+    if (!song.id || !versionsBySong.has(song.id)) return null;
+    return versionsBySong.get(song.id) ?? null;
+  };
+  const audioExpired = (song: { id: string }) => {
+    const versions = versionsOf(song);
+    if (!versions) return false;
+    return songAudioExpired(versions);
+  };
   const songs = selectArtistPageSongs(
     fetchedSongs,
     ownerView ? viewerId : null,
     artist.ownerId,
     artist.id,
-    audioExpired
+    audioExpired,
+    versionsOf
   ).map(song => ({
     ...song,
     voiceSlug: ownerView ? song.voiceSlug ?? null : null,

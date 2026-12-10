@@ -61,3 +61,23 @@ export function hiddenSongPageMetadata() {
     },
   };
 }
+
+/** In-page unavailable state. No song title. Crawlers get noindex. */
+export function unavailableSongPageMetadata(message: string) {
+  return {
+    title: 'Song',
+    description: message,
+    robots: { index: false, follow: false },
+    openGraph: {
+      title: 'Song',
+      description: message,
+      images: [] as string[],
+    },
+    twitter: {
+      card: 'summary' as const,
+      title: 'Song',
+      description: message,
+      images: [] as string[],
+    },
+  };
+}

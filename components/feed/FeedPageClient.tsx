@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { SongCard } from '@/components/songs/SongCard';
@@ -27,6 +27,9 @@ import {
 } from '@/components/states/BrandDeadEnd';
 import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
+import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
+import { LIVE_VERSION_READS, mapInPool, nextLiveFeed, removedSongStays } from '@/lib/songs/liveFeed';
+import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
   songs: Array<{
@@ -54,6 +57,7 @@ export function FeedPageClient() {
   const [cursor, setCursor] = useState<string | null>(null);
   
   const currentUserIdRef = useRef<string | null>(null);
+  const liveEpoch = useRef(new Map<string, number>());
   const requestIdRef = useRef(0);
   const isLoadingRef = useRef(false);
   const hasLoadedInitialRef = useRef(false);
@@ -298,51 +302,101 @@ export function FeedPageClient() {
           const unsubscribe = onSnapshot(q, snapshot => {
             if (currentUserIdRef.current !== user.uid) return;
 
-            const newSongs = snapshot.docs
-              .map(doc => {
-                const data = doc.data() as SongDocument;
-                return {
+            const changes = snapshot.docChanges().map(change => {
+              const data = change.doc.data() as SongDocument;
+              return {
+                type: change.type,
+                song: {
                   ...data,
                   createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : data.createdAt,
                   updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : data.updatedAt,
                   deletedAt: data.deletedAt instanceof Timestamp ? data.deletedAt.toMillis() : null,
-                };
-              })
-              .filter(song => song.audioReady !== false)
-              .filter(song => {
-                // Only add songs that aren't already in the list
-                return !songs.some(existing => existing.id === song.id);
-              });
+                },
+              };
+            });
+            if (changes.length === 0) return;
 
-            if (newSongs.length > 0) {
+            const epochs = new Map<string, number>();
+            for (const change of changes) {
+              const token = (liveEpoch.current.get(change.song.id) ?? 0) + 1;
+              liveEpoch.current.set(change.song.id, token);
+              epochs.set(change.song.id, token);
+            }
+            void (async () => {
+              const checked = await mapInPool(changes, LIVE_VERSION_READS, async change => {
+                const song = change.song;
+                if (change.type === 'removed') {
+                  try {
+                    const snap = await getDoc(doc(db, COLLECTIONS.songs, song.id));
+                    if (!snap.exists()) {
+                      return { type: change.type, song, playable: removedSongStays({ exists: false }) };
+                    }
+                    const data = snap.data() as SongDocument;
+                    return {
+                      type: change.type,
+                      song,
+                      playable: removedSongStays({
+                        exists: true,
+                        deletedAt: data.deletedAt,
+                        isPublic: data.isPublic,
+                        audioReady: data.audioReady,
+                      }),
+                    };
+                  } catch (error) {
+                    console.warn('[FeedPageClient] removed song read failed', song.id, error);
+                    return { type: change.type, song, playable: removedSongStays(null) };
+                  }
+                }
+                if (song.deletedAt != null || song.isPublic !== true || song.audioReady === false) {
+                  return { type: change.type, song, playable: false };
+                }
+                if (song.audioReady === true) {
+                  return { type: change.type, song, playable: true };
+                }
+                try {
+                  const versions = await getSongVersions(song.id);
+                  return { type: change.type, song, playable: isPubliclyPlayable(song, versions) };
+                } catch (error) {
+                  console.warn('[FeedPageClient] version lookup failed', song.id, error);
+                  return { type: change.type, song, playable: true };
+                }
+              });
+              if (currentUserIdRef.current !== user.uid) return;
+              const fresh = checked.filter(change => liveEpoch.current.get(change.song.id) === epochs.get(change.song.id));
+              if (fresh.length === 0) return;
               const { Timestamp } = require('firebase/firestore');
-              const deserialized = newSongs.map(song => ({
-                ...song,
-                createdAt: Timestamp.fromMillis(song.createdAt as number),
-                updatedAt: Timestamp.fromMillis(song.updatedAt as number),
-                deletedAt: song.deletedAt ? Timestamp.fromMillis(song.deletedAt as number) : null,
-              })) as SongDocument[];
-
-              // Prepend new songs to the beginning
-              setSongs(prev => {
-                const existingIds = new Set(prev.map(s => s.id));
-                const newUnique = deserialized.filter(s => !existingIds.has(s.id));
-                return [...newUnique, ...prev];
-              });
-
-              fetchArtistCardDisplays(deserialized.map(song => song.artistId)).then(displays => {
+              const live = fresh.map(change => ({
+                type: change.type,
+                playable: change.playable,
+                song: {
+                  ...change.song,
+                  createdAt: Timestamp.fromMillis(change.song.createdAt as number),
+                  updatedAt: Timestamp.fromMillis(change.song.updatedAt as number),
+                  deletedAt: change.song.deletedAt ? Timestamp.fromMillis(change.song.deletedAt as number) : null,
+                } as SongDocument,
+              }));
+              setSongs(prev =>
+                nextLiveFeed(prev, live, song =>
+                  song.createdAt && typeof song.createdAt.toMillis === 'function'
+                    ? song.createdAt.toMillis()
+                    : 0
+                )
+              );
+              const arrived = live.filter(change => change.playable && change.type !== 'removed').map(change => change.song);
+              if (arrived.length === 0) return;
+              fetchArtistCardDisplays(arrived.map(song => song.artistId)).then(displays => {
                 if (currentUserIdRef.current !== user.uid) return;
                 setArtists(prev => new Map([...prev, ...displays]));
                 setArtistNames(prev => {
                   const updated = new Map(prev);
-                  deserialized.forEach(song => {
+                  arrived.forEach(song => {
                     const name = displays.get(song.artistId)?.name;
                     if (name) updated.set(song.id, name);
                   });
                   return updated;
                 });
               });
-            }
+            })();
           }, (error) => {
             console.error('[FeedPageClient] Real-time listener error:', error);
           });

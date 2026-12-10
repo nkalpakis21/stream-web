@@ -16,6 +16,7 @@ import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace'
 import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
 import { CoverModerationNotice } from '@/components/songs/CoverModerationNotice';
 import { songShowsPrivateTag } from '@/lib/artists/ownerSongs';
+import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 import { db } from '@/lib/firebase/config';
 import { getSongPath } from '@/lib/firebase/collections';
 import {
@@ -139,7 +140,14 @@ export function SongCard({
 
   const beatReady = ownerCatalog && studioBeatLabel(shown) === BEAT_READY_STUDIO_LABEL;
   const waiting = ownerSongTileState(shown, ownerCatalog, nowMs);
-  if (!ownerCatalog && shown.audioReady === false && !shown.deletedAt) return null;
+  if (
+    !ownerCatalog &&
+    shown.isPublic === true &&
+    !shown.deletedAt &&
+    !isPubliclyPlayable(shown, null)
+  ) {
+    return null;
+  }
   if (waiting && !beatReady) {
     return (
       <UnavailableAudioRow

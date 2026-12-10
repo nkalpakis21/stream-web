@@ -5,11 +5,13 @@ import { countedPlayLogLine, songPatchMode } from '@/lib/server/playAttribution'
 import { reservePlayCount } from '@/lib/server/playRateLimit';
 import {
   adminGetSong,
+  adminGetSongVersions,
   adminIncrementPlayCount,
   adminSoftDeleteSong,
   adminUpdateSongOwnerFields,
 } from '@/lib/server/songsAdmin';
 import { verifiedViewerIdFromRequest } from '@/lib/server/viewer';
+import { shareGateForAudience } from '@/lib/songs/shareCard';
 import { songIsVisible } from '@/lib/songs/visibility';
 import { toPlain } from '@/lib/serialize/toPlain';
 import { maybePostSongLive, sweepDeferredXPosts } from '@/lib/x/postSong';
@@ -45,6 +47,13 @@ export async function GET(
     ]);
     if (!songIsVisible(song, viewerId)) {
       return noStoreJson({ error: 'Song not found' }, 404);
+    }
+    const owner = typeof viewerId === 'string' && viewerId.length > 0 && song.ownerId === viewerId;
+    if (!owner) {
+      const versions = await adminGetSongVersions(song.id || songId);
+      if (shareGateForAudience(song, viewerId, versions) !== 'public') {
+        return noStoreJson({ error: 'Song not found' }, 404);
+      }
     }
     return noStoreJson({ song: toPlain({ ...song, id: song.id || songId }) });
   } catch (error) {
