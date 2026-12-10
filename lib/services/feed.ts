@@ -82,6 +82,7 @@ function bareCursorId(cursor: string): string | null {
  * Place the next query. A hard-deleted createdAt+id cursor still resumes.
  * A network error is retried once, then falls back to that same cursor.
  * A bare song id (older clients) resumes from the document when the read works.
+ * Two failed reads end that page. Starting over would repeat songs.
  */
 async function resolveFeedCursor(
   cursor: string | null,
@@ -131,8 +132,8 @@ async function resolveFeedCursor(
   if (decoded) {
     return { stop: false, after: { createdAtMs: decoded.createdAtMs, id: decoded.id } };
   }
-  // Older id-only cursors have no createdAt. A failed read is not the end of the feed.
-  return { stop: false, after: null };
+  // An id-only cursor has no createdAt. Restarting the query would repeat songs.
+  return { stop: true };
 }
 
 async function readCursorDocument(id: string): Promise<FeedCursorDoc> {

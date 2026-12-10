@@ -10,6 +10,7 @@ import { loadFollowedPage, type FeedCursorAnchor } from '../lib/services/feed';
 import { shareGateForAudience } from '../lib/songs/shareCard';
 import {
   encodeShelfCursor,
+  appendFollowedSongs,
   followedPageAfterMissingCursor,
   isAfterShelfCursor,
   mergeFollowedChunks,
@@ -433,6 +434,38 @@ describe('public song surfaces', () => {
     assert.equal(anchors[0]?.id, 'legacy-id');
     assert.deepEqual(page.songs.map(song => song.id), ['next']);
     assert.equal(page.hasMore, false);
+  });
+
+  it('ends an older id-only cursor when the read fails twice', async () => {
+    let reads = 0;
+    let fetched = false;
+    const page = await loadFollowedPage<{ id: string; createdAtMs: number }>([['art']], 2, 'legacy-id', {
+      readCursorDoc: async () => {
+        reads += 1;
+        throw new Error('network');
+      },
+      fetchGroup: async () => {
+        fetched = true;
+        return { songs: [{ id: 'repeated', createdAtMs: 90 }], full: true };
+      },
+      blockedIds: async () => new Set(),
+    });
+    assert.equal(reads, 2);
+    assert.equal(fetched, false);
+    assert.deepEqual(page.songs, []);
+    assert.equal(page.hasMore, false);
+    assert.equal(page.nextCursor, null);
+  });
+
+  it('keeps a song once when a followed page repeats it', () => {
+    const current = [{ id: 'shown' }, { id: 'kept' }];
+    const page = [{ id: 'shown' }, { id: 'fresh' }, { id: 'fresh' }, { id: 'kept' }];
+    assert.deepEqual(
+      appendFollowedSongs(current, page).map(song => song.id),
+      ['shown', 'kept', 'fresh']
+    );
+    const client = readFileSync(new URL('../components/feed/FeedPageClient.tsx', import.meta.url), 'utf8');
+    assert.match(client, /appendFollowedSongs\(prev, deserializedSongs\)/);
   });
 
   it('hides not-ready songs from fans on an artist page and keeps them for the owner', () => {

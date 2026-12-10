@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 import { LIVE_VERSION_READS, mapInPool, nextLiveFeed, noteLiveFeedEpoch, removedSongStays, selectCurrentLiveChanges } from '@/lib/songs/liveFeed';
+import { appendFollowedSongs } from '@/lib/songs/shelfPage';
 import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
@@ -231,13 +232,8 @@ export function FeedPageClient() {
       }
 
       const deserializedSongs = data.songs.map(s => deserializeSong(s));
-      
-      // Deduplicate songs
-      setSongs(prev => {
-        const existingIds = new Set(prev.map(s => s.id));
-        const newSongs = deserializedSongs.filter(s => !existingIds.has(s.id));
-        return [...prev, ...newSongs];
-      });
+
+      setSongs(prev => appendFollowedSongs(prev, deserializedSongs));
 
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
