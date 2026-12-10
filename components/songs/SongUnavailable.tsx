@@ -10,7 +10,7 @@ export function SongUnavailable({ message }: { message: string }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-16 text-center">
       <LogoIcon size={48} />
-      <h1 className="mt-6 text-lg font-medium tracking-tight text-foreground">{message}</h1>
+      <h1 className="listen-h1 mt-6 max-w-full text-balance">{message}</h1>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link href="/" className="listen-btn-primary">
           Go to Home

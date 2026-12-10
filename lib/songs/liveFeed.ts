@@ -1,10 +1,27 @@
 /**
- * Live followed-feed updates. `removed` means the song left the listener's
- * newest-10 window, not that it was deleted. A song leaves the loaded list
- * only when a change still carries the document and that document cannot play.
+ * Live followed-feed updates. A `removed` event only means the song left the
+ * listener query. Its payload is stale. `playable` for that event is the
+ * fresh document: keep the song when the read fails or the doc can still play,
+ * and drop it when the fresh doc is missing, private, deleted, or not ready.
  */
 
 export const LIVE_VERSION_READS = 5;
+
+export interface FreshSongDoc {
+  exists: boolean;
+  deletedAt?: unknown;
+  isPublic?: unknown;
+  audioReady?: unknown;
+}
+
+/** Null means the fresh read failed. A failed read keeps the song. */
+export function removedSongStays(fresh: FreshSongDoc | null): boolean {
+  if (!fresh) return true;
+  if (!fresh.exists || fresh.deletedAt || fresh.isPublic !== true || fresh.audioReady === false) {
+    return false;
+  }
+  return true;
+}
 
 export interface LiveFeedChange<T extends { id: string }> {
   type: 'added' | 'modified' | 'removed';
@@ -37,8 +54,13 @@ export function nextLiveFeed<T extends { id: string }>(
 ): T[] {
   const next = current.slice();
   for (const change of changes) {
-    if (change.type === 'removed') continue;
     const without = next.filter(song => song.id !== change.song.id);
+    if (change.type === 'removed') {
+      if (change.playable) continue;
+      next.length = 0;
+      next.push(...without);
+      continue;
+    }
     next.length = 0;
     next.push(...without);
     if (!change.playable) continue;

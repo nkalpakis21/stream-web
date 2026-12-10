@@ -76,7 +76,8 @@ export function songUnavailableCopy(
   if (!stillBeingMade(song, versions)) return SONG_UNAVAILABLE;
   const createdAt = createdAtMillis(song.createdAt);
   if (createdAt == null) return SONG_UNAVAILABLE;
-  if (nowMs - createdAt >= SONG_UNAVAILABLE_YET_MS) return SONG_UNAVAILABLE;
+  const ageMs = nowMs - createdAt;
+  if (ageMs < 0 || ageMs >= SONG_UNAVAILABLE_YET_MS) return SONG_UNAVAILABLE;
   return SONG_UNAVAILABLE_YET;
 }
 

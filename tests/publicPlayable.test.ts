@@ -3,11 +3,12 @@ import { describe, it } from 'node:test';
 import { selectArtistPageSongs } from '../lib/artists/ownerSongs';
 import { takePlayablePage, type AudioVersionRef } from '../lib/songs/audioAvailability';
 import { filterPublicShelf, isPubliclyPlayable } from '../lib/songs/catalogAudio';
-import { nextLiveFeed } from '../lib/songs/liveFeed';
+import { nextLiveFeed, removedSongStays } from '../lib/songs/liveFeed';
 import { shareGateForAudience } from '../lib/songs/shareCard';
 import {
   decodeShelfCursor,
   encodeShelfCursor,
+  followedPageAfterMissingCursor,
   isAfterShelfCursor,
   mergeFollowedChunks,
   pageFollowedGroups,
@@ -168,12 +169,78 @@ describe('public song surfaces', () => {
       song => song.createdAtMs
     );
     assert.deepEqual(dropped.map(song => song.id), ['old']);
-    const shifted = nextLiveFeed(
-      landed,
-      [{ type: 'removed', song: { id: 'old', createdAtMs: 10 }, playable: false }],
+  });
+
+  it('keeps an evicted song when a fresh read still says it can play', () => {
+    const current = [
+      { id: 'fresh', createdAtMs: 40 },
+      { id: 'old', createdAtMs: 10 },
+    ];
+    const staleEvent = { id: 'old', createdAtMs: 10, isPublic: false, deletedAt: 1, audioReady: false };
+    const stays = nextLiveFeed(
+      current,
+      [{
+        type: 'removed',
+        song: staleEvent,
+        playable: removedSongStays({ exists: true, isPublic: true, deletedAt: null, audioReady: true }),
+      }],
       song => song.createdAtMs
     );
-    assert.deepEqual(shifted.map(song => song.id), ['fresh', 'old']);
+    assert.deepEqual(stays.map(song => song.id), ['fresh', 'old']);
+  });
+
+  it('drops a removed song when the fresh doc is deleted or private', () => {
+    const current = [
+      { id: 'fresh', createdAtMs: 40 },
+      { id: 'old', createdAtMs: 10 },
+    ];
+    const stale = { id: 'old', createdAtMs: 10, isPublic: true, deletedAt: null, audioReady: true };
+    const drop = (fresh: Parameters<typeof removedSongStays>[0]) =>
+      nextLiveFeed(
+        current,
+        [{ type: 'removed', song: stale, playable: removedSongStays(fresh) }],
+        song => song.createdAtMs
+      ).map(song => song.id);
+    assert.deepEqual(drop({ exists: true, isPublic: true, deletedAt: 1, audioReady: true }), ['fresh']);
+    assert.deepEqual(drop({ exists: true, isPublic: false, deletedAt: null, audioReady: true }), ['fresh']);
+    assert.deepEqual(drop({ exists: true, isPublic: true, deletedAt: null, audioReady: false }), ['fresh']);
+  });
+
+  it('keeps the song when the fresh read errors', () => {
+    const current = [
+      { id: 'fresh', createdAtMs: 40 },
+      { id: 'old', createdAtMs: 10 },
+    ];
+    const stale = { id: 'old', createdAtMs: 10, isPublic: false, deletedAt: 1 };
+    assert.equal(removedSongStays(null), true);
+    const kept = nextLiveFeed(
+      current,
+      [{ type: 'removed', song: stale, playable: removedSongStays(null) }],
+      song => song.createdAtMs
+    );
+    assert.deepEqual(kept.map(song => song.id), ['fresh', 'old']);
+  });
+
+  it('drops the song when the fresh read finds no document', () => {
+    const current = [
+      { id: 'fresh', createdAtMs: 40 },
+      { id: 'old', createdAtMs: 10 },
+    ];
+    const stale = { id: 'old', createdAtMs: 10, isPublic: true, deletedAt: null, audioReady: true };
+    assert.equal(removedSongStays({ exists: false }), false);
+    const dropped = nextLiveFeed(
+      current,
+      [{ type: 'removed', song: stale, playable: removedSongStays({ exists: false }) }],
+      song => song.createdAtMs
+    );
+    assert.deepEqual(dropped.map(song => song.id), ['fresh']);
+  });
+
+  it('does not advertise another page when the cursor document is gone', () => {
+    const page = followedPageAfterMissingCursor([{ id: 'kept' }]);
+    assert.equal(page.hasMore, false);
+    assert.equal(page.nextCursor, null);
+    assert.deepEqual(page.songs.map(song => song.id), ['kept']);
   });
 
   it('pages a busy group and a quiet group without skipping songs', () => {

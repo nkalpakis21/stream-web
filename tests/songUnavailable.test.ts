@@ -30,6 +30,10 @@ describe('song unavailable copy', () => {
       songUnavailableCopy({ ...making, createdAt: NOW - 61 * MINUTE }, NOW),
       SONG_UNAVAILABLE
     );
+    assert.equal(
+      songUnavailableCopy({ ...making, createdAt: NOW + 5 * MINUTE }, NOW),
+      SONG_UNAVAILABLE
+    );
     assert.equal(songUnavailableCopy({ ...making }, NOW), SONG_UNAVAILABLE);
     assert.equal(
       songUnavailableCopy(
@@ -133,7 +137,7 @@ describe('song unavailable page', () => {
     const shown = renderToStaticMarkup(
       createElement(SongUnavailable, { message: songUnavailableCopy(pendingSong, NOW) })
     );
-    assert.match(shown, /<h1[^>]*>[^<]*available yet/);
+    assert.match(shown, /<h1 class="listen-h1[^"]*"[^>]*>[^<]*available yet/);
     assert.equal(shown.includes(SECRET), false);
   });
 });

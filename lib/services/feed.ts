@@ -24,6 +24,7 @@ import { unplayablePublicSongIds } from './songs';
 import {
   SHELF_BATCH_GUARD,
   decodeShelfCursor,
+  followedPageAfterMissingCursor,
   pageFollowedGroups,
   type ShelfSongRef,
 } from '@/lib/songs/shelfPage';
@@ -98,6 +99,9 @@ async function loadFollowedPage(
   let hasMore = false;
   for (let round = 0; round < SHELF_BATCH_GUARD && songs.length < limitCount; round += 1) {
     const after = await cursorSnapshot(roundCursor);
+    if (roundCursor && !after) {
+      return followedPageAfterMissingCursor(songs.slice(0, limitCount));
+    }
     const chunks = await Promise.all(
       groups.map(artistIds => fetchRawArtistSongs(artistIds, window, after))
     );
@@ -113,10 +117,16 @@ async function loadFollowedPage(
       cursor: roundCursor,
       playable: song => !blocked.has(song.id),
     });
+    if (page.hasMore && !page.nextCursor) {
+      return followedPageAfterMissingCursor([...songs, ...page.songs].slice(0, limitCount));
+    }
     songs.push(...page.songs);
     hasMore = page.hasMore;
     if (!page.hasMore || !page.nextCursor || page.nextCursor === roundCursor) break;
     roundCursor = page.nextCursor;
+  }
+  if (hasMore && !roundCursor) {
+    return followedPageAfterMissingCursor(songs.slice(0, limitCount));
   }
   return {
     songs: songs.slice(0, limitCount),

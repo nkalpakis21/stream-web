@@ -12,6 +12,18 @@ export interface ShelfSongRef {
   createdAtMs: number;
 }
 
+/**
+ * A cursor whose document was hard-deleted cannot resume the query.
+ * Stop the page instead of advertising another page with no cursor.
+ */
+export function followedPageAfterMissingCursor<T>(songs: readonly T[]): {
+  songs: T[];
+  nextCursor: null;
+  hasMore: false;
+} {
+  return { songs: [...songs], nextCursor: null, hasMore: false };
+}
+
 export function encodeShelfCursor(song: ShelfSongRef): string {
   return `${song.createdAtMs}\n${song.id}`;
 }

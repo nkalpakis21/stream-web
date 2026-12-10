@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { SongCard } from '@/components/songs/SongCard';
@@ -28,7 +28,7 @@ import {
 import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
-import { LIVE_VERSION_READS, mapInPool, nextLiveFeed } from '@/lib/songs/liveFeed';
+import { LIVE_VERSION_READS, mapInPool, nextLiveFeed, removedSongStays } from '@/lib/songs/liveFeed';
 import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
@@ -326,7 +326,26 @@ export function FeedPageClient() {
               const checked = await mapInPool(changes, LIVE_VERSION_READS, async change => {
                 const song = change.song;
                 if (change.type === 'removed') {
-                  return { type: change.type, song, playable: true };
+                  try {
+                    const snap = await getDoc(doc(db, COLLECTIONS.songs, song.id));
+                    if (!snap.exists()) {
+                      return { type: change.type, song, playable: removedSongStays({ exists: false }) };
+                    }
+                    const data = snap.data() as SongDocument;
+                    return {
+                      type: change.type,
+                      song,
+                      playable: removedSongStays({
+                        exists: true,
+                        deletedAt: data.deletedAt,
+                        isPublic: data.isPublic,
+                        audioReady: data.audioReady,
+                      }),
+                    };
+                  } catch (error) {
+                    console.warn('[FeedPageClient] removed song read failed', song.id, error);
+                    return { type: change.type, song, playable: removedSongStays(null) };
+                  }
                 }
                 if (song.deletedAt != null || song.isPublic !== true || song.audioReady === false) {
                   return { type: change.type, song, playable: false };
