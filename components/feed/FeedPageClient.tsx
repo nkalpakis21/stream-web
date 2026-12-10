@@ -28,7 +28,7 @@ import {
 import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
-import { nextLiveFeed } from '@/lib/songs/liveFeed';
+import { LIVE_VERSION_READS, mapInPool, nextLiveFeed } from '@/lib/songs/liveFeed';
 import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
@@ -57,6 +57,7 @@ export function FeedPageClient() {
   const [cursor, setCursor] = useState<string | null>(null);
   
   const currentUserIdRef = useRef<string | null>(null);
+  const liveEpoch = useRef(new Map<string, number>());
   const requestIdRef = useRef(0);
   const isLoadingRef = useRef(false);
   const hasLoadedInitialRef = useRef(false);
@@ -315,29 +316,37 @@ export function FeedPageClient() {
             });
             if (changes.length === 0) return;
 
+            const epochs = new Map<string, number>();
+            for (const change of changes) {
+              const token = (liveEpoch.current.get(change.song.id) ?? 0) + 1;
+              liveEpoch.current.set(change.song.id, token);
+              epochs.set(change.song.id, token);
+            }
             void (async () => {
-              const checked = await Promise.all(
-                changes.map(async change => {
-                  const song = change.song;
-                  const removed = change.type === 'removed' || song.deletedAt != null || song.isPublic !== true;
-                  if (removed || song.audioReady === false) {
-                    return { type: change.type, song, playable: false as const };
-                  }
-                  if (song.audioReady === true) {
-                    return { type: change.type, song, playable: true as const };
-                  }
-                  try {
-                    const versions = await getSongVersions(song.id);
-                    return { type: change.type, song, playable: isPubliclyPlayable(song, versions) };
-                  } catch (error) {
-                    console.warn('[FeedPageClient] version lookup failed', song.id, error);
-                    return { type: change.type, song, playable: true as const };
-                  }
-                })
-              );
+              const checked = await mapInPool(changes, LIVE_VERSION_READS, async change => {
+                const song = change.song;
+                if (change.type === 'removed') {
+                  return { type: change.type, song, playable: true };
+                }
+                if (song.deletedAt != null || song.isPublic !== true || song.audioReady === false) {
+                  return { type: change.type, song, playable: false };
+                }
+                if (song.audioReady === true) {
+                  return { type: change.type, song, playable: true };
+                }
+                try {
+                  const versions = await getSongVersions(song.id);
+                  return { type: change.type, song, playable: isPubliclyPlayable(song, versions) };
+                } catch (error) {
+                  console.warn('[FeedPageClient] version lookup failed', song.id, error);
+                  return { type: change.type, song, playable: true };
+                }
+              });
               if (currentUserIdRef.current !== user.uid) return;
+              const fresh = checked.filter(change => liveEpoch.current.get(change.song.id) === epochs.get(change.song.id));
+              if (fresh.length === 0) return;
               const { Timestamp } = require('firebase/firestore');
-              const live = checked.map(change => ({
+              const live = fresh.map(change => ({
                 type: change.type,
                 playable: change.playable,
                 song: {

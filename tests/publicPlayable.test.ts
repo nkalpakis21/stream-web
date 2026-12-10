@@ -6,8 +6,11 @@ import { filterPublicShelf, isPubliclyPlayable } from '../lib/songs/catalogAudio
 import { nextLiveFeed } from '../lib/songs/liveFeed';
 import { shareGateForAudience } from '../lib/songs/shareCard';
 import {
+  decodeShelfCursor,
   encodeShelfCursor,
+  isAfterShelfCursor,
   mergeFollowedChunks,
+  pageFollowedGroups,
   walkShelfBatches,
 } from '../lib/songs/shelfPage';
 import { songIsVisible } from '../lib/songs/visibility';
@@ -165,12 +168,47 @@ describe('public song surfaces', () => {
       song => song.createdAtMs
     );
     assert.deepEqual(dropped.map(song => song.id), ['old']);
-    const deleted = nextLiveFeed(
+    const shifted = nextLiveFeed(
       landed,
-      [{ type: 'removed', song: { id: 'old', createdAtMs: 10 }, playable: true }],
+      [{ type: 'removed', song: { id: 'old', createdAtMs: 10 }, playable: false }],
       song => song.createdAtMs
     );
-    assert.deepEqual(deleted.map(song => song.id), ['fresh']);
+    assert.deepEqual(shifted.map(song => song.id), ['fresh', 'old']);
+  });
+
+  it('pages a busy group and a quiet group without skipping songs', () => {
+    const busy = Array.from({ length: 10 }, (_, index) => ({
+      id: `busy-${index}`,
+      createdAtMs: 200 - index * 10,
+    }));
+    const quiet = [
+      { id: 'quiet-new', createdAtMs: 195 },
+      { id: 'quiet-old', createdAtMs: 100 },
+    ];
+    const groups = [busy, quiet];
+    const window = 4;
+    const pageSize = 3;
+    const expected = mergeFollowedChunks(groups).map(song => song.id);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let pageNumber = 0; pageNumber < 6 && seen.length < expected.length; pageNumber += 1) {
+      const start = decodeShelfCursor(cursor);
+      const slices = groups.map(group => {
+        const after = group.filter(song => !start || isAfterShelfCursor(song, start));
+        return { songs: after.slice(0, window), full: after.length > window };
+      });
+      const page: {
+        songs: Array<{ id: string; createdAtMs: number }>;
+        nextCursor: string | null;
+        hasMore: boolean;
+      } = pageFollowedGroups({ groups: slices, limit: pageSize, cursor });
+      assert.ok(page.songs.length > 0, `page ${pageNumber} was empty`);
+      seen.push(...page.songs.map(song => song.id));
+      if (!page.hasMore) break;
+      assert.ok(page.nextCursor);
+      cursor = page.nextCursor;
+    }
+    assert.deepEqual(seen, expected);
   });
 
   it('hides not-ready songs from fans on an artist page and keeps them for the owner', () => {

@@ -11,7 +11,10 @@ import {
   orderBy,
   limit,
   getDocs,
+  getDoc,
+  doc,
   startAfter,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { COLLECTIONS } from '@/lib/firebase/collections';
@@ -21,10 +24,7 @@ import { unplayablePublicSongIds } from './songs';
 import {
   SHELF_BATCH_GUARD,
   decodeShelfCursor,
-  encodeShelfCursor,
-  isAfterShelfCursor,
-  mergeFollowedChunks,
-  walkShelfBatches,
+  pageFollowedGroups,
   type ShelfSongRef,
 } from '@/lib/songs/shelfPage';
 
@@ -40,38 +40,18 @@ function toShelfSong(song: SongDocument): SongDocument & ShelfSongRef {
   return { ...song, createdAtMs };
 }
 
-/**
- * Page a newest-first raw list. The cursor is createdAt + id, so a hidden
- * cursor song does not have to appear in the playable list.
- */
-async function pageRawSongs(
-  raw: SongDocument[],
-  limitCount: number,
-  cursor: string | null,
-  moreBeyond: boolean
-): Promise<{ songs: SongDocument[]; nextCursor: string | null; hasMore: boolean }> {
-  const start = decodeShelfCursor(cursor);
-  const ordered = raw
-    .map(toShelfSong)
-    .filter(song => !start || isAfterShelfCursor(song, start));
-  const blocked = await unplayablePublicSongIds(ordered);
-  const page = walkShelfBatches(
-    [ordered],
-    limitCount,
-    song => !blocked.has(song.id)
-  );
-  const last = ordered[ordered.length - 1];
-  const filled = page.songs.length >= limitCount;
-  const nextCursor = filled
-    ? page.nextCursor
-    : last
-      ? encodeShelfCursor(last)
-      : null;
-  return {
-    songs: page.songs,
-    nextCursor: filled || moreBeyond ? nextCursor : null,
-    hasMore: filled ? page.hasMore || moreBeyond : moreBeyond,
-  };
+async function cursorSnapshot(
+  cursor: string | null
+): Promise<QueryDocumentSnapshot | null> {
+  const decoded = decodeShelfCursor(cursor);
+  if (!decoded) return null;
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.songs, decoded.id));
+    return snap.exists() ? snap : null;
+  } catch (error) {
+    console.warn('[getFollowedArtistsSongs] cursor read failed', error);
+    return null;
+  }
 }
 
 /**
@@ -113,37 +93,45 @@ async function loadFollowedPage(
   cursor: string | null
 ): Promise<{ songs: SongDocument[]; nextCursor: string | null; hasMore: boolean }> {
   const window = feedWindowSize(limitCount);
-  const cursors: Array<import('firebase/firestore').QueryDocumentSnapshot | null> = groups.map(() => null);
-  const raw: SongDocument[] = [];
-  let moreBeyond = false;
-  for (let round = 0; round < SHELF_BATCH_GUARD; round += 1) {
+  const songs: SongDocument[] = [];
+  let roundCursor = cursor;
+  let hasMore = false;
+  for (let round = 0; round < SHELF_BATCH_GUARD && songs.length < limitCount; round += 1) {
+    const after = await cursorSnapshot(roundCursor);
     const chunks = await Promise.all(
-      groups.map((artistIds, index) => fetchRawArtistSongs(artistIds, window, cursors[index]))
+      groups.map(artistIds => fetchRawArtistSongs(artistIds, window, after))
     );
-    let added = 0;
-    chunks.forEach((chunk, index) => {
-      raw.push(...chunk.songs);
-      cursors[index] = chunk.last;
-      added += chunk.songs.length;
-      if (chunk.full) moreBeyond = true;
+    const refs = chunks.map(chunk => ({
+      songs: chunk.songs.map(toShelfSong),
+      full: chunk.full,
+    }));
+    const candidates = refs.flatMap(group => group.songs);
+    const blocked = await unplayablePublicSongIds(candidates);
+    const page = pageFollowedGroups({
+      groups: refs,
+      limit: limitCount - songs.length,
+      cursor: roundCursor,
+      playable: song => !blocked.has(song.id),
     });
-    const merged = mergeFollowedChunks([raw.map(toShelfSong)]);
-    const page = await pageRawSongs(merged, limitCount, cursor, moreBeyond && added > 0);
-    if (page.songs.length >= limitCount || added === 0 || chunks.every(chunk => !chunk.full)) {
-      return page;
-    }
+    songs.push(...page.songs);
+    hasMore = page.hasMore;
+    if (!page.hasMore || !page.nextCursor || page.nextCursor === roundCursor) break;
+    roundCursor = page.nextCursor;
   }
-  const merged = mergeFollowedChunks([raw.map(toShelfSong)]);
-  return pageRawSongs(merged, limitCount, cursor, true);
+  return {
+    songs: songs.slice(0, limitCount),
+    nextCursor: hasMore ? roundCursor : null,
+    hasMore,
+  };
 }
 
 async function fetchRawArtistSongs(
   artistIds: string[],
   window: number,
-  after: import('firebase/firestore').QueryDocumentSnapshot | null
+  after: QueryDocumentSnapshot | null
 ): Promise<{
   songs: SongDocument[];
-  last: import('firebase/firestore').QueryDocumentSnapshot | null;
+  last: QueryDocumentSnapshot | null;
   full: boolean;
 }> {
   const size = window + 1;

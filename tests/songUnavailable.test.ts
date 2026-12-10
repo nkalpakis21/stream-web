@@ -43,6 +43,31 @@ describe('song unavailable copy', () => {
       SONG_UNAVAILABLE
     );
     assert.equal(songUnavailableCopy(null, NOW), SONG_UNAVAILABLE);
+    const young = NOW - 10 * MINUTE;
+    assert.equal(
+      songUnavailableCopy(
+        { audioReady: undefined, deletedAt: null, generationStatus: 'pending', createdAt: { seconds: Math.floor(young / 1000), nanoseconds: 0 } },
+        NOW,
+        []
+      ),
+      SONG_UNAVAILABLE_YET
+    );
+    assert.equal(
+      songUnavailableCopy(
+        { audioReady: undefined, deletedAt: null, generationStatus: null, createdAt: { _seconds: Math.floor(young / 1000), _nanoseconds: 0 } },
+        NOW,
+        [{ audioURL: null }]
+      ),
+      SONG_UNAVAILABLE_YET
+    );
+    assert.equal(
+      songUnavailableCopy(
+        { audioReady: undefined, deletedAt: null, generationStatus: 'completed', createdAt: young },
+        NOW,
+        []
+      ),
+      SONG_UNAVAILABLE
+    );
     assert.equal(SONG_UNAVAILABLE_YET, "This song isn't available yet.");
     assert.equal(SONG_UNAVAILABLE, "This song isn't available.");
   });
@@ -108,7 +133,7 @@ describe('song unavailable page', () => {
     const shown = renderToStaticMarkup(
       createElement(SongUnavailable, { message: songUnavailableCopy(pendingSong, NOW) })
     );
-    assert.match(shown, /available yet/);
+    assert.match(shown, /<h1[^>]*>[^<]*available yet/);
     assert.equal(shown.includes(SECRET), false);
   });
 });

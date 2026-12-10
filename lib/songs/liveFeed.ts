@@ -1,12 +1,33 @@
 /**
- * Live followed-feed updates. A modified song is inserted in newest-first
- * order when it becomes playable, and removed when it is not.
+ * Live followed-feed updates. `removed` means the song left the listener's
+ * newest-10 window, not that it was deleted. A song leaves the loaded list
+ * only when a change still carries the document and that document cannot play.
  */
+
+export const LIVE_VERSION_READS = 5;
 
 export interface LiveFeedChange<T extends { id: string }> {
   type: 'added' | 'modified' | 'removed';
   song: T;
   playable: boolean;
+}
+
+export async function mapInPool<T, R>(
+  items: readonly T[],
+  size: number,
+  run: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(Math.max(size, 1), items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 export function nextLiveFeed<T extends { id: string }>(
@@ -16,12 +37,11 @@ export function nextLiveFeed<T extends { id: string }>(
 ): T[] {
   const next = current.slice();
   for (const change of changes) {
+    if (change.type === 'removed') continue;
     const without = next.filter(song => song.id !== change.song.id);
     next.length = 0;
     next.push(...without);
-    const drop =
-      change.type === 'removed' || !change.playable;
-    if (drop) continue;
+    if (!change.playable) continue;
     const stamp = createdAtMs(change.song);
     const index = next.findIndex(song => {
       const existing = createdAtMs(song);

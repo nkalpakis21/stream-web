@@ -38,6 +38,61 @@ export function isAfterShelfCursor(
   return song.id < cursor.id;
 }
 
+function isNewer(a: ShelfSongRef, b: ShelfSongRef): boolean {
+  if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs > b.createdAtMs;
+  return a.id > b.id;
+}
+
+/**
+ * Groups queried separately do not share a depth. A full batch's oldest song
+ * is that group's cutoff. Only songs at or after the newest of those cutoffs
+ * are safe to show. The cursor is the last safe song this page consumed.
+ */
+export function pageFollowedGroups<T extends ShelfSongRef>(input: {
+  groups: ReadonlyArray<{ songs: readonly T[]; full: boolean }>;
+  limit: number;
+  cursor?: string | null;
+  playable?: (song: T) => boolean;
+}): { songs: T[]; nextCursor: string | null; hasMore: boolean } {
+  const start = decodeShelfCursor(input.cursor ?? null);
+  const playable = input.playable ?? (() => true);
+  const visible = input.groups.map(group => ({
+    songs: group.songs.filter(song => !start || isAfterShelfCursor(song, start)),
+    full: group.full,
+  }));
+  const cutoffs = visible
+    .filter(group => group.full && group.songs.length > 0)
+    .map(group => group.songs[group.songs.length - 1]);
+  const cutoff = cutoffs.reduce<T | null>((newest, song) => {
+    if (!newest || isNewer(song, newest)) return song;
+    return newest;
+  }, null);
+  const merged = mergeFollowedChunks(visible.map(group => group.songs));
+  const safe = cutoff ? merged.filter(song => !isAfterShelfCursor(song, cutoff)) : merged;
+  const songs: T[] = [];
+  let lastKept: T | null = null;
+  for (let index = 0; index < safe.length; index += 1) {
+    const song = safe[index];
+    lastKept = song;
+    if (playable(song)) songs.push(song);
+    if (songs.length === input.limit) {
+      const moreInSafe = index < safe.length - 1;
+      const moreBeyond = visible.some(group => group.full);
+      return {
+        songs,
+        nextCursor: encodeShelfCursor(song),
+        hasMore: moreInSafe || moreBeyond,
+      };
+    }
+  }
+  const moreBeyond = visible.some(group => group.full);
+  return {
+    songs,
+    nextCursor: lastKept && moreBeyond ? encodeShelfCursor(lastKept) : null,
+    hasMore: moreBeyond,
+  };
+}
+
 export function mergeFollowedChunks<T extends ShelfSongRef>(
   chunks: readonly (readonly T[])[]
 ): T[] {

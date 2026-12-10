@@ -281,7 +281,7 @@ export default async function SongPage({ params }: SongPageProps) {
 
   const allVersions = await adminGetSongVersions(song.id);
   if (fanSongPageKind(song, viewerId, allVersions) === 'unavailable') {
-    return <SongUnavailable message={songUnavailableCopy(song)} />;
+    return <SongUnavailable message={songUnavailableCopy(song, Date.now(), allVersions)} />;
   }
 
   return (

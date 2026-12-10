@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BrandDeadEnd } from '@/components/states/BrandDeadEnd';
+import { LogoIcon } from '@/components/branding/LogoIcon';
 
 /**
  * In-page state for a song that exists but is not publicly playable.
@@ -8,10 +8,14 @@ import { BrandDeadEnd } from '@/components/states/BrandDeadEnd';
  */
 export function SongUnavailable({ message }: { message: string }) {
   return (
-    <BrandDeadEnd line={message}>
-      <Link href="/" className="listen-btn-primary">
-        Go to Home
-      </Link>
-    </BrandDeadEnd>
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-16 text-center">
+      <LogoIcon size={48} />
+      <h1 className="mt-6 text-lg font-medium tracking-tight text-foreground">{message}</h1>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/" className="listen-btn-primary">
+          Go to Home
+        </Link>
+      </div>
+    </div>
   );
 }
