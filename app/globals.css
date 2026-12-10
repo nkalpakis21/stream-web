@@ -51,7 +51,7 @@ html.listen body {
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Playfair for H1 40/48 and section titles 28/34 only */
+/* Playfair for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
 html.listen main h1,
 html.listen .listen-h1 {
   font-family: var(--font-playfair), Georgia, serif;
@@ -66,6 +66,18 @@ html.listen .listen-h1 {
   html.listen main h1,
   html.listen .listen-h1 {
     font-size: 48px;
+  }
+}
+
+/* Unavailable song page only. Other listen-h1 headings stay 40/48. */
+html.listen .listen-h1.song-unavailable-title {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+@media (min-width: 768px) {
+  html.listen .listen-h1.song-unavailable-title {
+    font-size: 32px;
   }
 }
 

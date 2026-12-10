@@ -1,17 +1,19 @@
+import './firebase-client-env';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { selectArtistPageSongs } from '../lib/artists/ownerSongs';
 import { takePlayablePage, type AudioVersionRef } from '../lib/songs/audioAvailability';
 import { filterPublicShelf, isPubliclyPlayable } from '../lib/songs/catalogAudio';
-import { nextLiveFeed, removedSongStays } from '../lib/songs/liveFeed';
+import { nextLiveFeed, noteLiveFeedEpoch, removedSongStays, selectCurrentLiveChanges } from '../lib/songs/liveFeed';
+import { loadFollowedPage, type FeedCursorAnchor } from '../lib/services/feed';
 import { shareGateForAudience } from '../lib/songs/shareCard';
 import {
-  decodeShelfCursor,
   encodeShelfCursor,
+  appendFollowedSongs,
   followedPageAfterMissingCursor,
   isAfterShelfCursor,
   mergeFollowedChunks,
-  pageFollowedGroups,
   walkShelfBatches,
 } from '../lib/songs/shelfPage';
 import { songIsVisible } from '../lib/songs/visibility';
@@ -53,6 +55,74 @@ const versions: Record<string, readonly AudioVersionRef[] | null> = {
 
 function versionsFor<T extends { id?: string }>(song: T) {
   return versions[song.id ?? ''] ?? [];
+}
+
+const FEED_CURSOR_SONGS = [
+  { id: 'newer', createdAtMs: 600 },
+  { id: 'zzz', createdAtMs: 500 },
+  { id: 'gone', createdAtMs: 500 },
+  { id: 'aaa', createdAtMs: 500 },
+  { id: 'older', createdAtMs: 400 },
+];
+
+function compareNewest(a: { id: string; createdAtMs: number }, b: { id: string; createdAtMs: number }) {
+  if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? 1 : -1;
+}
+
+function songsAfter<T extends { id: string; createdAtMs: number }>(
+  songs: readonly T[],
+  after: { createdAtMs: number; id: string } | null
+): T[] {
+  return songs.filter(song => !after || isAfterShelfCursor(song, after));
+}
+
+type ShelfId = { id: string; createdAtMs: number };
+
+function memoryFollowedGroups(
+  groups: Array<{ artistId: string; songs: ShelfId[] }>
+): {
+  artistGroups: string[][];
+  deps: {
+    readCursorDoc: (id: string) => Promise<{ exists: boolean; createdAtMs?: number }>;
+    fetchGroup: (
+      artistIds: string[],
+      window: number,
+      after: FeedCursorAnchor | null
+    ) => Promise<{ songs: ShelfId[]; full: boolean }>;
+    blockedIds: (songs: readonly ShelfId[]) => Promise<Set<string>>;
+  };
+} {
+  const ordered = groups.map(group => ({
+    artistId: group.artistId,
+    songs: group.songs.slice().sort(compareNewest),
+  }));
+  const byArtist = new Map(ordered.map(group => [group.artistId, group.songs]));
+  return {
+    artistGroups: ordered.map(group => [group.artistId]),
+    deps: {
+      readCursorDoc: async (id: string) => {
+        for (const group of ordered) {
+          const song = group.songs.find(item => item.id === id);
+          if (song) return { exists: true, createdAtMs: song.createdAtMs };
+        }
+        return { exists: false };
+      },
+      fetchGroup: async (
+        artistIds: string[],
+        window: number,
+        after: FeedCursorAnchor | null
+      ) => {
+        const songs = artistIds
+          .flatMap(id => byArtist.get(id) ?? [])
+          .filter(song => !after || isAfterShelfCursor(song, after));
+        const full = songs.length > window;
+        return { songs: full ? songs.slice(0, window) : songs, full };
+      },
+      blockedIds: async () => new Set<string>(),
+    },
+  };
 }
 
 describe('isPubliclyPlayable', () => {
@@ -221,6 +291,35 @@ describe('public song surfaces', () => {
     assert.deepEqual(kept.map(song => song.id), ['fresh', 'old']);
   });
 
+  it('ignores a stale removed read when a newer live event arrived', () => {
+    const epochs = new Map<string, number>();
+    const current = [
+      { id: 'song', createdAtMs: 40 },
+      { id: 'other', createdAtMs: 10 },
+    ];
+    const removedEpoch = noteLiveFeedEpoch(epochs, 'song');
+    const newerEpoch = noteLiveFeedEpoch(epochs, 'song');
+    const kept = selectCurrentLiveChanges(epochs, [{
+      epoch: newerEpoch,
+      type: 'modified',
+      song: { id: 'song', createdAtMs: 40 },
+      playable: true,
+    }]);
+    const afterNewer = nextLiveFeed(current, kept, song => song.createdAtMs);
+    const stale = selectCurrentLiveChanges(epochs, [{
+      epoch: removedEpoch,
+      type: 'removed',
+      song: { id: 'song', createdAtMs: 40 },
+      playable: removedSongStays({ exists: false }),
+    }]);
+    assert.equal(stale.length, 0);
+    const next = nextLiveFeed(afterNewer, stale, song => song.createdAtMs);
+    assert.deepEqual(next.map(song => song.id), ['song', 'other']);
+    const client = readFileSync(new URL('../components/feed/FeedPageClient.tsx', import.meta.url), 'utf8');
+    assert.match(client, /noteLiveFeedEpoch\(liveEpoch\.current/);
+    assert.match(client, /selectCurrentLiveChanges\(\s*liveEpoch\.current/);
+  });
+
   it('drops the song when the fresh read finds no document', () => {
     const current = [
       { id: 'fresh', createdAtMs: 40 },
@@ -243,32 +342,25 @@ describe('public song surfaces', () => {
     assert.deepEqual(page.songs.map(song => song.id), ['kept']);
   });
 
-  it('pages a busy group and a quiet group without skipping songs', () => {
-    const busy = Array.from({ length: 10 }, (_, index) => ({
+  it('pages a busy group and a quiet group without skipping songs', async () => {
+    const busy = Array.from({ length: 16 }, (_, index) => ({
       id: `busy-${index}`,
-      createdAtMs: 200 - index * 10,
+      createdAtMs: 300 - index * 10,
     }));
     const quiet = [
-      { id: 'quiet-new', createdAtMs: 195 },
+      { id: 'quiet-new', createdAtMs: 295 },
       { id: 'quiet-old', createdAtMs: 100 },
     ];
-    const groups = [busy, quiet];
-    const window = 4;
-    const pageSize = 3;
-    const expected = mergeFollowedChunks(groups).map(song => song.id);
+    const { artistGroups, deps } = memoryFollowedGroups([
+      { artistId: 'busy', songs: busy },
+      { artistId: 'quiet', songs: quiet },
+    ]);
+    const expected = mergeFollowedChunks([busy, quiet]).map(song => song.id);
     const seen: string[] = [];
     let cursor: string | null = null;
-    for (let pageNumber = 0; pageNumber < 6 && seen.length < expected.length; pageNumber += 1) {
-      const start = decodeShelfCursor(cursor);
-      const slices = groups.map(group => {
-        const after = group.filter(song => !start || isAfterShelfCursor(song, start));
-        return { songs: after.slice(0, window), full: after.length > window };
-      });
-      const page: {
-        songs: Array<{ id: string; createdAtMs: number }>;
-        nextCursor: string | null;
-        hasMore: boolean;
-      } = pageFollowedGroups({ groups: slices, limit: pageSize, cursor });
+    for (let pageNumber = 0; pageNumber < 12 && seen.length < expected.length; pageNumber += 1) {
+      const page: { songs: ShelfId[]; nextCursor: string | null; hasMore: boolean } =
+        await loadFollowedPage<ShelfId>(artistGroups, 3, cursor, deps);
       assert.ok(page.songs.length > 0, `page ${pageNumber} was empty`);
       seen.push(...page.songs.map(song => song.id));
       if (!page.hasMore) break;
@@ -276,6 +368,104 @@ describe('public song surfaces', () => {
       cursor = page.nextCursor;
     }
     assert.deepEqual(seen, expected);
+  });
+
+  it('continues a followed page when the cursor document was deleted', async () => {
+    const cursor = encodeShelfCursor({ id: 'gone', createdAtMs: 500 });
+    const reads: string[] = [];
+    const anchors: Array<FeedCursorAnchor | null> = [];
+    const page = await loadFollowedPage<{ id: string; createdAtMs: number }>([['art']], 10, cursor, {
+      readCursorDoc: async id => {
+        reads.push(id);
+        return { exists: false };
+      },
+      fetchGroup: async (_artistIds, _window, after) => {
+        anchors.push(after);
+        return { songs: songsAfter(FEED_CURSOR_SONGS, after), full: false };
+      },
+      blockedIds: async () => new Set(),
+    });
+    assert.deepEqual(reads, ['gone']);
+    assert.equal(anchors[0]?.createdAtMs, 500);
+    assert.equal(anchors[0]?.id, 'gone');
+    assert.equal(anchors[0]?.createdAt, undefined);
+    assert.deepEqual(page.songs.map(song => song.id), ['aaa', 'older']);
+    assert.equal(page.hasMore, false);
+  });
+
+  it('retries a failed cursor read once, then continues from createdAt and id', async () => {
+    const cursor = encodeShelfCursor({ id: 'gone', createdAtMs: 500 });
+    let reads = 0;
+    const anchors: Array<FeedCursorAnchor | null> = [];
+    const page = await loadFollowedPage<{ id: string; createdAtMs: number }>([['art']], 10, cursor, {
+      readCursorDoc: async () => {
+        reads += 1;
+        throw new Error('network');
+      },
+      fetchGroup: async (_artistIds, _window, after) => {
+        anchors.push(after);
+        return { songs: songsAfter(FEED_CURSOR_SONGS, after), full: false };
+      },
+      blockedIds: async () => new Set(),
+    });
+    assert.equal(reads, 2);
+    assert.equal(anchors.length, 1);
+    assert.equal(anchors[0]?.createdAtMs, 500);
+    assert.equal(anchors[0]?.id, 'gone');
+    assert.deepEqual(page.songs.map(song => song.id), ['aaa', 'older']);
+  });
+
+  it('resumes an older id-only cursor from that song document', async () => {
+    const reads: string[] = [];
+    const anchors: Array<FeedCursorAnchor | null> = [];
+    const page = await loadFollowedPage<{ id: string; createdAtMs: number }>([['art']], 2, 'legacy-id', {
+      readCursorDoc: async id => {
+        reads.push(id);
+        return { exists: true, createdAtMs: 80 };
+      },
+      fetchGroup: async (_artistIds, _window, after) => {
+        anchors.push(after);
+        return { songs: [{ id: 'next', createdAtMs: 70 }], full: false };
+      },
+      blockedIds: async () => new Set(),
+    });
+    assert.deepEqual(reads, ['legacy-id']);
+    assert.equal(anchors[0]?.createdAtMs, 80);
+    assert.equal(anchors[0]?.id, 'legacy-id');
+    assert.deepEqual(page.songs.map(song => song.id), ['next']);
+    assert.equal(page.hasMore, false);
+  });
+
+  it('ends an older id-only cursor when the read fails twice', async () => {
+    let reads = 0;
+    let fetched = false;
+    const page = await loadFollowedPage<{ id: string; createdAtMs: number }>([['art']], 2, 'legacy-id', {
+      readCursorDoc: async () => {
+        reads += 1;
+        throw new Error('network');
+      },
+      fetchGroup: async () => {
+        fetched = true;
+        return { songs: [{ id: 'repeated', createdAtMs: 90 }], full: true };
+      },
+      blockedIds: async () => new Set(),
+    });
+    assert.equal(reads, 2);
+    assert.equal(fetched, false);
+    assert.deepEqual(page.songs, []);
+    assert.equal(page.hasMore, false);
+    assert.equal(page.nextCursor, null);
+  });
+
+  it('keeps a song once when a followed page repeats it', () => {
+    const current = [{ id: 'shown' }, { id: 'kept' }];
+    const page = [{ id: 'shown' }, { id: 'fresh' }, { id: 'fresh' }, { id: 'kept' }];
+    assert.deepEqual(
+      appendFollowedSongs(current, page).map(song => song.id),
+      ['shown', 'kept', 'fresh']
+    );
+    const client = readFileSync(new URL('../components/feed/FeedPageClient.tsx', import.meta.url), 'utf8');
+    assert.match(client, /appendFollowedSongs\(prev, deserializedSongs\)/);
   });
 
   it('hides not-ready songs from fans on an artist page and keeps them for the owner', () => {

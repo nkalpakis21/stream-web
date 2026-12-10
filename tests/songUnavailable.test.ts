@@ -137,7 +137,26 @@ describe('song unavailable page', () => {
     const shown = renderToStaticMarkup(
       createElement(SongUnavailable, { message: songUnavailableCopy(pendingSong, NOW) })
     );
-    assert.match(shown, /<h1 class="listen-h1[^"]*"[^>]*>[^<]*available yet/);
+    assert.match(shown, /<h1 class="listen-h1 song-unavailable-title[^"]*"[^>]*>[^<]*available yet/);
     assert.equal(shown.includes(SECRET), false);
+  });
+
+  it('sizes only the unavailable heading at 28px, then 32px from 768px', () => {
+    const html = renderToStaticMarkup(createElement(SongUnavailable, { message: SONG_UNAVAILABLE }));
+    assert.match(html, /<h1 class="listen-h1 song-unavailable-title/);
+    const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+    assert.match(
+      css,
+      /html\.listen \.listen-h1\.song-unavailable-title \{\s*font-size:\s*28px;/
+    );
+    assert.match(
+      css,
+      /@media \(min-width: 768px\) \{\s*html\.listen \.listen-h1\.song-unavailable-title \{\s*font-size:\s*32px;/
+    );
+    assert.match(css, /html\.listen \.listen-h1 \{\s*font-family:[\s\S]*?font-size:\s*40px;/);
+    assert.match(
+      css,
+      /@media \(min-width: 768px\) \{\s*html\.listen main h1,\s*html\.listen \.listen-h1 \{\s*font-size:\s*48px;/
+    );
   });
 });

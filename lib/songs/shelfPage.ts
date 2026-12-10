@@ -13,8 +13,10 @@ export interface ShelfSongRef {
 }
 
 /**
- * A cursor whose document was hard-deleted cannot resume the query.
- * Stop the page instead of advertising another page with no cursor.
+ * Stop this page when the cursor cannot place another query.
+ * A createdAt+id cursor whose document was hard-deleted does not use this.
+ * That page resumes with startAfter(createdAt, id). A legacy id whose
+ * document is gone still stops, because that cursor has no createdAt.
  */
 export function followedPageAfterMissingCursor<T>(songs: readonly T[]): {
   songs: T[];
@@ -22,6 +24,22 @@ export function followedPageAfterMissingCursor<T>(songs: readonly T[]): {
   hasMore: false;
 } {
   return { songs: [...songs], nextCursor: null, hasMore: false };
+}
+
+/** Append a followed-feed page. A song id already shown, or repeated in the page, stays once. */
+export function appendFollowedSongs<T extends { id: string }>(
+  current: readonly T[],
+  page: readonly T[]
+): T[] {
+  const seen = new Set(current.map(song => song.id));
+  const next: T[] = [];
+  for (const song of current) next.push(song);
+  for (const song of page) {
+    if (seen.has(song.id)) continue;
+    seen.add(song.id);
+    next.push(song);
+  }
+  return next;
 }
 
 export function encodeShelfCursor(song: ShelfSongRef): string {
