@@ -3,6 +3,7 @@
  * listener query. Its payload is stale. `playable` for that event is the
  * fresh document: keep the song when the read fails or the doc can still play,
  * and drop it when the fresh doc is missing, private, deleted, or not ready.
+ * A newer event for the same song beats a slower read. The stale read is ignored.
  */
 
 export const LIVE_VERSION_READS = 5;
@@ -74,4 +75,27 @@ export function nextLiveFeed<T extends { id: string }>(
     else next.splice(index, 0, change.song);
   }
   return next;
+}
+
+/** Token for one live event. A later event for the same song gets a new token. */
+export function noteLiveFeedEpoch(epochs: Map<string, number>, songId: string): number {
+  const token = (epochs.get(songId) ?? 0) + 1;
+  epochs.set(songId, token);
+  return token;
+}
+
+/**
+ * Keep reads that still match the latest event for that song.
+ * A slower `removed` read is dropped once a newer event has been noted.
+ */
+export function selectCurrentLiveChanges<T extends { id: string }>(
+  epochs: ReadonlyMap<string, number>,
+  changes: readonly (LiveFeedChange<T> & { epoch: number })[]
+): LiveFeedChange<T>[] {
+  const current: LiveFeedChange<T>[] = [];
+  for (const change of changes) {
+    if (epochs.get(change.song.id) !== change.epoch) continue;
+    current.push({ type: change.type, song: change.song, playable: change.playable });
+  }
+  return current;
 }

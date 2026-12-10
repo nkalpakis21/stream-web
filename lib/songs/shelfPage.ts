@@ -13,8 +13,10 @@ export interface ShelfSongRef {
 }
 
 /**
- * A cursor whose document was hard-deleted cannot resume the query.
- * Stop the page instead of advertising another page with no cursor.
+ * Stop this page when the cursor cannot place another query.
+ * A createdAt+id cursor whose document was hard-deleted does not use this.
+ * That page resumes with startAfter(createdAt, id). A legacy id whose
+ * document is gone still stops, because that cursor has no createdAt.
  */
 export function followedPageAfterMissingCursor<T>(songs: readonly T[]): {
   songs: T[];

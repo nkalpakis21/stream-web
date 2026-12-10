@@ -28,7 +28,7 @@ import {
 import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
-import { LIVE_VERSION_READS, mapInPool, nextLiveFeed, removedSongStays } from '@/lib/songs/liveFeed';
+import { LIVE_VERSION_READS, mapInPool, nextLiveFeed, noteLiveFeedEpoch, removedSongStays, selectCurrentLiveChanges } from '@/lib/songs/liveFeed';
 import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
@@ -318,9 +318,7 @@ export function FeedPageClient() {
 
             const epochs = new Map<string, number>();
             for (const change of changes) {
-              const token = (liveEpoch.current.get(change.song.id) ?? 0) + 1;
-              liveEpoch.current.set(change.song.id, token);
-              epochs.set(change.song.id, token);
+              epochs.set(change.song.id, noteLiveFeedEpoch(liveEpoch.current, change.song.id));
             }
             void (async () => {
               const checked = await mapInPool(changes, LIVE_VERSION_READS, async change => {
@@ -362,7 +360,13 @@ export function FeedPageClient() {
                 }
               });
               if (currentUserIdRef.current !== user.uid) return;
-              const fresh = checked.filter(change => liveEpoch.current.get(change.song.id) === epochs.get(change.song.id));
+              const fresh = selectCurrentLiveChanges(
+                liveEpoch.current,
+                checked.map(change => ({
+                  ...change,
+                  epoch: epochs.get(change.song.id) ?? -1,
+                }))
+              );
               if (fresh.length === 0) return;
               const { Timestamp } = require('firebase/firestore');
               const live = fresh.map(change => ({

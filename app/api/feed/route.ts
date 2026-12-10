@@ -12,7 +12,7 @@ import type { SongDocument } from '@/types/firestore';
  * Query params:
  * - userId: User ID (required)
  * - limit: number of songs per page (default: 20)
- * - cursor: last document ID for pagination (optional)
+ * - cursor: createdAt and song id (`<millis>\n<id>`), or a legacy song id (optional)
  */
 export async function GET(request: NextRequest) {
   try {
