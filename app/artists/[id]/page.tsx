@@ -102,7 +102,8 @@ async function ArtistPageBody({
     ownerView ? viewerId : null,
     artist.ownerId,
     artist.id,
-    audioExpired
+    audioExpired,
+    song => (song.id ? versionsBySong.get(song.id) ?? [] : [])
   ).map(song => ({
     ...song,
     voiceSlug: ownerView ? song.voiceSlug ?? null : null,

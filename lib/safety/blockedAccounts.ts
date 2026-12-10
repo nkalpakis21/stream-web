@@ -3,6 +3,8 @@
  * public user docs. A missing doc still gets a row.
  */
 
+import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
+
 export const BLOCKED_ACCOUNTS_HEADING = 'Blocked accounts';
 export const BLOCKED_ACCOUNTS_EMPTY = "You haven't blocked anyone.";
 export const BLOCKED_ACCOUNTS_LOAD_ERROR = "Couldn't load blocked accounts";
@@ -113,4 +115,18 @@ export function toastForUndoFailure(toast: Pick<UnblockToast, 'uid' | 'name'>, i
 
 export function toastsAfterUndo(toasts: readonly UnblockToast[], id: string): UnblockToast[] {
   return toasts.filter(toast => toast.id !== id);
+}
+
+/**
+ * A timed-out unblock stays optimistic until `late` settles.
+ * A later rejection uses the same failure toast as an immediate unblock error.
+ * Returns true when the error was a timeout and the late result is being watched.
+ */
+export function attachLateUnblockFailure(error: unknown, onReject: () => void): boolean {
+  if (!(error instanceof BlockWriteTimeoutError)) return false;
+  void error.late.then(
+    () => undefined,
+    () => onReject()
+  );
+  return true;
 }

@@ -6,6 +6,7 @@ import { resolveCoverPoster } from '@/lib/covers/resolve';
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
 import {
   coverFaceVersionMs,
+  shareGateForAudience,
   sharePageGate,
   type SongShareFacts,
 } from '@/lib/songs/shareCard';
@@ -62,12 +63,14 @@ export async function loadSongShareFacts(
   viewerId: string | null
 ): Promise<SongShareFacts> {
   const song = await adminGetSong(songId);
-  const gate = sharePageGate(song, viewerId);
-  if (gate !== 'public' || !song) return { gate: gate === 'public' ? 'not-found' : gate };
-  const [versions, face] = await Promise.all([
-    adminGetSongVersions(song.id || songId),
-    song.artistId ? readFace(song.artistId) : Promise.resolve(null),
-  ]);
+  const preliminary = sharePageGate(song, viewerId);
+  if (preliminary !== 'public' || !song) {
+    return { gate: preliminary === 'public' ? 'not-found' : preliminary };
+  }
+  const versions = await adminGetSongVersions(song.id || songId);
+  const gate = shareGateForAudience(song, viewerId, versions);
+  if (gate !== 'public') return { gate };
+  const face = song.artistId ? await readFace(song.artistId) : null;
   const audioReady = playableAudioUrl(versions) != null;
   const coverUrl = coverIsPublic(song, isCoverModerationEnabled()) ? resolveCoverPoster(song) : null;
   const faceUrl = face?.photoUrl ?? null;

@@ -6,6 +6,7 @@ import { getUsersData } from '@/lib/services/users';
 import { BlockWriteTimeoutError } from '@/lib/safety/timeout';
 import {
   UNBLOCK_TOAST_MS,
+  attachLateUnblockFailure,
   blockedAccountRows,
   toastForUnblockFailure,
   toastForUndoFailure,
@@ -14,7 +15,7 @@ import {
   type BlockedProfile,
   type UnblockToast,
 } from '@/lib/safety/blockedAccounts';
-import { BlockedAccountsView } from '@/components/settings/BlockedAccountsView';
+import { BlockedAccountsView, focusBlockedRowOrHeading } from '@/components/settings/BlockedAccountsView';
 
 async function loadProfiles(uids: readonly string[]): Promise<Map<string, BlockedProfile>> {
   const docs = await getUsersData([...uids]);
@@ -97,27 +98,49 @@ export function BlockedAccounts() {
     [dismiss]
   );
 
+  const showUnblockFailure = (row: BlockedAccountRow, successToastId: string) => {
+    dismiss(successToastId);
+    const errorId = String(nextId.current);
+    nextId.current += 1;
+    showToast(toastForUnblockFailure(row, errorId));
+  };
+
   const onUnblock = (row: BlockedAccountRow) => {
     const id = String(nextId.current);
     nextId.current += 1;
     showToast({ id, uid: row.uid, name: row.name, kind: 'unblocked' });
     void unblockUser(row.uid).catch((error: unknown) => {
-      if (error instanceof BlockWriteTimeoutError) return;
-      dismiss(id);
-      const errorId = String(nextId.current);
-      nextId.current += 1;
-      showToast(toastForUnblockFailure(row, errorId));
+      if (
+        attachLateUnblockFailure(error, () => {
+          showUnblockFailure(row, id);
+        })
+      ) {
+        return;
+      }
+      showUnblockFailure(row, id);
     });
   };
 
-  const onUndo = (toast: UnblockToast) => {
+  const onUndo = (toast: UnblockToast): Promise<void> => {
     dismiss(toast.id);
-    void blockUser(toast.uid).catch((error: unknown) => {
-      if (error instanceof BlockWriteTimeoutError) return;
-      const errorId = String(nextId.current);
-      nextId.current += 1;
-      showToast(toastForUndoFailure(toast, errorId));
-    });
+    return blockUser(toast.uid).then(
+      () => undefined,
+      (error: unknown) => {
+        if (error instanceof BlockWriteTimeoutError) {
+          void error.late.then(
+            () => undefined,
+            () => {
+              window.requestAnimationFrame(() => focusBlockedRowOrHeading(toast.uid));
+            }
+          );
+          return;
+        }
+        const errorId = String(nextId.current);
+        nextId.current += 1;
+        showToast(toastForUndoFailure(toast, errorId));
+        window.requestAnimationFrame(() => focusBlockedRowOrHeading(toast.uid));
+      }
+    );
   };
 
   return (

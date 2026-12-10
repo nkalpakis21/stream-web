@@ -27,6 +27,8 @@ import {
 } from '@/components/states/BrandDeadEnd';
 import Link from 'next/link';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
+import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
+import { getSongVersions } from '@/lib/services/songs';
 
 interface PaginatedResponse {
   songs: Array<{
@@ -308,15 +310,29 @@ export function FeedPageClient() {
                   deletedAt: data.deletedAt instanceof Timestamp ? data.deletedAt.toMillis() : null,
                 };
               })
-              .filter(song => song.audioReady !== false)
+              .filter(song => isPubliclyPlayable(song, null))
               .filter(song => {
                 // Only add songs that aren't already in the list
                 return !songs.some(existing => existing.id === song.id);
               });
 
             if (newSongs.length > 0) {
+              void (async () => {
+              const checked = await Promise.all(
+                newSongs.map(async song => {
+                  try {
+                    const versions = await getSongVersions(song.id);
+                    return isPubliclyPlayable(song, versions) ? song : null;
+                  } catch (error) {
+                    console.warn('[FeedPageClient] version lookup failed', song.id, error);
+                    return song;
+                  }
+                })
+              );
+              const playable = checked.filter((song): song is (typeof newSongs)[number] => song != null);
+              if (currentUserIdRef.current !== user.uid || playable.length === 0) return;
               const { Timestamp } = require('firebase/firestore');
-              const deserialized = newSongs.map(song => ({
+              const deserialized = playable.map(song => ({
                 ...song,
                 createdAt: Timestamp.fromMillis(song.createdAt as number),
                 updatedAt: Timestamp.fromMillis(song.updatedAt as number),
@@ -342,6 +358,7 @@ export function FeedPageClient() {
                   return updated;
                 });
               });
+              })();
             }
           }, (error) => {
             console.error('[FeedPageClient] Real-time listener error:', error);

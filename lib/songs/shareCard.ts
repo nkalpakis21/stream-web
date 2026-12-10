@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { brandOgImageMeta, brandOgImageUrl, coverArtAlt, publicUrl } from '@/lib/brand/site';
 import { getInitials } from '@/lib/utils/avatar';
+import type { AudioVersionRef } from '@/lib/songs/audioAvailability';
+import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 import {
   hiddenSongPageMetadata,
   songIsVisible,
@@ -93,6 +95,34 @@ export function sharePageGate(
     viewerId.length > 0 &&
     song.ownerId === viewerId;
   return owner ? 'hidden' : 'not-found';
+}
+
+function viewerOwnsSong(
+  song: ShareGateSong | null | undefined,
+  viewerId: string | null | undefined
+): boolean {
+  return (
+    !!song &&
+    typeof viewerId === 'string' &&
+    viewerId.length > 0 &&
+    song.ownerId === viewerId
+  );
+}
+
+/**
+ * Share, OG, and the public song page. Same rules as `sharePageGate`, then
+ * a known version list must actually be playable. The owner still gets
+ * `hidden` (the page, no card) for a shell or a song with no audio.
+ */
+export function shareGateForAudience(
+  song: ShareGateSong | null | undefined,
+  viewerId: string | null | undefined,
+  versions: readonly AudioVersionRef[] | null | undefined
+): SharePageGate {
+  const gate = sharePageGate(song, viewerId);
+  if (gate !== 'public') return gate;
+  if (isPubliclyPlayable(song, versions)) return 'public';
+  return viewerOwnsSong(song, viewerId) ? 'hidden' : 'not-found';
 }
 
 export function shareImageVersionMs(

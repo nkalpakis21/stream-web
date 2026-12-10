@@ -53,14 +53,21 @@ function focusUnblockAt(index: number) {
   buttons[index]?.focus();
 }
 
-function focusUnblockUid(uid: string) {
+function focusUnblockUid(uid: string): boolean {
   const buttons = document.querySelectorAll<HTMLElement>('[data-unblock]');
   for (const button of buttons) {
     if (button.getAttribute('data-unblock') === uid) {
       button.focus();
-      return;
+      return true;
     }
   }
+  return false;
+}
+
+/** After Undo, focus that row's Unblock button, or the heading when the row is gone. */
+export function focusBlockedRowOrHeading(uid: string) {
+  if (focusUnblockUid(uid)) return;
+  document.getElementById('blocked-accounts-heading')?.focus();
 }
 
 export function BlockedAccountsView({
@@ -77,7 +84,7 @@ export function BlockedAccountsView({
   loadError: boolean;
   toasts: readonly UnblockToast[];
   onUnblock: (row: BlockedAccountRow) => void;
-  onUndo: (toast: UnblockToast) => void;
+  onUndo: (toast: UnblockToast) => void | Promise<void>;
   onRetry: () => void;
 }) {
   const unblock = (row: BlockedAccountRow) => {
@@ -94,10 +101,15 @@ export function BlockedAccountsView({
   };
 
   const undo = (toast: UnblockToast) => {
-    onUndo(toast);
-    window.requestAnimationFrame(() => {
-      focusUnblockUid(toast.uid);
-    });
+    const pending = onUndo(toast);
+    const focus = () => {
+      window.requestAnimationFrame(() => focusBlockedRowOrHeading(toast.uid));
+    };
+    if (pending && typeof (pending as Promise<void>).then === 'function') {
+      void (pending as Promise<void>).then(focus, focus);
+      return;
+    }
+    focus();
   };
 
   let body: ReactNode;

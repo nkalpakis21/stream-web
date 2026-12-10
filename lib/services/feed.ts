@@ -13,13 +13,34 @@ import {
   getDocs,
   getDoc,
   doc,
-  Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { COLLECTIONS, getSongPath } from '@/lib/firebase/collections';
 import type { SongDocument } from '@/types/firestore';
+import { takePlayablePage } from '@/lib/songs/audioAvailability';
 import { getFollowingArtistIds } from './follows';
-import { omitExpiredAudioSongs } from './songs';
+import { unplayablePublicSongIds } from './songs';
+
+const FEED_WINDOW_CAP = 80;
+
+function feedWindowSize(limitCount: number): number {
+  return Math.min(Math.max(limitCount * 4, limitCount), FEED_WINDOW_CAP);
+}
+
+/** Over-fetch, then drop shells and songs with no playable audio without shrinking the page. */
+async function playableFeedPage(
+  songs: SongDocument[],
+  limitCount: number,
+  fetchedFullWindow: boolean
+) {
+  const blocked = await unplayablePublicSongIds(songs);
+  return takePlayablePage(
+    songs,
+    song => blocked.has(song.id),
+    limitCount,
+    fetchedFullWindow
+  );
+}
 
 /**
  * Get paginated songs from artists the user follows
@@ -79,15 +100,15 @@ export async function getFollowedArtistsSongs(
     }
 
     // Apply limit
-    const hasMore = filteredSongs.length > limitCount;
-    const page = filteredSongs.slice(0, limitCount);
-    const songs = await omitExpiredAudioSongs(page);
-    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
+    const window = feedWindowSize(limitCount);
+    const fetchedFullWindow = filteredSongs.length > window;
+    const batch = fetchedFullWindow ? filteredSongs.slice(0, window) : filteredSongs;
+    const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
 
     return {
-      songs,
-      nextCursor,
-      hasMore,
+      songs: page.songs,
+      nextCursor: page.nextCursor,
+      hasMore: page.hasMore,
     };
   }
 }
@@ -104,6 +125,7 @@ async function getSongsFromArtists(
   nextCursor: string | null;
   hasMore: boolean;
 }> {
+  const window = feedWindowSize(limitCount);
   try {
     let q = query(
       collection(db, COLLECTIONS.songs),
@@ -111,7 +133,7 @@ async function getSongsFromArtists(
       where('isPublic', '==', true),
       where('deletedAt', '==', null),
       orderBy('createdAt', 'desc'),
-      limit(limitCount + 1) // Fetch one extra to check if there are more
+      limit(window + 1)
     );
 
     // Add cursor if provided
@@ -125,7 +147,7 @@ async function getSongsFromArtists(
             where('isPublic', '==', true),
             where('deletedAt', '==', null),
             orderBy('createdAt', 'desc'),
-            limit(limitCount + 1)
+            limit(window + 1)
           );
           // Note: Firestore doesn't support startAfter with 'in' queries easily
           // We'll filter in memory instead
@@ -147,18 +169,16 @@ async function getSongsFromArtists(
       }
     }
 
-    // Check if there are more results
-    const hasMore = filteredDocs.length > limitCount;
-    const page = filteredDocs.slice(0, limitCount).map(doc => doc.data() as SongDocument);
-    const songs = await omitExpiredAudioSongs(page);
-
-    // Cursor stays on the last document read so a shell does not end the feed.
-    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
+    const fetchedFullWindow = filteredDocs.length > window;
+    const batch = (fetchedFullWindow ? filteredDocs.slice(0, window) : filteredDocs).map(
+      doc => doc.data() as SongDocument
+    );
+    const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
 
     return {
-      songs,
-      nextCursor,
-      hasMore,
+      songs: page.songs,
+      nextCursor: page.nextCursor,
+      hasMore: page.hasMore,
     };
   } catch (error: any) {
     // Fallback if composite index doesn't exist
@@ -170,7 +190,7 @@ async function getSongsFromArtists(
         collection(db, COLLECTIONS.songs),
         where('isPublic', '==', true),
         orderBy('createdAt', 'desc'),
-        limit(limitCount * 5) // Fetch more to account for filtering
+        limit(window + 1)
       );
       
       const snapshot = await getDocs(fallbackQuery);
@@ -191,15 +211,14 @@ async function getSongsFromArtists(
         }
       }
 
-      const hasMore = filteredSongs.length > limitCount;
-      const page = filteredSongs.slice(0, limitCount);
-      const songs = await omitExpiredAudioSongs(page);
-      const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
+      const fetchedFullWindow = filteredSongs.length > window;
+      const batch = fetchedFullWindow ? filteredSongs.slice(0, window) : filteredSongs;
+      const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
 
       return {
-        songs,
-        nextCursor,
-        hasMore,
+        songs: page.songs,
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
       };
     }
     throw error;

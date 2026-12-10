@@ -32,7 +32,7 @@ import type { VoiceGenerationRef, VoiceVersionRef } from '@/lib/songs/voiceChang
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
 import { beatFeelFromOptions, unfinishedBeat } from '@/lib/songs/beatFirst';
 import { loadSongShareFacts } from '@/lib/server/songShareFacts';
-import { metadataFromShareFacts, sharePageGate } from '@/lib/songs/shareCard';
+import { metadataFromShareFacts, shareGateForAudience } from '@/lib/songs/shareCard';
 import { SongTakesPanel } from '@/components/songs/SongTakesPanel';
 import {
   buildTakeSlots,
@@ -277,12 +277,11 @@ export default async function SongPage({ params }: SongPageProps) {
     adminGetSong(params.id),
   ]);
   rejectHiddenSong(song, viewerId);
-  if (sharePageGate(song, viewerId) === 'not-found') notFound();
 
   const allVersions = await adminGetSongVersions(song.id);
-  if (!primaryVersion(song, allVersions)) {
-    notFound();
-  }
+  if (shareGateForAudience(song, viewerId, allVersions) === 'not-found') notFound();
+  const ownerView = viewerId != null && viewerId === song.ownerId;
+  if (!ownerView && !primaryVersion(song, allVersions)) notFound();
 
   return (
     <Suspense fallback={<SongStageSkeleton />}>

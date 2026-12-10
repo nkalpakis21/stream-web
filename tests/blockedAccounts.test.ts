@@ -5,13 +5,14 @@ import { describe, it } from 'node:test';
 import { act, createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BlockedAccountsView } from '../components/settings/BlockedAccountsView';
 import { nextBlockedUids } from '../lib/safety/blockList';
+import { rejectOnTimeout } from '../lib/safety/timeout';
 import {
   BLOCKED_ACCOUNTS_EMPTY,
   BLOCKED_ACCOUNTS_LOAD_ERROR,
   UNBLOCK_TOAST_MS,
   UNDO_FAILED_COPY,
+  attachLateUnblockFailure,
   blockedAccountName,
   blockedAccountPhoto,
   blockedAccountRows,
@@ -25,6 +26,7 @@ import {
   type BlockedAccountRow,
   type UnblockToast,
 } from '../lib/safety/blockedAccounts';
+import { BlockedAccountsView, focusBlockedRowOrHeading } from '../components/settings/BlockedAccountsView';
 import { installTestDom } from './dom';
 
 const css = readFileSync(new URL('../components/settings/blocked-accounts.css', import.meta.url), 'utf8');
@@ -301,6 +303,50 @@ describe('blocked accounts view', () => {
     }
   });
 
+  it('shows the unblock error toast when a timed-out unblock later fails', async () => {
+    let rejectLate: (error: Error) => void = () => undefined;
+    const failing = new Promise<void>((_resolve, reject) => {
+      rejectLate = reject;
+    });
+    const failingTimeout = await rejectOnTimeout(failing, 20).then(
+      () => null,
+      (error: unknown) => error
+    );
+    const toasts: string[] = [];
+    assert.equal(
+      attachLateUnblockFailure(failingTimeout, () => {
+        toasts.push(toastForUnblockFailure(ada, 'late').kind);
+      }),
+      true
+    );
+    assert.deepEqual(toasts, []);
+    rejectLate(new Error('rules'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(toasts, ['unblock-failed']);
+
+    let resolveLate: () => void = () => undefined;
+    const landing = new Promise<void>(resolve => {
+      resolveLate = resolve;
+    });
+    const landingTimeout = await rejectOnTimeout(landing, 20).then(
+      () => null,
+      (error: unknown) => error
+    );
+    let quiet = 0;
+    assert.equal(
+      attachLateUnblockFailure(landingTimeout, () => {
+        quiet += 1;
+      }),
+      true
+    );
+    resolveLate();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(quiet, 0);
+    assert.match(settings, /attachLateUnblockFailure/);
+    assert.match(settings, /toastForUnblockFailure/);
+    assert.match(settings, /focusBlockedRowOrHeading/);
+  });
+
   it('focuses the restored Unblock button after Undo', async () => {
     const restore = installTestDom();
     const host = document.createElement('div');
@@ -319,6 +365,54 @@ describe('blocked accounts view', () => {
       });
       await nextFrame();
       assert.ok(document.activeElement === host.querySelector('[data-unblock="ben"]'));
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('returns focus to the Unblock button after a failed Undo, or the heading when the row is gone', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const mount = async (keepRow: boolean) => {
+      await act(async () => {
+        root.render(
+          createElement(BlockedAccountsView, {
+            rows: keepRow ? [ada] : [],
+            ready: true,
+            loadError: false,
+            toasts: [{ id: 'ada', uid: 'ada', name: 'Ada Lovelace', kind: 'unblocked' }],
+            onUnblock: () => undefined,
+            onRetry: () => undefined,
+            onUndo: () => {
+              // The write failed. The toast closes. The row stays only when it is still listed.
+            },
+          })
+        );
+      });
+    };
+    try {
+      await mount(true);
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-undo="ada"]')?.click();
+      });
+      await nextFrame();
+      assert.ok(document.activeElement === host.querySelector('[data-unblock="ada"]'));
+
+      await mount(false);
+      document.body.focus();
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-undo="ada"]')?.click();
+      });
+      await nextFrame();
+      assert.equal(host.querySelector('[data-unblock="ada"]'), null);
+      assert.ok(document.activeElement === document.getElementById('blocked-accounts-heading'));
+      focusBlockedRowOrHeading('missing');
+      assert.ok(document.activeElement === document.getElementById('blocked-accounts-heading'));
     } finally {
       await act(async () => {
         root.unmount();

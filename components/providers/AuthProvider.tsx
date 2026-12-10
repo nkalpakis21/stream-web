@@ -14,6 +14,7 @@ import {
 import { auth } from '@/lib/firebase/config';
 import { webPlatformHeaders } from '@/lib/funnel/platform';
 import { syncSignedInHint } from '@/lib/auth/notFoundRecovery';
+import { signOutNow } from '@/lib/auth/signOutNow';
 
 async function publishViewerCookie(token: string | null): Promise<void> {
   if (!token) {
@@ -78,15 +79,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await sendPasswordResetEmail(auth, email);
   };
 
-  const handleSignOut = async () => {
-    syncSignedInHint(window.localStorage, false);
-    try {
-      await publishViewerCookie(null);
-    } catch {
-      // The token listener clears the cookie again once the user is null.
-    }
-    await signOut(auth);
-  };
+  const handleSignOut = () =>
+    signOutNow({
+      clearHint: () => syncSignedInHint(window.localStorage, false),
+      deleteCookie: () => publishViewerCookie(null),
+      signOut: () => signOut(auth),
+    });
 
   return (
     <AuthContext.Provider
