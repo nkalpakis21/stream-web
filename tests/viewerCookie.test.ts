@@ -333,7 +333,8 @@ describe('viewer cache and private artist 404', () => {
     const song = read('app/songs/[id]/page.tsx');
     assert.match(song, /verifiedViewerIdFromPage\(/);
     assert.match(song, /adminGetSong\(/);
-    assert.match(song, /rejectHiddenSong\(/);
+    assert.match(song, /if \(!song\) notFound\(\)/);
+    assert.match(song, /SongUnavailable/);
     assert.match(song, /metadataFromShareFacts\(/);
     assert.match(read('lib/songs/shareCard.ts'), /hiddenSongPageMetadata\(/);
     assert.match(song, /toPlain\(/);

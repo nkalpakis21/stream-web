@@ -11,15 +11,22 @@ import {
   orderBy,
   limit,
   getDocs,
-  getDoc,
-  doc,
+  startAfter,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { COLLECTIONS, getSongPath } from '@/lib/firebase/collections';
+import { COLLECTIONS } from '@/lib/firebase/collections';
 import type { SongDocument } from '@/types/firestore';
-import { takePlayablePage } from '@/lib/songs/audioAvailability';
 import { getFollowingArtistIds } from './follows';
 import { unplayablePublicSongIds } from './songs';
+import {
+  SHELF_BATCH_GUARD,
+  decodeShelfCursor,
+  encodeShelfCursor,
+  isAfterShelfCursor,
+  mergeFollowedChunks,
+  walkShelfBatches,
+  type ShelfSongRef,
+} from '@/lib/songs/shelfPage';
 
 const FEED_WINDOW_CAP = 80;
 
@@ -27,19 +34,44 @@ function feedWindowSize(limitCount: number): number {
   return Math.min(Math.max(limitCount * 4, limitCount), FEED_WINDOW_CAP);
 }
 
-/** Over-fetch, then drop shells and songs with no playable audio without shrinking the page. */
-async function playableFeedPage(
-  songs: SongDocument[],
+function toShelfSong(song: SongDocument): SongDocument & ShelfSongRef {
+  const createdAtMs =
+    song.createdAt && typeof song.createdAt.toMillis === 'function' ? song.createdAt.toMillis() : 0;
+  return { ...song, createdAtMs };
+}
+
+/**
+ * Page a newest-first raw list. The cursor is createdAt + id, so a hidden
+ * cursor song does not have to appear in the playable list.
+ */
+async function pageRawSongs(
+  raw: SongDocument[],
   limitCount: number,
-  fetchedFullWindow: boolean
-) {
-  const blocked = await unplayablePublicSongIds(songs);
-  return takePlayablePage(
-    songs,
-    song => blocked.has(song.id),
+  cursor: string | null,
+  moreBeyond: boolean
+): Promise<{ songs: SongDocument[]; nextCursor: string | null; hasMore: boolean }> {
+  const start = decodeShelfCursor(cursor);
+  const ordered = raw
+    .map(toShelfSong)
+    .filter(song => !start || isAfterShelfCursor(song, start));
+  const blocked = await unplayablePublicSongIds(ordered);
+  const page = walkShelfBatches(
+    [ordered],
     limitCount,
-    fetchedFullWindow
+    song => !blocked.has(song.id)
   );
+  const last = ordered[ordered.length - 1];
+  const filled = page.songs.length >= limitCount;
+  const nextCursor = filled
+    ? page.nextCursor
+    : last
+      ? encodeShelfCursor(last)
+      : null;
+  return {
+    songs: page.songs,
+    nextCursor: filled || moreBeyond ? nextCursor : null,
+    hasMore: filled ? page.hasMore || moreBeyond : moreBeyond,
+  };
 }
 
 /**
@@ -68,159 +100,90 @@ export async function getFollowedArtistsSongs(
     };
   }
 
-  // Firestore `in` query has a limit of 10 items
-  // If more than 10 artists, we need to batch queries
-  if (followingArtistIds.length <= 10) {
-    return getSongsFromArtists(followingArtistIds, limitCount, cursor);
-  } else {
-    // Batch queries for more than 10 artists
-    const batches: Promise<SongDocument[]>[] = [];
-    for (let i = 0; i < followingArtistIds.length; i += 10) {
-      const batch = followingArtistIds.slice(i, i + 10);
-      batches.push(
-        getSongsFromArtists(batch, limitCount * 2, null).then(result => result.songs)
-      );
-    }
-
-    const allSongsArrays = await Promise.all(batches);
-    const allSongs = allSongsArrays.flat();
-
-    // Remove duplicates and sort by createdAt descending
-    const uniqueSongs = Array.from(
-      new Map(allSongs.map(song => [song.id, song])).values()
-    ).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-    // Apply cursor if provided
-    let filteredSongs = uniqueSongs;
-    if (cursor) {
-      const cursorIndex = uniqueSongs.findIndex(song => song.id === cursor);
-      if (cursorIndex >= 0) {
-        filteredSongs = uniqueSongs.slice(cursorIndex + 1);
-      }
-    }
-
-    // Apply limit
-    const window = feedWindowSize(limitCount);
-    const fetchedFullWindow = filteredSongs.length > window;
-    const batch = fetchedFullWindow ? filteredSongs.slice(0, window) : filteredSongs;
-    const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
-
-    return {
-      songs: page.songs,
-      nextCursor: page.nextCursor,
-      hasMore: page.hasMore,
-    };
+  const groups: string[][] = [];
+  for (let i = 0; i < followingArtistIds.length; i += 10) {
+    groups.push(followingArtistIds.slice(i, i + 10));
   }
+  return loadFollowedPage(groups, limitCount, cursor);
 }
 
-/**
- * Helper function to get songs from a list of artist IDs (max 10)
- */
-async function getSongsFromArtists(
-  artistIds: string[],
+async function loadFollowedPage(
+  groups: string[][],
   limitCount: number,
   cursor: string | null
+): Promise<{ songs: SongDocument[]; nextCursor: string | null; hasMore: boolean }> {
+  const window = feedWindowSize(limitCount);
+  const cursors: Array<import('firebase/firestore').QueryDocumentSnapshot | null> = groups.map(() => null);
+  const raw: SongDocument[] = [];
+  let moreBeyond = false;
+  for (let round = 0; round < SHELF_BATCH_GUARD; round += 1) {
+    const chunks = await Promise.all(
+      groups.map((artistIds, index) => fetchRawArtistSongs(artistIds, window, cursors[index]))
+    );
+    let added = 0;
+    chunks.forEach((chunk, index) => {
+      raw.push(...chunk.songs);
+      cursors[index] = chunk.last;
+      added += chunk.songs.length;
+      if (chunk.full) moreBeyond = true;
+    });
+    const merged = mergeFollowedChunks([raw.map(toShelfSong)]);
+    const page = await pageRawSongs(merged, limitCount, cursor, moreBeyond && added > 0);
+    if (page.songs.length >= limitCount || added === 0 || chunks.every(chunk => !chunk.full)) {
+      return page;
+    }
+  }
+  const merged = mergeFollowedChunks([raw.map(toShelfSong)]);
+  return pageRawSongs(merged, limitCount, cursor, true);
+}
+
+async function fetchRawArtistSongs(
+  artistIds: string[],
+  window: number,
+  after: import('firebase/firestore').QueryDocumentSnapshot | null
 ): Promise<{
   songs: SongDocument[];
-  nextCursor: string | null;
-  hasMore: boolean;
+  last: import('firebase/firestore').QueryDocumentSnapshot | null;
+  full: boolean;
 }> {
-  const window = feedWindowSize(limitCount);
-  try {
-    let q = query(
-      collection(db, COLLECTIONS.songs),
+  const size = window + 1;
+  const build = (withDeleted: boolean) => {
+    const base = [
       where('artistId', 'in', artistIds),
       where('isPublic', '==', true),
-      where('deletedAt', '==', null),
+      ...(withDeleted ? [where('deletedAt', '==', null)] : []),
       orderBy('createdAt', 'desc'),
-      limit(window + 1)
-    );
-
-    // Add cursor if provided
-    if (cursor) {
-      try {
-        const cursorDoc = await getDoc(doc(db, getSongPath(cursor)));
-        if (cursorDoc.exists()) {
-          q = query(
-            collection(db, COLLECTIONS.songs),
-            where('artistId', 'in', artistIds),
-            where('isPublic', '==', true),
-            where('deletedAt', '==', null),
-            orderBy('createdAt', 'desc'),
-            limit(window + 1)
-          );
-          // Note: Firestore doesn't support startAfter with 'in' queries easily
-          // We'll filter in memory instead
-        }
-      } catch (error) {
-        console.warn('[getSongsFromArtists] Invalid cursor, starting from beginning:', error);
-      }
-    }
-
-    const snapshot = await getDocs(q);
-    const docs = snapshot.docs;
-
-    // Filter by cursor in memory if needed (due to 'in' query limitation)
-    let filteredDocs = docs;
-    if (cursor) {
-      const cursorIndex = docs.findIndex(d => d.id === cursor);
-      if (cursorIndex >= 0) {
-        filteredDocs = docs.slice(cursorIndex + 1);
-      }
-    }
-
-    const fetchedFullWindow = filteredDocs.length > window;
-    const batch = (fetchedFullWindow ? filteredDocs.slice(0, window) : filteredDocs).map(
-      doc => doc.data() as SongDocument
-    );
-    const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
-
+    ];
+    return after
+      ? query(collection(db, COLLECTIONS.songs), ...base, startAfter(after), limit(size))
+      : query(collection(db, COLLECTIONS.songs), ...base, limit(size));
+  };
+  try {
+    const snapshot = await getDocs(build(true));
+    const songs = snapshot.docs.map(songDoc => songDoc.data() as SongDocument).filter(song => !song.deletedAt);
+    const full = snapshot.size > window;
+    const kept = full ? snapshot.docs.slice(0, window) : snapshot.docs;
     return {
-      songs: page.songs,
-      nextCursor: page.nextCursor,
-      hasMore: page.hasMore,
+      songs: full ? songs.slice(0, window) : songs,
+      last: kept[kept.length - 1] ?? null,
+      full,
     };
   } catch (error: any) {
-    // Fallback if composite index doesn't exist
-    if (error?.code === 'failed-precondition' || error?.message?.includes('index')) {
-      console.warn('[getSongsFromArtists] Composite index missing, using fallback');
-      
-      // Fallback: fetch all songs and filter in memory
-      const fallbackQuery = query(
+    if (error?.code !== 'failed-precondition' && !error?.message?.includes('index')) throw error;
+    console.warn('[getFollowedArtistsSongs] Composite index missing, using fallback');
+    const snapshot = await getDocs(
+      query(
         collection(db, COLLECTIONS.songs),
         where('isPublic', '==', true),
         orderBy('createdAt', 'desc'),
-        limit(window + 1)
-      );
-      
-      const snapshot = await getDocs(fallbackQuery);
-      const allSongs = snapshot.docs
-        .map(doc => doc.data() as SongDocument)
-        .filter(song => 
-          !song.deletedAt && 
-          artistIds.includes(song.artistId)
-        )
-        .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-      // Apply cursor
-      let filteredSongs = allSongs;
-      if (cursor) {
-        const cursorIndex = allSongs.findIndex(song => song.id === cursor);
-        if (cursorIndex >= 0) {
-          filteredSongs = allSongs.slice(cursorIndex + 1);
-        }
-      }
-
-      const fetchedFullWindow = filteredSongs.length > window;
-      const batch = fetchedFullWindow ? filteredSongs.slice(0, window) : filteredSongs;
-      const page = await playableFeedPage(batch, limitCount, fetchedFullWindow);
-
-      return {
-        songs: page.songs,
-        nextCursor: page.nextCursor,
-        hasMore: page.hasMore,
-      };
-    }
-    throw error;
+        limit(size)
+      )
+    );
+    const songs = snapshot.docs
+      .map(songDoc => songDoc.data() as SongDocument)
+      .filter(song => !song.deletedAt && artistIds.includes(song.artistId))
+      .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    const full = songs.length > window;
+    return { songs: full ? songs.slice(0, window) : songs, last: null, full };
   }
 }

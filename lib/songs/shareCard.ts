@@ -6,6 +6,7 @@ import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 import {
   hiddenSongPageMetadata,
   songIsVisible,
+  unavailableSongPageMetadata,
   type SongVisibilityInput,
 } from '@/lib/songs/visibility';
 
@@ -287,6 +288,7 @@ export function buildSongShareMetadata(input: {
 export type SongShareFacts =
   | { gate: 'not-found' }
   | { gate: 'hidden' }
+  | { gate: 'unavailable'; message: string }
   | {
       gate: 'public';
       songId: string;
@@ -303,6 +305,9 @@ export function metadataFromShareFacts(
   facts: SongShareFacts
 ): { notFound: true } | { notFound: false; metadata: Metadata } {
   if (facts.gate === 'not-found') return { notFound: true };
+  if (facts.gate === 'unavailable') {
+    return { notFound: false, metadata: unavailableSongPageMetadata(facts.message) };
+  }
   if (facts.gate === 'hidden') return { notFound: false, metadata: hiddenSongPageMetadata() };
   const art = selectShareArt({
     shareable: facts.audioReady,

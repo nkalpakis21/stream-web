@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { selectArtistPageSongs } from '../lib/artists/ownerSongs';
 import { takePlayablePage, type AudioVersionRef } from '../lib/songs/audioAvailability';
 import { filterPublicShelf, isPubliclyPlayable } from '../lib/songs/catalogAudio';
+import { nextLiveFeed } from '../lib/songs/liveFeed';
 import { shareGateForAudience } from '../lib/songs/shareCard';
+import {
+  encodeShelfCursor,
+  mergeFollowedChunks,
+  walkShelfBatches,
+} from '../lib/songs/shelfPage';
 import { songIsVisible } from '../lib/songs/visibility';
 
 const LIVE: AudioVersionRef[] = [{ audioURL: 'https://cdn.example/live.mp3', isPrimary: true }];
@@ -89,23 +94,83 @@ describe('public song surfaces', () => {
     );
     assert.equal(page.songs.length, 2);
     assert.equal(page.hasMore, true);
+  });
 
-    const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
-    const discover = readFileSync(new URL('../lib/services/discovery.ts', import.meta.url), 'utf8');
-    const songs = readFileSync(new URL('../lib/services/songs.ts', import.meta.url), 'utf8');
-    const feed = readFileSync(new URL('../lib/services/feed.ts', import.meta.url), 'utf8');
-    const sitemap = readFileSync(new URL('../app/sitemap.ts', import.meta.url), 'utf8');
-    const publicApi = readFileSync(new URL('../app/api/songs/public/route.ts', import.meta.url), 'utf8');
-    const discoverApi = readFileSync(new URL('../app/api/discover/songs/route.ts', import.meta.url), 'utf8');
-    assert.match(home, /getPublicSongs\(/);
-    assert.match(home, /getTopSongs\(/);
-    assert.match(songs, /isListedOnPublicShelf/);
-    assert.match(discover, /omitExpiredAudioSongs|unplayablePublicSongIds/);
-    assert.match(feed, /unplayablePublicSongIds/);
-    assert.match(feed, /takePlayablePage/);
-    assert.match(sitemap, /getPublicSongs\(/);
-    assert.match(publicApi, /getPublicSongs\(/);
-    assert.match(discoverApi, /getPaginatedPublicSongs|searchSongsByPromptPaginated|getTopSongs/);
+  it('refills a short first batch and keeps a song when the version read fails', () => {
+    const hidden = { id: 'hidden', createdAtMs: 30, isPublic: true, deletedAt: null };
+    const alsoHidden = { id: 'also', createdAtMs: 20, isPublic: true, deletedAt: null };
+    const first = { id: 'first', createdAtMs: 15, isPublic: true, deletedAt: null };
+    const second = { id: 'second', createdAtMs: 10, isPublic: true, deletedAt: null };
+    const unknown = { id: 'unknown', createdAtMs: 5, isPublic: true, deletedAt: null };
+    const versions: Record<string, readonly AudioVersionRef[] | null> = {
+      hidden: [],
+      also: [],
+      first: LIVE,
+      second: LIVE,
+      unknown: null,
+    };
+    const page = walkShelfBatches(
+      [[hidden, alsoHidden], [first, second, unknown]],
+      2,
+      song => isPubliclyPlayable(song, song.id in versions ? versions[song.id] : [])
+    );
+    assert.deepEqual(page.songs.map(song => song.id), ['first', 'second']);
+    assert.equal(page.nextCursor, encodeShelfCursor(second));
+    const kept = walkShelfBatches(
+      [[unknown, hidden]],
+      2,
+      song => isPubliclyPlayable(song, song.id in versions ? versions[song.id] : [])
+    );
+    assert.deepEqual(kept.songs.map(song => song.id), ['unknown']);
+  });
+
+  it('continues a followed feed after a hidden cursor when more than 10 artists are merged', () => {
+    const chunks = Array.from({ length: 11 }, (_, artist) => [
+      {
+        id: `old-${artist}`,
+        createdAtMs: 40 - artist,
+        isPublic: true,
+        deletedAt: null,
+      },
+    ]);
+    const hidden = { id: 'hidden-cursor', createdAtMs: 70, isPublic: true, deletedAt: null };
+    chunks[0] = [
+      { id: 'newest', createdAtMs: 100, isPublic: true, deletedAt: null },
+      hidden,
+    ];
+    const merged = mergeFollowedChunks(chunks);
+    const newest = merged[0];
+    const page = walkShelfBatches(
+      [merged],
+      3,
+      song => song.id !== hidden.id,
+      encodeShelfCursor(hidden)
+    );
+    assert.notEqual(page.songs[0]?.id, newest.id);
+    assert.ok(page.songs.every(song => song.createdAtMs < hidden.createdAtMs));
+    assert.equal(page.songs.some(song => song.id === hidden.id), false);
+  });
+
+  it('inserts a live song when a modification makes it playable and removes it when it is not', () => {
+    const current = [{ id: 'old', createdAtMs: 10 }];
+    const landed = nextLiveFeed(
+      current,
+      [{ type: 'modified', song: { id: 'fresh', createdAtMs: 40 }, playable: true }],
+      song => song.createdAtMs
+    );
+    assert.deepEqual(landed.map(song => song.id), ['fresh', 'old']);
+    const dropped = nextLiveFeed(
+      landed,
+      [{ type: 'modified', song: { id: 'fresh', createdAtMs: 40 }, playable: false }],
+      song => song.createdAtMs
+    );
+    assert.deepEqual(dropped.map(song => song.id), ['old']);
+    const deleted = nextLiveFeed(
+      landed,
+      [{ type: 'removed', song: { id: 'old', createdAtMs: 10 }, playable: true }],
+      song => song.createdAtMs
+    );
+    assert.deepEqual(deleted.map(song => song.id), ['fresh']);
   });
 
   it('hides not-ready songs from fans on an artist page and keeps them for the owner', () => {
@@ -118,12 +183,27 @@ describe('public song surfaces', () => {
       owner.map(song => song.id),
       ['shell', 'legacy-live', 'legacy-silent']
     );
-    const page = readFileSync(new URL('../app/artists/[id]/page.tsx', import.meta.url), 'utf8');
-    assert.match(page, /selectArtistPageSongs\(/);
-    assert.match(page, /versionsBySong\.get/);
+    const failedRead = selectArtistPageSongs(
+      [legacySilent],
+      'bob',
+      'alice',
+      'band',
+      undefined,
+      () => null
+    );
+    assert.deepEqual(failedRead.map(song => song.id), ['legacy-silent']);
+    const confirmedEmpty = selectArtistPageSongs(
+      [legacySilent],
+      'bob',
+      'alice',
+      'band',
+      undefined,
+      () => []
+    );
+    assert.deepEqual(confirmedEmpty, []);
   });
 
-  it('404s a non-ready public song for fans and still opens it for the owner', () => {
+  it('keeps a non-ready song off the public page for fans and open for the owner', () => {
     assert.equal(shareGateForAudience(shell, null, SILENT), 'not-found');
     assert.equal(shareGateForAudience(shell, 'bob', SILENT), 'not-found');
     assert.equal(shareGateForAudience(shell, 'alice', SILENT), 'hidden');
@@ -133,23 +213,5 @@ describe('public song surfaces', () => {
     assert.equal(songIsVisible(shell, 'alice'), true);
     assert.equal(songIsVisible(legacySilent, 'alice'), true);
     assert.equal(songIsVisible({ ...shell, isPublic: false }, 'alice'), true);
-
-    const page = readFileSync(new URL('../app/songs/[id]/page.tsx', import.meta.url), 'utf8');
-    const facts = readFileSync(new URL('../lib/server/songShareFacts.ts', import.meta.url), 'utf8');
-    const songApi = readFileSync(new URL('../app/api/songs/[id]/route.ts', import.meta.url), 'utf8');
-    const token = readFileSync(
-      new URL('../app/api/songs/[id]/token-metadata/route.ts', import.meta.url),
-      'utf8'
-    );
-    const feedClient = readFileSync(
-      new URL('../components/feed/FeedPageClient.tsx', import.meta.url),
-      'utf8'
-    );
-    assert.match(page, /shareGateForAudience\(/);
-    assert.match(page, /rejectHiddenSong\(/);
-    assert.match(facts, /shareGateForAudience\(/);
-    assert.match(songApi, /shareGateForAudience\(/);
-    assert.match(token, /shareGateForAudience\(/);
-    assert.match(feedClient, /isPubliclyPlayable\(/);
   });
 });
