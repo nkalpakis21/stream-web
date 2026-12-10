@@ -647,22 +647,14 @@ service cloud.firestore {
     }
 
     match /notifications/{notificationId} {
-      allow read: if signedIn() && (
-        resource.data.userId == request.auth.uid
-        || isSongOwner(resource.data.songId)
-      );
-      // Recipients mark read. The song owner soft-deletes notifications for that song.
-      // Creating notifications is server-owned (generation complete).
-      allow update: if signedIn() && (
-        (
-          resource.data.userId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
-          && request.resource.data.read == true
-        ) || (
-          isSongOwner(resource.data.songId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt'])
-        )
-      );
+      // userId is the recipient. A song owner who is not that recipient cannot
+      // read the notice (that listed follower uids).
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      // Clients may only mark their own notice read. Admin SDK creates them.
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
       allow create, delete: if false;
     }
 

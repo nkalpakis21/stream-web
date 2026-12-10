@@ -16,6 +16,7 @@ import {
   limit,
   Timestamp,
   serverTimestamp,
+  updateDoc,
   writeBatch,
   runTransaction,
 } from 'firebase/firestore';
@@ -33,7 +34,6 @@ import type {
   AIArtistDocument,
 } from '@/types/firestore';
 import { getArtist } from './artists';
-import { getNotificationsBySong } from './notifications';
 import { isListedOnPublicShelf, type CatalogSongRef } from '@/lib/songs/catalogAudio';
 import {
   commitIdempotentSongCreate,
@@ -737,17 +737,17 @@ export async function getArtistNamesForSongs(
 }
 
 /**
- * Delete a song and all related notifications (soft delete)
- * 
- * Only deletes:
- * - Song document itself
- * - All notifications referencing this song
- * 
+ * Soft-delete a song the caller owns.
+ *
+ * Does not touch notifications. A client can read a notice only as its
+ * recipient and can only set `read` to true, so this path cannot clear
+ * other people's song-ready notices.
+ *
  * Does NOT delete:
  * - Song Versions (only accessed through parent, effectively hidden)
  * - Generations (only accessed through parent, effectively hidden)
  * - Collaborations (historical records, handle gracefully in UI)
- * 
+ *
  * @param songId - The song ID to delete
  * @param userId - The user ID requesting deletion (must be owner)
  * @returns Promise<void>
@@ -769,35 +769,10 @@ export async function deleteSong(
     throw new Error('Song is already deleted');
   }
 
-  const now = Timestamp.now();
-  
-  // Get all notifications for this song
-  const notifications = await getNotificationsBySong(songId);
-  
-  // Use batch for atomicity (max 500 operations per batch)
-  const batch = writeBatch(db);
-  let operationCount = 0;
-  
-  // Soft delete notifications
-  notifications.forEach(notif => {
-    if (operationCount >= 500) {
-      throw new Error('Too many operations for single batch');
-    }
-    const notifRef = doc(db, COLLECTIONS.notifications, notif.id);
-    batch.update(notifRef, { deletedAt: now });
-    operationCount++;
-  });
-  
-  // Soft delete the song
-  const songRef = doc(db, getSongPath(songId));
-  batch.update(songRef, {
-    deletedAt: now,
+  await updateDoc(doc(db, getSongPath(songId)), {
+    deletedAt: Timestamp.now(),
     updatedAt: serverTimestamp(),
   });
-  operationCount++;
-  
-  // Commit all deletions atomically
-  await batch.commit();
 }
 
 

@@ -665,7 +665,7 @@ export interface FollowDocument {
 // Notifications
 // ============================================================================
 
-export type NotificationType = 'song_ready' | 'artist_new_song';
+export type NotificationType = 'song_ready';
 
 export interface NotificationDocument {
   id: string;

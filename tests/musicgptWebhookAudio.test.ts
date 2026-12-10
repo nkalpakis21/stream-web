@@ -712,6 +712,12 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
       title: 'Night Drive',
       albumCoverPath: null,
     });
+    await memory.db.collection(COLLECTIONS.follows).doc('follow-1').set({
+      id: 'follow-1',
+      followerId: 'fan-1',
+      artistId: 'artist-1',
+      createdAt: Timestamp.fromMillis(1),
+    });
 
     assert.equal(
       (
@@ -750,7 +756,10 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     assert.deepEqual(generationDoc?.data.providerFailedConversions, [CONV_B]);
     assert.equal(versions(memory).length, 1);
     assert.equal(versions(memory)[0]?.data.isPrimary, true);
-    assert.equal(memory.list(COLLECTIONS.notifications).length, 1);
+    const notices = memory.list(COLLECTIONS.notifications);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0]?.data.userId, 'owner-1');
+    assert.equal(notices.some((row) => row.data.userId === 'fan-1'), false);
 
     assert.equal(
       (
