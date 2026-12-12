@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { X, Play, Pause, Volume2 } from 'lucide-react';
+import { observePlayResult, playingElementSrc } from '@/lib/player/playAttempt';
 
 interface SpotifyPlayerProps {
   songTitle: string;
@@ -15,7 +16,7 @@ interface SpotifyPlayerProps {
   onPlayPause: () => void;
   onClose: () => void;
   onPlaybackError?: () => void;
-  onPlaying?: () => void;
+  onPlaying?: (elementSrc: string) => void;
   onAutoplayBlocked?: () => void;
 }
 
@@ -67,7 +68,7 @@ export function SpotifyPlayer({
       onPlaybackError?.();
     };
     const handlePlaying = () => {
-      onPlaying?.();
+      onPlaying?.(playingElementSrc(audio));
     };
 
     // Listen for seek events from lyrics
@@ -101,13 +102,11 @@ export function SpotifyPlayer({
     if (!audio) return;
 
     if (isPlaying) {
-      const pending = audio.play();
-      if (pending && typeof pending.catch === 'function') {
-        pending.catch((error) => {
-          console.error(error);
-          if (audio.paused) onAutoplayBlocked?.();
-        });
-      }
+      observePlayResult(
+        audio,
+        () => onAutoplayBlocked?.(),
+        (error) => console.error(error)
+      );
     } else {
       audio.pause();
     }

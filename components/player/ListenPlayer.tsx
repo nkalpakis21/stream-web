@@ -5,6 +5,7 @@ import { PlayerCoinChip } from './PlayerCoinChip';
 import { CoverMedia } from '@/components/media/CoverMedia';
 import { coverFieldsFromSong, type CoverFields } from '@/lib/covers/resolve';
 import { bindPlayerAudio } from '@/lib/player/boundAudio';
+import { observePlayResult, playingElementSrc } from '@/lib/player/playAttempt';
 import './listen-player.css';
 
 interface PlayingTrack extends CoverFields {
@@ -25,7 +26,7 @@ interface ListenPlayerProps {
   onNext: () => void;
   onEnded: () => void;
   onPlaybackError: () => void;
-  onPlaying: () => void;
+  onPlaying: (elementSrc: string) => void;
   onAutoplayBlocked: () => void;
   showCoin?: boolean;
 }
@@ -95,7 +96,7 @@ export function ListenPlayer({
       onPlaybackError();
     };
     const handlePlaying = () => {
-      onPlaying();
+      onPlaying(playingElementSrc(audio));
     };
     const handleLyricsSeek = (e: Event) => {
       const customEvent = e as CustomEvent<{ timestamp: number }>;
@@ -134,12 +135,7 @@ export function ListenPlayer({
       return;
     }
     if (isPlaying) {
-      const pending = audio.play();
-      if (pending && typeof pending.catch === 'function') {
-        pending.catch(() => {
-          if (audio.paused) onAutoplayBlocked();
-        });
-      }
+      observePlayResult(audio, onAutoplayBlocked);
     } else {
       audio.pause();
     }

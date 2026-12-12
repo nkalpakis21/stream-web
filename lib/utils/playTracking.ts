@@ -44,6 +44,51 @@ export function createPlayCountGate(windowMs = 500) {
   };
 }
 
+/** The element's current src is the armed file, not a previous track. */
+export function audioSrcMatches(elementSrc: string, armedUrl: string): boolean {
+  const left = elementSrc.trim();
+  const right = armedUrl.trim();
+  if (!left || !right) return false;
+  if (left === right) return true;
+  try {
+    return new URL(left).href === new URL(right).href;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What `togglePlayPause` should arm. A blocked autoplay stays blocked across
+ * a pause, then the manual play arms the current song again.
+ */
+export function armAfterToggle(input: {
+  nextPlaying: boolean;
+  ended: boolean;
+  blocked: boolean;
+  songId?: string;
+  audioUrl?: string;
+}): {
+  ended: boolean;
+  blocked: boolean;
+  arm: { songId: string; audioUrl: string; force: boolean } | null;
+} {
+  if (!input.nextPlaying) {
+    return { ended: input.ended, blocked: input.blocked, arm: null };
+  }
+  const songId = input.songId?.trim();
+  if (!songId || !input.audioUrl) {
+    return { ended: false, blocked: false, arm: null };
+  }
+  if (input.ended || input.blocked) {
+    return {
+      ended: false,
+      blocked: false,
+      arm: { songId, audioUrl: input.audioUrl, force: input.ended },
+    };
+  }
+  return { ended: false, blocked: false, arm: null };
+}
+
 /** A version chip for the track that is already playing is not a new start. */
 export function shouldArmPlay(input: {
   songId: string | undefined;
@@ -88,11 +133,12 @@ export function createAudiblePlayCounter(gate = createPlayCountGate()) {
   return {
     arm,
     /**
-     * First `playing` of the armed start. The element can fire before React
-     * commits the new track, so the armed song is the one that counts.
+     * First `playing` whose element src is the armed URL.
+     * A stale event for the previous src leaves the new start armed.
      */
-    playing(now = Date.now()): { songId: string; audioUrl: string } | null {
+    playing(elementSrc: string, now = Date.now()): { songId: string; audioUrl: string } | null {
       if (!pending) return null;
+      if (!audioSrcMatches(elementSrc, pending.audioUrl)) return null;
       const next = pending;
       pending = null;
       if (!gate.claim(next.songId, next.audioUrl, now, next.force)) return null;

@@ -3,6 +3,8 @@
  * in the same turn. Waiting on a network read drops the user gesture.
  */
 
+import { isPlayAbortError } from '@/lib/player/playAttempt';
+
 let boundAudio: HTMLAudioElement | null = null;
 let boundPause: (() => void) | null = null;
 
@@ -20,16 +22,24 @@ export function pausePlayerAudio(): void {
   boundPause?.();
 }
 
-export function startPlayerAudio(url: string): void {
+export function startPlayerAudio(url: string): Promise<void> {
   const audio = boundAudio;
-  if (!audio || !url) return;
+  if (!audio || !url) return Promise.resolve();
   try {
     if (audio.getAttribute('src') !== url) audio.src = url;
     const pending = audio.play();
-    if (pending && typeof pending.catch === 'function') {
-      pending.catch(() => undefined);
+    if (pending && typeof pending.then === 'function') {
+      return pending.then(
+        () => undefined,
+        (error: unknown) => {
+          if (isPlayAbortError(error)) return;
+          return Promise.reject(error);
+        }
+      );
     }
-  } catch {
-    // ListenPlayer retries when playing state commits.
+    return Promise.resolve();
+  } catch (error) {
+    if (isPlayAbortError(error)) return Promise.resolve();
+    return Promise.reject(error);
   }
 }

@@ -86,21 +86,21 @@ describe('play count request', () => {
 
     counter.arm('song-1', broken);
     assert.equal(counter.fail(), false);
-    assert.equal(counter.playing(1_000), null);
+    assert.equal(counter.playing(broken, 1_000), null);
 
     counter.arm('song-1', url);
     assert.equal(counter.block(), false);
-    assert.equal(counter.playing(1_100), null);
+    assert.equal(counter.playing(url, 1_100), null);
 
     counter.arm('song-1', url);
-    assert.deepEqual(counter.playing(2_000), { songId: 'song-1', audioUrl: url });
-    assert.equal(counter.playing(9_000), null);
+    assert.deepEqual(counter.playing(url, 2_000), { songId: 'song-1', audioUrl: url });
+    assert.equal(counter.playing(url, 9_000), null);
 
     counter.arm('song-1', url, true);
-    assert.deepEqual(counter.playing(9_100), { songId: 'song-1', audioUrl: url });
+    assert.deepEqual(counter.playing(url, 9_100), { songId: 'song-1', audioUrl: url });
 
     counter.arm('song-2', 'https://cdn.example/next.mp3');
-    assert.deepEqual(counter.playing(9_200), {
+    assert.deepEqual(counter.playing('https://cdn.example/next.mp3', 9_200), {
       songId: 'song-2',
       audioUrl: 'https://cdn.example/next.mp3',
     });
@@ -119,7 +119,7 @@ describe('play count request', () => {
     assert.equal(shouldArmPlay(playing), false);
     const counter = createAudiblePlayCounter();
     if (shouldArmPlay(playing)) counter.arm(playing.songId, playing.audioUrl);
-    assert.equal(counter.playing(5_000), null);
+    assert.equal(counter.playing(url, 5_000), null);
 
     assert.equal(shouldArmPlay({ ...playing, audioUrl: other }), true);
     assert.equal(
