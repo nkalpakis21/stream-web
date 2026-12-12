@@ -1,0 +1,112 @@
+.artist-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.artist-header-actions > .artist-follow,
+.artist-header-actions > .artist-message {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.artist-header-actions > .artist-message {
+  box-sizing: border-box;
+  height: 44px;
+}
+
+.artist-follow-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #E8E6F2;
+  color: #0A0A10;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+}
+
+.artist-follow-btn[data-following='true'] {
+  background: #1C1C28;
+  border: 1px solid #2A2A38;
+  color: var(--ink);
+}
+
+.artist-follow-btn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.artist-follow-btn:focus-visible {
+  outline: 2px solid var(--accent, #E8E6F2);
+  outline-offset: 2px;
+}
+
+.artist-unfollow-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 10, 16, 0.72);
+}
+
+.artist-unfollow-card {
+  width: min(100%, 360px);
+  padding: 20px;
+  border: 1px solid #2A2A38;
+  border-radius: 12px;
+  background: #1C1C28;
+}
+
+.artist-unfollow-card p {
+  margin: 0 0 16px;
+  color: var(--ink);
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.artist-unfollow-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.artist-unfollow-actions button {
+  flex: 1 1 0;
+  height: 44px;
+  border-radius: 12px;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.artist-unfollow-actions [data-unfollow-confirm] {
+  border: none;
+  background: #E8E6F2;
+  color: #0A0A10;
+}
+
+.artist-unfollow-actions [data-unfollow-cancel] {
+  border: 1px solid #2A2A38;
+  background: transparent;
+  color: var(--ink);
+}
