@@ -26,6 +26,7 @@ function noticeHref(notification: SerializedNotificationDocument): string {
 export const SONG_COVER_RADIUS_PX = 12;
 
 function NoticeMark({ notification }: { notification: SerializedNotificationDocument }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
   const person =
     notification.type === 'follow' ||
     notification.type === 'like' ||
@@ -33,7 +34,7 @@ function NoticeMark({ notification }: { notification: SerializedNotificationDocu
   if (person) {
     const name = notification.actorNames?.[0]?.trim() || LISTENER_NAME;
     const photo = notification.actorPhotoURL?.trim();
-    if (photo) {
+    if (photo && !photoFailed) {
       return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -42,13 +43,14 @@ function NoticeMark({ notification }: { notification: SerializedNotificationDocu
           width={40}
           height={40}
           className="h-10 w-10 shrink-0 rounded-full object-cover"
+          onError={() => setPhotoFailed(true)}
         />
       );
     }
     return (
       <span
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-        style={{ background: '#14141C', color: '#E8E6F2' }}
+        style={{ background: '#14141C', color: '#E8E6F2', border: '1px solid #2A2A38' }}
         aria-hidden="true"
       >
         {getInitials(name)}
@@ -205,7 +207,7 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
                           {timeAgo}
                         </p>
                       </div>
-                      <div className="flex-shrink-0 w-2 h-2 rounded-full bg-accent mt-2" />
+                      <div className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF4D6A] ring-2 ring-[#0A0A10]" />
                     </div>
                   </button>
                 );

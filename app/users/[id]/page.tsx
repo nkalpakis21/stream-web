@@ -80,7 +80,7 @@ function ProfileAvatar({ name, photoURL }: { name: string; photoURL: string | nu
   return (
     <span
       className="flex h-16 w-16 items-center justify-center rounded-full text-lg font-semibold"
-      style={{ background: '#14141C', color: '#E8E6F2' }}
+      style={{ background: '#14141C', color: '#E8E6F2', border: '1px solid #2A2A38' }}
       aria-hidden="true"
     >
       {getInitials(name)}
