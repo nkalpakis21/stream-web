@@ -2,8 +2,10 @@
  * Best-effort Expo push when a song's first audio is stored.
  * A failure here must not fail or delay the MusicGPT webhook.
  *
- * data is exactly { type: "song_ready", songId, artistId }. The mobile app
- * opens the artist page from artistId.
+ * song_ready data keeps artistId so the shipped iOS app can open the artist.
+ * notificationId is included when the activity notice already exists.
+ * The payload also carries badge. Delivery, prefs, and the 15-minute cap
+ * live in pushDelivery.
  */
 
 import { createHash } from 'crypto';
@@ -16,23 +18,20 @@ export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 const EXPO_TOKEN = /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{8,160}\]$/;
 
-export type SongReadyData = {
-  type: 'song_ready';
-  songId: string;
-  artistId: string;
-};
-
 export const SONG_READY_BODY = 'Tap to play';
 
-export type SongReadyMessage = {
+export type ExpoPushMessage = {
   to: string;
   title: string;
   body: string;
-  data: SongReadyData;
+  data: Record<string, string>;
+  badge: number;
 };
 
+export type SongReadyMessage = ExpoPushMessage;
+
 type TokenLister = (uid: string) => Promise<string[]>;
-type PushSender = (messages: SongReadyMessage[]) => Promise<unknown>;
+type PushSender = (messages: ExpoPushMessage[]) => Promise<unknown>;
 type TokenDeleter = (uid: string, token: string) => Promise<void>;
 
 let tokensForTests: TokenLister | null = null;
@@ -70,19 +69,22 @@ export function songReadyMessageText(title: string): string {
 
 export function songReadyPushMessages(
   tokens: readonly string[],
-  input: { title: string; songId: string; artistId: string }
+  input: { title: string; songId: string; artistId: string; notificationId?: string; badge?: number }
 ): SongReadyMessage[] {
   const title = songReadyMessageText(input.title);
-  const data: SongReadyData = {
+  const data: Record<string, string> = {
     type: 'song_ready',
     songId: input.songId,
     artistId: input.artistId,
   };
+  if (input.notificationId) data.notificationId = input.notificationId;
+  const badge = input.badge ?? 0;
   return tokens.filter(isExpoPushToken).map(token => ({
     to: token,
     title,
     body: SONG_READY_BODY,
     data,
+    badge,
   }));
 }
 
@@ -108,7 +110,11 @@ export function expoUnregisteredTokens(
   return dropped;
 }
 
-async function listOwnerTokens(uid: string): Promise<string[]> {
+export function usingSongReadyPushHooks(): boolean {
+  return tokensForTests != null || senderForTests != null || deleteForTests != null;
+}
+
+export async function readOwnerPushTokens(uid: string): Promise<string[]> {
   if (process.env.NODE_ENV !== 'production' && tokensForTests) {
     return tokensForTests(uid);
   }
@@ -127,7 +133,7 @@ async function listOwnerTokens(uid: string): Promise<string[]> {
   return tokens;
 }
 
-async function postExpo(messages: SongReadyMessage[]): Promise<unknown> {
+async function postExpo(messages: ExpoPushMessage[]): Promise<unknown> {
   if (process.env.NODE_ENV !== 'production' && senderForTests) {
     return senderForTests(messages);
   }
@@ -148,7 +154,7 @@ async function postExpo(messages: SongReadyMessage[]): Promise<unknown> {
   return response.json().catch(() => null);
 }
 
-async function deleteOwnerToken(uid: string, token: string): Promise<void> {
+export async function removeStoredPushToken(uid: string, token: string): Promise<void> {
   if (process.env.NODE_ENV !== 'production' && deleteForTests) {
     await deleteForTests(uid, token);
     return;
@@ -162,27 +168,48 @@ async function deleteOwnerToken(uid: string, token: string): Promise<void> {
     .delete();
 }
 
-async function sendSongReady(input: {
-  ownerId: string;
-  title: string;
-  songId: string;
-  artistId: string;
-}): Promise<void> {
-  if (!input.ownerId || !input.songId || !input.artistId) return;
-  const tokens = await listOwnerTokens(input.ownerId);
-  const messages = songReadyPushMessages(tokens, input);
-  if (messages.length === 0) return;
+export async function sendExpoAndDrop(uid: string, messages: readonly ExpoPushMessage[]): Promise<void> {
   for (let i = 0; i < messages.length; i += 100) {
     const chunk = messages.slice(i, i + 100);
     const body = await postExpo(chunk);
     for (const token of expoUnregisteredTokens(chunk, body)) {
       try {
-        await deleteOwnerToken(input.ownerId, token);
+        await removeStoredPushToken(uid, token);
       } catch (error) {
         console.error('[push] drop token', error instanceof Error ? error.message : 'failed');
       }
     }
   }
+}
+
+async function sendSongReady(input: {
+  ownerId: string;
+  title: string;
+  songId: string;
+  artistId: string;
+  notificationId?: string;
+}): Promise<void> {
+  if (!input.ownerId || !input.songId || !input.artistId) return;
+  if (usingSongReadyPushHooks()) {
+    const tokens = await readOwnerPushTokens(input.ownerId);
+    const messages = songReadyPushMessages(tokens, input);
+    if (messages.length === 0) return;
+    await sendExpoAndDrop(input.ownerId, messages);
+    return;
+  }
+  const { deliverUserPush } = await import('./pushDelivery');
+  await deliverUserPush({
+    uid: input.ownerId,
+    kind: 'song_ready',
+    title: songReadyMessageText(input.title),
+    body: SONG_READY_BODY,
+    data: {
+      type: 'song_ready',
+      songId: input.songId,
+      artistId: input.artistId,
+      notificationId: input.notificationId,
+    },
+  });
 }
 
 function keepAlive(task: Promise<unknown>): void {
@@ -201,6 +228,7 @@ export function notifyOwnerSongReady(input: {
   title: string;
   songId: string;
   artistId: string;
+  notificationId?: string;
 }): void {
   const task = sendSongReady(input).catch(error => {
     console.error('[push] song_ready', error instanceof Error ? error.message : 'failed');

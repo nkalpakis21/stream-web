@@ -12,6 +12,21 @@ type SerializedNotificationDocument = Omit<NotificationDocument, 'createdAt'> & 
   createdAt: number;
 };
 
+function noticeLabel(notification: SerializedNotificationDocument): string {
+  if (notification.type === 'follow') return 'New follower';
+  if (notification.type === 'like') {
+    const count = notification.actorCount ?? 1;
+    return count > 1 ? `${count} people liked your song` : 'Someone liked your song';
+  }
+  if (notification.type === 'comment') return 'New comment';
+  return 'Your song is ready!';
+}
+
+function noticeHref(notification: SerializedNotificationDocument): string | null {
+  if (notification.type === 'follow') return null;
+  return notification.songId ? `/songs/${notification.songId}` : null;
+}
+
 interface NotificationsDropdownProps {
   isOpen: boolean;
   onClose: () => void;
@@ -67,23 +82,16 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
   }, [isOpen, onClose]);
 
   const handleNotificationClick = async (notification: SerializedNotificationDocument) => {
+    const href = noticeHref(notification);
     try {
-      // Mark as read
       await markNotificationRead(notification.id);
-      
-      // Remove from local state immediately for better UX
       setNotifications(prev => prev.filter(n => n.id !== notification.id));
-      
-      // Small delay to ensure Firestore update propagates before navigation
       await new Promise(resolve => setTimeout(resolve, 100));
-      
-      // Navigate to song
-      router.push(`/songs/${notification.songId}`);
+      if (href) router.push(href);
       onClose();
     } catch (error) {
       console.error('Failed to mark notification as read:', error);
-      // Still navigate even if marking as read fails
-      router.push(`/songs/${notification.songId}`);
+      if (href) router.push(href);
       onClose();
     }
   };
@@ -137,7 +145,7 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors">
-                          Your song is ready!
+                          {noticeLabel(notification)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
                           {timeAgo}

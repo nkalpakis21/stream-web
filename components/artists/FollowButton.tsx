@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { followArtist, unfollowArtist, isFollowing } from '@/lib/services/follows';
+import { reportFollowNotice } from '@/lib/notifications/reportAction';
 import { useToast } from '@/components/ui/toast';
 import { authHref } from '@/lib/auth/returnTo';
 
@@ -57,6 +58,7 @@ export function FollowButton({ artistId, ownerId, className = '' }: FollowButton
         await followArtist(user.uid, artistId);
         setFollowing(true);
         showToast('Following artist', 'success');
+        void reportFollowNotice(user, artistId);
       }
     } catch (error) {
       console.error('Failed to toggle follow:', error);

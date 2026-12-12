@@ -665,16 +665,25 @@ export interface FollowDocument {
 // Notifications
 // ============================================================================
 
-export type NotificationType = 'song_ready';
+export type NotificationType = 'song_ready' | 'follow' | 'like' | 'comment';
 
 export interface NotificationDocument {
   id: string;
   userId: string;
   type: NotificationType;
-  songId: string;
-  generationId: string;
+  /** Set for song_ready, like, and song comments. */
+  songId?: string;
+  /** song_ready only. */
+  generationId?: string;
+  commentId?: string;
+  /** Follower uid for a follow notice. */
+  profileUid?: string;
+  /** Recent actors. Likes keep the last three. */
+  actorUids?: string[];
+  actorCount?: number;
   read: boolean;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
   deletedAt: Timestamp | null; // Soft delete
 }
 
