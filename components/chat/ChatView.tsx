@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -9,12 +10,15 @@ import { getMessages, markAsRead } from '@/lib/services/messages';
 import { getConversation } from '@/lib/services/conversations';
 import { MessageComposer } from './MessageComposer';
 import { ConversationHeader } from './ConversationHeader';
-import { DmMessageMenuButton, DmSafetyDialog, type DmSafetyStep } from './DmSafetyDialog';
+import { DmBlockedComposer, DmMessageMenuButton, DmSafetyDialog, type DmSafetyStep } from './DmSafetyDialog';
 import { useBlocks } from '@/components/providers/BlocksProvider';
 import { fileDmMessageReport } from '@/lib/dm/fileReport';
 import {
   DM_BLOCK_FAILED,
   DM_REPORT_FAILED,
+  MESSAGES_EMPTY,
+  MESSAGES_LOAD_ERROR,
+  MESSAGES_TRY_AGAIN,
   directPairBlocked,
   messageTapOpensMenu,
   otherParticipant,
@@ -23,10 +27,25 @@ import {
 import type { MessageDocument, ConversationDocument, UserDocument } from '@/types/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { useUsersData, useArtistsData } from '@/hooks/useUserDisplayName';
-import { getAvatarGradient, getInitials } from '@/lib/utils/avatar';
+import { getInitials } from '@/lib/utils/avatar';
 import type { AIArtistDocument } from '@/types/firestore';
 import Image from 'next/image';
 import './dm-actions.css';
+
+function messageInitial(name: string) {
+  return (
+    <div
+      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full"
+      style={{
+        background: '#14141C',
+        color: '#E8E6F2',
+        boxShadow: '0 0 0 1px #2A2A38',
+      }}
+    >
+      <span className="text-xs font-semibold">{getInitials(name)}</span>
+    </div>
+  );
+}
 
 interface ChatViewProps {
   conversationId: string | null;
@@ -44,7 +63,8 @@ type SerializedMessageDocument = Omit<MessageDocument, 'createdAt'> & {
 
 export function ChatView({ conversationId }: ChatViewProps) {
   const { user } = useAuth();
-  const { blockedUids, blockUser } = useBlocks();
+  const router = useRouter();
+  const { blockedUids, blockUser, blockedReady } = useBlocks();
   const [messages, setMessages] = useState<SerializedMessageDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversation, setConversation] = useState<ConversationDocument | null>(null);
@@ -53,6 +73,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [safetyError, setSafetyError] = useState<string | null>(null);
   const [safetyBusy, setSafetyBusy] = useState(false);
   const [rulesDenied, setRulesDenied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -169,6 +191,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
           setMessages(newMessages);
           setLoading(false);
+          setFailed(false);
 
           // Mark new messages as read
           const unreadMessageIds = newMessages
@@ -205,6 +228,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               })
               .catch(err => {
                 console.error('[ChatView] Failed to load messages:', err);
+                setFailed(true);
               });
           }
         });
@@ -228,6 +252,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
             })
             .catch(err => {
               console.error('[ChatView] Failed to load messages:', err);
+              setFailed(true);
             });
         }
       }
@@ -241,7 +266,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
         unsubscribe();
       }
     };
-  }, [conversationId, user]);
+  }, [attempt, conversationId, user]);
 
   const directParticipants = conversation?.type === 'direct' ? conversation.participants : [];
   const otherUid = user ? otherParticipant(directParticipants, user.uid) : null;
@@ -297,6 +322,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
     void blockUser(targetUid)
       .then(() => {
         setDialog(null);
+        if (otherUid && otherUid === targetUid) {
+          router.replace('/chat', { scroll: false });
+        }
       })
       .catch(() => {
         setSafetyError(DM_BLOCK_FAILED);
@@ -317,7 +345,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
     );
   }
 
-  if (loading && messages.length === 0) {
+  if (loading && messages.length === 0 && !failed) {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="w-6 h-6 border-2 border-muted-foreground/30 border-t-accent rounded-full animate-spin" />
@@ -325,21 +353,64 @@ export function ChatView({ conversationId }: ChatViewProps) {
     );
   }
 
+  const openBlock = (uid: string) => {
+    setSafetyError(null);
+    setReason(null);
+    setDialog({ step: 'block', senderId: uid });
+  };
+
+  if (failed && messages.length === 0) {
+    return (
+      <div className="flex h-full flex-col">
+        <ConversationHeader conversationId={conversationId} onBlockUser={openBlock} />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+          <p data-dm-load-error="" style={{ color: '#8B8896', fontSize: 16, lineHeight: '22px' }}>
+            {MESSAGES_LOAD_ERROR}
+          </p>
+          <button
+            type="button"
+            data-dm-try-again=""
+            className="rounded-xl px-4 font-semibold"
+            style={{ minHeight: 44, background: '#E8E6F2', color: '#0A0A10' }}
+            onClick={() => {
+              setFailed(false);
+              setLoading(true);
+              setAttempt(current => current + 1);
+            }}
+          >
+            {MESSAGES_TRY_AGAIN}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (blockedReady && pairBlocked) {
+    return (
+      <div className="flex h-full flex-col">
+        <ConversationHeader conversationId={conversationId} onBlockUser={openBlock} />
+        <DmBlockedComposer />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full">
-      <ConversationHeader
-        conversationId={conversationId}
-        onBlockUser={uid => {
-          setSafetyError(null);
-          setReason(null);
-          setDialog({ step: 'block', senderId: uid });
-        }}
-      />
+      <ConversationHeader conversationId={conversationId} onBlockUser={openBlock} />
       
       <div 
         ref={messagesContainerRef}
         className="flex-1 overflow-y-auto p-4 space-y-4"
       >
+        {messages.length === 0 ? (
+          <p
+            data-dm-empty=""
+            className="py-8 text-center"
+            style={{ color: '#8B8896', fontSize: 16, lineHeight: '22px' }}
+          >
+            {MESSAGES_EMPTY}
+          </p>
+        ) : null}
         {messages.map(message => {
           const isOwn = message.senderId === user?.uid;
           const isRead = message.readBy.includes(user?.uid || '');
@@ -392,19 +463,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 );
               }
               
-              // Fallback to gradient avatar with artist initials
-              const avatarBg = getAvatarGradient(senderArtist.name);
-              const initials = getInitials(senderArtist.name);
-              return (
-                <div 
-                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ background: avatarBg }}
-                >
-                  <span className="text-white font-semibold text-xs">
-                    {initials}
-                  </span>
-                </div>
-              );
+              return messageInitial(senderArtist.name);
             }
             
             // Fallback to user avatar for non-artist conversations
@@ -423,19 +482,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               );
             }
             
-            // Final fallback: gradient avatar with initials
-            const avatarBg = getAvatarGradient(senderName);
-            const initials = getInitials(senderName);
-            return (
-              <div 
-                className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ background: avatarBg }}
-              >
-                <span className="text-white font-semibold text-xs">
-                  {initials}
-                </span>
-              </div>
-            );
+            return messageInitial(senderName);
           };
 
           const senderAvatar = getSenderAvatar();
@@ -449,6 +496,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               onClick={event => {
                 const target = event.target;
                 if (target instanceof Element && target.closest('[data-dm-menu]')) return;
+                if (conversation?.type !== 'direct') return;
                 const hoverFine =
                   typeof window !== 'undefined' &&
                   typeof window.matchMedia === 'function' &&
@@ -488,7 +536,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   </div>
                 </div>
               </div>
-              {!isOwn ? (
+              {!isOwn && conversation?.type === 'direct' ? (
                 <DmMessageMenuButton
                   open={dialog?.step === 'menu' && 'messageId' in dialog && dialog.messageId === message.id}
                   onPress={() => openMenu(message)}
@@ -500,14 +548,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
         <div ref={messagesEndRef} />
       </div>
 
-      <MessageComposer
-        conversationId={conversationId}
-        blocked={pairBlocked}
-        onPairBlocked={() => {
-          if (otherUid && blockedUids.has(otherUid)) return;
-          setRulesDenied(true);
-        }}
-      />
+      {blockedReady ? (
+        <MessageComposer
+          conversationId={conversationId}
+          onPairBlocked={() => {
+            if (otherUid && blockedUids.has(otherUid)) return;
+            setRulesDenied(true);
+          }}
+        />
+      ) : null}
       {dialog ? (
         <DmSafetyDialog
           step={dialog.step as DmSafetyStep}

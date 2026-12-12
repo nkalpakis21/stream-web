@@ -2,7 +2,8 @@ import './render-setup';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DmBlockedComposer,
@@ -12,12 +13,16 @@ import {
 import { DmUnreadBadge } from '../components/navigation/DmUnreadBadge';
 import { InboxUnreadDot } from '../components/navigation/InboxUnreadDot';
 import { DM_REPORT_REASONS } from '../lib/dm/safety';
+import { installTestDom } from './dom';
 
 const css = readFileSync(new URL('../components/chat/dm-actions.css', import.meta.url), 'utf8');
 const header = readFileSync(new URL('../components/chat/ConversationHeader.tsx', import.meta.url), 'utf8');
 const reportWrite = readFileSync(new URL('../lib/dm/fileReport.ts', import.meta.url), 'utf8');
 const nav = readFileSync(new URL('../components/navigation/SiteHeader.tsx', import.meta.url), 'utf8');
 const menu = readFileSync(new URL('../components/navigation/UserMenu.tsx', import.meta.url), 'utf8');
+const list = readFileSync(new URL('../components/chat/ChatList.tsx', import.meta.url), 'utf8');
+const thread = readFileSync(new URL('../components/chat/ChatView.tsx', import.meta.url), 'utf8');
+const chatPage = readFileSync(new URL('../app/chat/page.tsx', import.meta.url), 'utf8');
 
 const noop = () => undefined;
 
@@ -85,11 +90,13 @@ describe('DM safety view', () => {
   it('shows the iOS blocked-pair copy and disables the composer', () => {
     const blocked = renderToStaticMarkup(createElement(DmBlockedComposer));
     assert.match(blocked, /data-dm-composer="blocked"/);
-    assert.match(blocked, /aria-disabled="true"/);
+    assert.match(blocked, /data-dm-unavailable=""/);
     assert.match(blocked, /This conversation is unavailable\./);
-    assert.match(blocked, /You can&#x27;t message this person\./);
+    assert.doesNotMatch(blocked, /You can&#x27;t message this person\./);
     assert.doesNotMatch(blocked, /<textarea/);
     assert.doesNotMatch(blocked, /Type a message/);
+    assert.match(css, /\.dm-blocked-copy\s*\{[^}]*color:\s*#8b8896/i);
+    assert.match(css, /\.dm-blocked-copy\s*\{[^}]*text-align:\s*center/);
   });
 
   it('reveals the message menu on hover or an open tap, and blocks from the header', () => {
@@ -97,6 +104,7 @@ describe('DM safety view', () => {
     assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
     assert.match(css, /\.dm-message:hover \.dm-message-menu/);
     assert.match(css, /\.dm-message\[data-actions-open='true'\] \.dm-message-menu\s*\{[^}]*opacity:\s*1/);
+    assert.match(css, /@media \(pointer: coarse\)\s*\{[^}]*\.dm-message-menu\s*\{[^}]*display:\s*none/);
     assert.match(css, /\.dm-header-block\s*\{[^}]*min-height:\s*44px/);
     assert.match(css, /\.dm-header-block\s*\{[^}]*border-radius:\s*12px/);
     assert.match(css, /\.dm-header-block\s*\{[^}]*color:\s*#ff4d6a/i);
@@ -107,12 +115,13 @@ describe('DM safety view', () => {
   it('caps the nav badge at 99+ and files reports on the shared collection', () => {
     assert.equal(renderToStaticMarkup(createElement(DmUnreadBadge, { count: 0 })), '');
     const three = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 3 }));
-    assert.match(three, /data-dm-unread-badge=""/);
-    assert.match(three, />3</);
+    assert.match(three, /data-inbox-dot=""/);
+    assert.doesNotMatch(three, />3</);
     const cap = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 120 }));
-    assert.match(cap, />99\+</);
-    assert.match(nav, /DmUnreadBadge/);
-    assert.match(nav, /href="\/chat"/);
+    assert.match(cap, /data-inbox-dot=""/);
+    assert.doesNotMatch(cap, /99\+/);
+    assert.match(nav, /Chat, unread/);
+    assert.doesNotMatch(nav, /dmNavLabel/);
     const dot = renderToStaticMarkup(createElement(InboxUnreadDot, { unread: true, corner: true }));
     assert.match(dot, /data-inbox-dot=""/);
     assert.match(dot, /width:10px/);
@@ -127,9 +136,65 @@ describe('DM safety view', () => {
     assert.match(menu, /showInboxDot\(dmUnread, unreadCount\)/);
     assert.doesNotMatch(menu, /DmUnreadBadge/);
     assert.doesNotMatch(menu, /width:\s*18/);
+    assert.match(list, /listedDirectThreads\(/);
+    assert.match(thread, /router\.replace\('\/chat'/);
+    assert.match(chatPage, /setSelectedConversationId\(null\)/);
+    assert.match(thread, /blockedReady/);
+    assert.match(thread, /conversation\?\.type !== 'direct'/);
+    assert.match(thread, /#14141C/);
+    assert.match(thread, /#E8E6F2/);
+    assert.match(thread, /#2A2A38/);
+    assert.doesNotMatch(thread, /getAvatarGradient/);
+    assert.match(thread, /MESSAGES_EMPTY/);
+    assert.match(thread, /MESSAGES_LOAD_ERROR/);
+    assert.match(thread, /MESSAGES_TRY_AGAIN/);
+    const sending = dialog('report', { reason: 'child_safety', busy: true });
+    assert.match(sending, /Sending…/);
+    const block = dialog('block');
+    assert.match(block, /tabindex="-1"/);
+    assert.match(block, /data-safety-cancel=""/);
     assert.match(reportWrite, /COLLECTIONS\.reports/);
     assert.match(reportWrite, /serverTimestamp\(\)/);
     assert.doesNotMatch(reportWrite, /\/api\/reports/);
     assert.doesNotMatch(reportWrite, /firestore\.rules/);
+  });
+
+  it('focuses Cancel, not Block, and returns focus to the trigger', async () => {
+    const restore = installTestDom();
+    try {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      trigger.focus();
+      const root = createRoot(host);
+      await act(async () => {
+        root.render(
+          createElement(DmSafetyDialog, {
+            step: 'block',
+            reason: null,
+            error: null,
+            busy: false,
+            onDismiss: noop,
+            onReport: noop,
+            onAskBlock: noop,
+            onConfirmBlock: noop,
+            onSelectReason: noop,
+            onSubmitReport: noop,
+          })
+        );
+      });
+      const cancel = document.querySelector('[data-safety-cancel]');
+      assert.ok(cancel);
+      assert.equal(document.activeElement, cancel);
+      assert.notEqual(document.activeElement, document.querySelector('[data-safety-block]'));
+      assert.equal(document.querySelector('.comment-safety-scrim')?.getAttribute('tabindex'), '-1');
+      await act(async () => {
+        root.unmount();
+      });
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      restore();
+    }
   });
 });

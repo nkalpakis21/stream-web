@@ -19,6 +19,11 @@ import {
   isDmSendBlockedByRules,
   isMessageUnread,
   isThreadUnread,
+  listedDirectThreads,
+  MESSAGES_EMPTY,
+  MESSAGES_LOAD_ERROR,
+  MESSAGES_TRY_AGAIN,
+  chatRowLabel,
   messageTapOpensMenu,
   showInboxDot,
   unreadDirectThreadCount,
@@ -208,6 +213,21 @@ describe('unread DM badge', () => {
     assert.equal(showInboxDot(1, 0), true);
     assert.equal(showInboxDot(0, 2), true);
     assert.equal(showInboxDot(3, 4), true);
+    const listed = listedDirectThreads(threads, 'alice', ['erin']);
+    assert.deepEqual(
+      listed.map(thread => thread.id),
+      ['open', 'quiet']
+    );
+    assert.deepEqual(
+      listedDirectThreads(threads, 'alice', []).map(thread => thread.id),
+      ['open', 'quiet', 'blocked']
+    );
+    assert.deepEqual(listedDirectThreads(threads, '', []), []);
+    assert.equal(chatRowLabel('Ada', true), 'Ada, Unread');
+    assert.equal(chatRowLabel('Ada', false), 'Ada');
+    assert.equal(MESSAGES_EMPTY, 'No messages yet');
+    assert.equal(MESSAGES_LOAD_ERROR, "Couldn't load messages.");
+    assert.equal(MESSAGES_TRY_AGAIN, 'Try again');
   });
 
   it('opens the message menu on a coarse tap and not on a fine hover pointer', () => {

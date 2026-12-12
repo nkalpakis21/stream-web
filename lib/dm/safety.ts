@@ -199,6 +199,16 @@ export function isListedDirectThread(
   return !isThreadHiddenByBlock(thread, selfUid, blockedUids) && hasInboxMessage(thread);
 }
 
+/** Inbox rows. Same predicate as the unread badge, in the given order. */
+export function listedDirectThreads<T extends Pick<UnreadThread, 'type' | 'participants' | 'lastMessageAt'>>(
+  threads: readonly T[],
+  selfUid: string,
+  blockedUids: ReadonlySet<string> | readonly string[]
+): T[] {
+  if (!selfUid) return [];
+  return threads.filter(thread => isListedDirectThread(thread, selfUid, blockedUids));
+}
+
 /** Count of listed direct threads with an unread message. Same as iOS. */
 export function unreadDirectThreadCount(
   threads: readonly Pick<UnreadThread, 'id' | 'type' | 'participants' | 'lastMessageAt'>[],
@@ -234,7 +244,15 @@ export function showInboxDot(unreadThreads: number, unreadActivity: number): boo
   return threads + activity > 0;
 }
 
-/** Coarse pointers open the menu on tap. Fine pointers use the hover button. */
+export const MESSAGES_LOAD_ERROR = "Couldn't load messages.";
+export const MESSAGES_EMPTY = 'No messages yet';
+export const MESSAGES_TRY_AGAIN = 'Try again';
+export const DM_REPORT_SENDING = 'Sending…';
+
+/** Unread rows say "Unread" in the accessible name. Read rows stay the title. */
+export function chatRowLabel(displayName: string, unread: boolean): string {
+  return unread ? `${displayName}, Unread` : displayName;
+}
 export function messageTapOpensMenu(input: { hoverFine: boolean; own: boolean }): boolean {
   return !input.own && !input.hoverFine;
 }

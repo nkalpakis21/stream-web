@@ -6,10 +6,10 @@ import {
   DM_BLOCK_BODY,
   DM_BLOCK_CONFIRM,
   DM_BLOCK_TITLE,
-  DM_CANT_MESSAGE,
   DM_CONVERSATION_UNAVAILABLE,
   DM_REPORT_CANCEL,
   DM_REPORT_REASONS,
+  DM_REPORT_SENDING,
   DM_REPORT_SUBMIT,
   DM_REPORT_TITLE,
   REPORT_THANKS,
@@ -36,12 +36,13 @@ function focusableItems(root: HTMLElement): HTMLElement[] {
 
 export function DmBlockedComposer() {
   return (
-    <div className="border-t border-border p-4" data-dm-composer="blocked" aria-disabled="true">
-      <p className="dm-blocked-copy" role="status" data-dm-unavailable="">
+    <div
+      className="flex flex-1 items-center justify-center p-8"
+      data-dm-composer="blocked"
+      data-dm-unavailable=""
+    >
+      <p className="dm-blocked-copy" role="status">
         {DM_CONVERSATION_UNAVAILABLE}
-      </p>
-      <p className="dm-blocked-copy" data-dm-blocked="">
-        {DM_CANT_MESSAGE}
       </p>
     </div>
   );
@@ -96,20 +97,47 @@ export function DmSafetyDialog({
   onSubmitReport: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
   const canSubmit = Boolean(reason) && !busy;
   const titleId = 'dm-safety-title';
 
   useEffect(() => {
+    const active = document.activeElement;
+    restoreRef.current = active instanceof HTMLElement ? active : null;
+    return () => {
+      restoreRef.current?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
     const card = cardRef.current;
     if (!card) return;
-    focusableItems(card)[0]?.focus();
+    const cancel = card.querySelector<HTMLElement>('[data-safety-cancel]');
+    (cancel ?? focusableItems(card)[0])?.focus();
   }, [step]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const card = cardRef.current;
+      if (!card) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onDismiss();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusableItems(card);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && card.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -120,6 +148,7 @@ export function DmSafetyDialog({
     <div className="comment-safety-overlay" data-dm-safety={step}>
       <button
         type="button"
+        tabIndex={-1}
         className="comment-safety-scrim"
         aria-label={SCRIM_LABEL[step]}
         onClick={onDismiss}
@@ -175,7 +204,13 @@ export function DmSafetyDialog({
               </p>
             ) : null}
             <div className="flex justify-end gap-3 mt-3">
-              <button type="button" className="comment-safety-row" onClick={onDismiss} disabled={busy}>
+              <button
+                type="button"
+                className="comment-safety-row"
+                data-safety-cancel=""
+                onClick={onDismiss}
+                disabled={busy}
+              >
                 {DM_REPORT_CANCEL}
               </button>
               <button
@@ -187,7 +222,7 @@ export function DmSafetyDialog({
                 onClick={onSubmitReport}
                 style={{ width: 'auto', minWidth: 96, marginTop: 0 }}
               >
-                {DM_REPORT_SUBMIT}
+                {busy ? DM_REPORT_SENDING : DM_REPORT_SUBMIT}
               </button>
             </div>
           </>
@@ -212,7 +247,7 @@ export function DmSafetyDialog({
             >
               {DM_BLOCK_CONFIRM}
             </button>
-            <button type="button" className="comment-safety-row" onClick={onDismiss} disabled={busy}>
+            <button type="button" className="comment-safety-row" data-safety-cancel="" onClick={onDismiss} disabled={busy}>
               {DM_REPORT_CANCEL}
             </button>
           </>
