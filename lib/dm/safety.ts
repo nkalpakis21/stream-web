@@ -244,6 +244,14 @@ export function showInboxDot(unreadThreads: number, unreadActivity: number): boo
   return threads + activity > 0;
 }
 
+/**
+ * Chat nav dot. Listed unread direct threads only (`isListedDirectThread`).
+ * Activity (likes, follows, comments) does not light it. Zero hides it.
+ */
+export function showChatNavDot(dmUnread: number): boolean {
+  return Number.isFinite(dmUnread) && dmUnread > 0;
+}
+
 export const MESSAGES_LOAD_ERROR = "Couldn't load messages.";
 export const MESSAGES_EMPTY = 'No messages yet';
 export const MESSAGES_TRY_AGAIN = 'Try again';

@@ -5,17 +5,14 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { sendMessage } from '@/lib/services/messages';
 import { useToast } from '@/components/ui/toast';
 import { isDmSendBlockedByRules } from '@/lib/dm/safety';
-import { DmBlockedComposer } from './DmSafetyDialog';
 import { Send } from 'lucide-react';
-import './dm-actions.css';
 
 interface MessageComposerProps {
   conversationId: string;
-  blocked?: boolean;
   onPairBlocked?: () => void;
 }
 
-export function MessageComposer({ conversationId, blocked = false, onPairBlocked }: MessageComposerProps) {
+export function MessageComposer({ conversationId, onPairBlocked }: MessageComposerProps) {
   const { user } = useAuth();
   const [content, setContent] = useState('');
   const [sending, setSending] = useState(false);
@@ -24,7 +21,7 @@ export function MessageComposer({ conversationId, blocked = false, onPairBlocked
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (!user || !content.trim() || sending || blocked) return;
+    if (!user || !content.trim() || sending) return;
 
     const messageContent = content.trim();
     setContent('');
@@ -52,8 +49,6 @@ export function MessageComposer({ conversationId, blocked = false, onPairBlocked
       handleSubmit(e);
     }
   };
-
-  if (blocked) return <DmBlockedComposer />;
 
   return (
     <div className="border-t border-border p-4" data-dm-composer="open">

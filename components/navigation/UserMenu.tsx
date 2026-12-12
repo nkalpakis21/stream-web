@@ -13,7 +13,7 @@ import { getUnreadNotifications } from '@/lib/services/notifications';
 import { NotificationsDropdown } from './NotificationsDropdown';
 import { WalletConnectSection } from './WalletConnectSection';
 import { InboxUnreadDot } from './InboxUnreadDot';
-import { showInboxDot } from '@/lib/dm/safety';
+import { showChatNavDot, showInboxDot } from '@/lib/dm/safety';
 
 export function UserMenu({ dmUnread = 0 }: { dmUnread?: number }) {
   const { user, signOut } = useAuth();
@@ -198,7 +198,7 @@ export function UserMenu({ dmUnread = 0 }: { dmUnread?: number }) {
               <Link
                 href="/chat"
                 onClick={() => setIsOpen(false)}
-                aria-label={dmUnread > 0 ? 'Chat, unread' : undefined}
+                aria-label={showChatNavDot(dmUnread) ? 'Chat, unread' : undefined}
                 className={`flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors duration-200 ${
                   pathname?.startsWith('/chat')
                     ? 'text-foreground bg-muted/40'
@@ -210,7 +210,7 @@ export function UserMenu({ dmUnread = 0 }: { dmUnread?: number }) {
                 </svg>
                 Chat
                 <span className="ml-auto">
-                  <InboxUnreadDot unread={dmUnread > 0} />
+                  <InboxUnreadDot unread={showChatNavDot(dmUnread)} />
                 </span>
               </Link>
               <Link
