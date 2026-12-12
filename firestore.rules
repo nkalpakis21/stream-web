@@ -73,16 +73,17 @@ service cloud.firestore {
       return /databases/$(database)/documents/blocks/$(uid);
     }
 
-    // A missing blocks doc is not a block. Direct chats have one other
-    // participant (the list minus the sender). Larger threads are unchanged:
-    // rules cannot walk an arbitrary participant list.
+    // A missing blocks doc, or a doc with no blockedUids field, is not a
+    // block. Direct chats have one other participant (the list minus the
+    // sender). Larger threads are unchanged: rules cannot walk an arbitrary
+    // participant list.
     function otherDmParticipant(participants) {
       return participants[0] == request.auth.uid ? participants[1] : participants[0];
     }
 
     function uidBlocked(ownerUid, otherUid) {
       return exists(blocksDoc(ownerUid))
-        && otherUid in get(blocksDoc(ownerUid)).data.blockedUids;
+        && otherUid in get(blocksDoc(ownerUid)).data.get('blockedUids', []);
     }
 
     function dmPairBlocked(conversationId) {
@@ -1010,6 +1011,7 @@ service cloud.firestore {
           'sexual',
           'hate_harassment',
           'violence_self_harm',
+          'child_safety',
           'copyright_impersonation',
           'spam_scam',
           'other'
@@ -1018,7 +1020,8 @@ service cloud.firestore {
         && data.createdAt == request.time
         && isConversationParticipant(data.threadId)
         && exists(/databases/$(database)/documents/messages/$(data.messageId))
-        && messageDoc(data.messageId).conversationId == data.threadId;
+        && messageDoc(data.messageId).conversationId == data.threadId
+        && data.targetOwnerId == messageDoc(data.messageId).senderId;
     }
 
     // Clients may file a report. They cannot read or change one. Admin reads.

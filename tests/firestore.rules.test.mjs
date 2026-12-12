@@ -1615,6 +1615,28 @@ test('a direct message is denied when either participant has blocked the other',
   await assertFails(setDoc(doc(alice, 'messages/m-recipient-block'), directMessage('m-recipient-block', 'alice')));
 });
 
+test('a blocks doc without blockedUids does not block a direct message', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'conversations/c1'), {
+      id: 'c1',
+      type: 'direct',
+      participants: ['alice', 'bob'],
+      createdBy: 'alice',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+    });
+    await setDoc(doc(db, 'blocks/alice'), { updatedAt: now });
+    await setDoc(doc(db, 'blocks/bob'), { updatedAt: now });
+  });
+
+  await assertSucceeds(setDoc(
+    doc(dbFor('alice'), 'messages/m-missing-list'),
+    directMessage('m-missing-list', 'alice'),
+  ));
+});
+
 test('notification reads and read-receipts are recipient-scoped; creates are denied', async () => {
   await seedCatalog();
   await seed(async (db) => {
@@ -3209,6 +3231,8 @@ test('a participant can file a dm_message report and nobody can read it', async 
     threadId: 'c1',
   })));
   await assertFails(setDoc(doc(alice, 'reports/dm-clock'), dmReport({ createdAt: now })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-owner'), dmReport({ targetOwnerId: 'carol' })));
+  await assertSucceeds(setDoc(doc(alice, 'reports/dm-child'), dmReport({ reason: 'child_safety' })));
 
   await assertFails(getDoc(doc(alice, 'reports/dm1')));
   await assertFails(getDocs(collection(alice, 'reports')));
