@@ -46,11 +46,18 @@
   color: var(--ink);
 }
 
-.artist-follow-btn.artist-follow-pending {
-  background: #1C1C28;
+.artist-follow-pending {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
   border: 1px solid #2A2A38;
+  border-radius: 12px;
+  background: #1C1C28;
   color: transparent;
-  cursor: default;
 }
 
 .artist-follow-btn[aria-disabled='true'] {

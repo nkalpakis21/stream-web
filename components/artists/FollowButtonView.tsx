@@ -99,7 +99,7 @@ export function FollowButtonView({
     <div className={`artist-follow ${className}`.trim()}>
       {face === 'loading' ? (
         <div
-          className="artist-follow-btn artist-follow-pending"
+          className="artist-follow-pending"
           role="status"
           data-follow-pending=""
           aria-busy="true"
