@@ -53,13 +53,25 @@ function promote(suffix: string, scaled: number): string | null {
 /** Visible count. Null means render nothing, including never "0". */
 export function formatPlayCount(value: number | null | undefined): string | null {
   const n = value == null ? null : whole(value);
-  if (n == null) return null;
+  if (n == null || n < 1) return null;
   if (n < 1000) return String(n);
   return compact(n);
 }
 
-/** Accessible name with the full integer, e.g. "1,200 plays". */
+function playNoun(count: number): 'play' | 'plays' {
+  return count === 1 ? 'play' : 'plays';
+}
+
+/** Song-page line, e.g. "1 play" or "1.2K plays". */
+export function playCountSentence(value: number): string | null {
+  const text = formatPlayCount(value);
+  const n = whole(value);
+  if (!text || n == null) return null;
+  return `${text} ${playNoun(n)}`;
+}
+
+/** Accessible name with the full integer, e.g. "1 play" or "1,200 plays". */
 export function playCountAriaLabel(value: number): string {
   const n = whole(value) ?? 0;
-  return `${n.toLocaleString('en-US')} plays`;
+  return `${n.toLocaleString('en-US')} ${playNoun(n)}`;
 }

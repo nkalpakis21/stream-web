@@ -1,5 +1,12 @@
 /* All-time play count. Gray Figtree. No chip, no heat green. */
 
+.play-count-visible {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
 .play-count {
   display: inline-flex;
   flex-shrink: 0;

@@ -8,7 +8,7 @@ import { CoinBadge } from '@/components/songs/CoinBadge';
 import { DiscoverCoinRow } from '@/components/discover/DiscoverCoinRow';
 import { ArtistFace } from '@/components/artists/ArtistFace';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
-import { PlayCount } from '@/components/songs/PlayCount';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { resolveVisibleCover } from '@/lib/covers/moderation';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
@@ -55,18 +55,15 @@ export function DiscoverSongCard({
         href={`/songs/${song.id}`}
       />
       <div className="p-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <Link href={`/songs/${song.id}`} className="block min-w-0 flex-1">
-            <h3
-              className="font-semibold line-clamp-2"
-              style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
-              data-entity="track"
-            >
-              {song.title}
-            </h3>
-          </Link>
-          <PlayCount count={song.playCount} align="end" />
-        </div>
+        <Link href={`/songs/${song.id}`} className="block">
+          <h3
+            className="font-semibold line-clamp-2"
+            style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
+            data-entity="track"
+          >
+            {song.title}
+          </h3>
+        </Link>
         {name || showTicker ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             {name ? (
@@ -79,12 +76,13 @@ export function DiscoverSongCard({
                 <MaybeArtistLink
                   artistId={song.artistId}
                   linkable={linkable}
-                  className="min-w-0 truncate"
+                  className="min-w-0 shrink truncate"
                   style={{ fontSize: 12, lineHeight: '16px', color: 'var(--mute)' }}
                   dataEntity="artist"
                 >
                   {name}
                 </MaybeArtistLink>
+                <ArtistLinePlayCount count={song.playCount} />
               </>
             ) : null}
             <CoinBadge ticker={ticker} iconSrc={coinIcon} />

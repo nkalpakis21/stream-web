@@ -1,4 +1,4 @@
-import { formatPlayCount, playCountAriaLabel } from '@/lib/format/playCount';
+import { formatPlayCount, playCountAriaLabel, playCountSentence } from '@/lib/format/playCount';
 import './play-count.css';
 
 function PlayGlyph() {
@@ -15,7 +15,7 @@ function PlayGlyph() {
   );
 }
 
-/** ▶ 1.2K, or "1.2K plays" on the song page. Hidden at 0 or missing. */
+/** ▶ 1.2K, or "1 play" / "1.2K plays" on the song page. Hidden at 0 or missing. */
 export function PlayCount({
   count,
   variant = 'mark',
@@ -27,20 +27,27 @@ export function PlayCount({
   align?: 'end';
 }) {
   const text = formatPlayCount(count);
-  if (!text || typeof count !== 'number') return null;
-  const aria = playCountAriaLabel(count);
+  const sentence = typeof count === 'number' ? playCountSentence(count) : null;
+  if (!text || !sentence || typeof count !== 'number') return null;
+  const spoken = playCountAriaLabel(count);
+  const visible = (
+    <span className="play-count-visible" aria-hidden>
+      <PlayGlyph />
+      <span>{variant === 'sentence' ? sentence : text}</span>
+    </span>
+  );
   if (variant === 'sentence') {
     return (
-      <p className="play-count play-count-sentence" aria-label={aria}>
-        <PlayGlyph />
-        <span aria-hidden>{text} plays</span>
+      <p className="play-count play-count-sentence">
+        <span className="sr-only">{spoken}</span>
+        {visible}
       </p>
     );
   }
   return (
-    <span className={align === 'end' ? 'play-count song-listing-count' : 'play-count'} aria-label={aria}>
-      <PlayGlyph />
-      <span aria-hidden>{text}</span>
+    <span className={align === 'end' ? 'play-count song-listing-count' : 'play-count'}>
+      <span className="sr-only">{spoken}</span>
+      {visible}
     </span>
   );
 }

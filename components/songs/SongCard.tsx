@@ -31,7 +31,7 @@ import {
 } from '@/lib/songs/ownerTile';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
 import type { ComponentType } from 'react';
-import { PlayCount } from '@/components/songs/PlayCount';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { PrivateSongTag } from '@/components/songs/PrivateSongTag';
 import { UnavailableAudioRow } from '@/components/songs/UnavailableAudioRow';
 import { SWITCH_TAKE_LABEL, seedHasTwoTakes } from '@/lib/songs/takes';
@@ -201,20 +201,17 @@ export function SongCard({
         </div>
       ) : null}
       <div className={isCompact ? 'p-2' : 'p-3'}>
-        <div className="flex min-w-0 items-start gap-2">
-          <div className={showPrivate ? 'flex min-w-0 flex-1 items-center gap-2' : 'min-w-0 flex-1'}>
-            <Link href={`/songs/${shown.id}`} className={showPrivate ? 'block min-w-0' : 'block'}>
-              <h3
-                className={showPrivate ? 'truncate font-semibold' : 'font-semibold line-clamp-2'}
-                style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
-                data-entity="track"
-              >
-                {shown.title}
-              </h3>
-            </Link>
-            {showPrivate ? <PrivateSongTag /> : null}
-          </div>
-          <PlayCount count={shown.playCount} align="end" />
+        <div className={showPrivate ? 'flex min-w-0 items-center gap-2' : undefined}>
+          <Link href={`/songs/${shown.id}`} className={showPrivate ? 'block min-w-0' : 'block'}>
+            <h3
+              className={showPrivate ? 'truncate font-semibold' : 'font-semibold line-clamp-2'}
+              style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
+              data-entity="track"
+            >
+              {shown.title}
+            </h3>
+          </Link>
+          {showPrivate ? <PrivateSongTag /> : null}
         </div>
         {beatReady ? <BeatReadyTag songId={shown.id} /> : null}
         {name || showTicker ? (
@@ -229,12 +226,13 @@ export function SongCard({
                 <MaybeArtistLink
                   artistId={shown.artistId}
                   linkable={linkable}
-                  className="min-w-0 truncate"
+                  className="min-w-0 shrink truncate"
                   style={{ fontSize: 12, lineHeight: '16px', color: 'var(--mute)' }}
                   dataEntity="artist"
                 >
                   {name}
                 </MaybeArtistLink>
+                <ArtistLinePlayCount count={shown.playCount} />
               </>
             ) : null}
             <CoinBadge ticker={ticker} iconSrc={coinIcon} />
