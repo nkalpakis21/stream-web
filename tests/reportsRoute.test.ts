@@ -129,7 +129,7 @@ describe('block list cap', () => {
 });
 
 describe('parseReportRequest', () => {
-  it('accepts the six design reasons and a trimmed note', () => {
+  it('accepts every design reason and a trimmed note', () => {
     for (const reason of REPORT_REASONS) {
       const parsed = parseReportRequest({
         targetType: 'artist',
