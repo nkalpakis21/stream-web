@@ -876,6 +876,40 @@ describe('comment list empty copy', () => {
   });
 });
 
+describe('activity indexes', () => {
+  it('indexes notifications by userId and createdAt, including the unread filter', () => {
+    const indexes = JSON.parse(
+      readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')
+    ) as {
+      indexes: { collectionGroup: string; fields: { fieldPath: string; order: string }[] }[];
+    };
+    const notes = indexes.indexes.filter((index) => index.collectionGroup === 'notifications');
+    const fieldsOf = (wanted: string[]) =>
+      notes.some(
+        (index) =>
+          index.fields.length === wanted.length &&
+          index.fields.every((field, i) => `${field.fieldPath} ${field.order}` === wanted[i])
+      );
+    assert.equal(
+      fieldsOf(['userId ASCENDING', 'createdAt DESCENDING']),
+      true
+    );
+    assert.equal(
+      fieldsOf(['userId ASCENDING', 'read ASCENDING', 'createdAt DESCENDING']),
+      true
+    );
+    assert.equal(
+      fieldsOf(['userId ASCENDING', 'read ASCENDING', 'deletedAt ASCENDING']),
+      true
+    );
+    const inbox = readFileSync(new URL('../lib/services/notifications.ts', import.meta.url), 'utf8');
+    assert.match(inbox, /where\('userId', '==', userId\)/);
+    assert.match(inbox, /where\('read', '==', false\)/);
+    assert.match(inbox, /orderBy\('createdAt', 'desc'\)/);
+    assert.equal(inbox.includes("orderBy('updatedAt'"), false);
+  });
+});
+
 describe('notice copy', () => {
   it('names the fan and the artist, groups likes, and clips comment and DM text', () => {
     assert.equal(followNoticeText('Ada', 'Nova'), 'Ada followed Nova');

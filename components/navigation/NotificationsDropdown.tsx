@@ -5,7 +5,8 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { markNotificationRead, getUnreadNotifications } from '@/lib/services/notifications';
 import { useRouter } from 'next/navigation';
 import type { NotificationDocument } from '@/types/firestore';
-import { noticePath, noticeTitle } from '@/lib/notifications/copy';
+import { LISTENER_NAME, noticePath, noticeTitle } from '@/lib/notifications/copy';
+import { getInitials } from '@/lib/utils/avatar';
 import { formatDistanceToNow } from 'date-fns';
 
 // Serialized notification for client components
@@ -25,11 +26,36 @@ function noticeHref(notification: SerializedNotificationDocument): string {
 export const SONG_COVER_RADIUS_PX = 12;
 
 function NoticeMark({ notification }: { notification: SerializedNotificationDocument }) {
-  const songCover =
-    notification.type === 'song_ready' ||
+  const person =
+    notification.type === 'follow' ||
     notification.type === 'like' ||
-    (notification.type === 'comment' && notification.songId);
-  if (songCover && notification.songCoverUrl) {
+    notification.type === 'comment';
+  if (person) {
+    const name = notification.actorNames?.[0]?.trim() || LISTENER_NAME;
+    const photo = notification.actorPhotoURL?.trim();
+    if (photo) {
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt=""
+          width={40}
+          height={40}
+          className="h-10 w-10 shrink-0 rounded-full object-cover"
+        />
+      );
+    }
+    return (
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+        style={{ background: '#14141C', color: '#E8E6F2' }}
+        aria-hidden="true"
+      >
+        {getInitials(name)}
+      </span>
+    );
+  }
+  if (notification.songCoverUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -42,18 +68,11 @@ function NoticeMark({ notification }: { notification: SerializedNotificationDocu
       />
     );
   }
-  if (songCover) {
-    return (
-      <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center bg-accent/10"
-        style={{ borderRadius: SONG_COVER_RADIUS_PX }}
-      >
-        <span className="text-xs font-semibold text-accent">New</span>
-      </div>
-    );
-  }
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/10">
+    <div
+      className="flex h-10 w-10 shrink-0 items-center justify-center bg-accent/10"
+      style={{ borderRadius: SONG_COVER_RADIUS_PX }}
+    >
       <span className="text-xs font-semibold text-accent">New</span>
     </div>
   );
