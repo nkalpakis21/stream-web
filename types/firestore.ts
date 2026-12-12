@@ -678,9 +678,25 @@ export interface NotificationDocument {
   commentId?: string;
   /** Follower uid for a follow notice. */
   profileUid?: string;
-  /** Recent actors. Likes keep the last three. */
+  /** Recent actors, newest first. Likes keep the last three. */
   actorUids?: string[];
+  /** Parallel to actorUids. Missing names are "A Streamstar listener". */
+  actorNames?: string[];
+  /**
+   * Every actor in the current unread like group. A re-like of someone in
+   * this list does not raise actorCount. Display stays on actorUids.
+   */
+  countedActorUids?: string[];
   actorCount?: number;
+  /** Photo of the most recent actor. */
+  actorPhotoURL?: string | null;
+  songTitle?: string;
+  songCoverUrl?: string | null;
+  artistId?: string;
+  /** Follow notices, and artist comments. */
+  artistName?: string;
+  /** Clipped comment text. */
+  body?: string;
   read: boolean;
   createdAt: Timestamp;
   updatedAt?: Timestamp;

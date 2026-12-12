@@ -20,7 +20,8 @@ import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { noStoreJson } from '@/lib/http/noStore';
 import { platformFromRequest } from '@/lib/funnel/platform';
-import { notifyComment, notifyFollow, notifyLike } from '@/lib/server/activityNotify';
+import { notifyComment, notifyFollow, notifyLike, readActorFace } from '@/lib/server/activityNotify';
+import { dmPushBody, dmPushTitle } from '@/lib/notifications/copy';
 import { recordFunnelEvent } from '@/lib/server/funnel';
 import { countBadge } from '@/lib/server/notificationBadge';
 import {
@@ -57,6 +58,7 @@ type DmHooks = {
   blocked?: ((recipientUid: string, senderUid: string) => Promise<boolean>) | null;
   dmEnabled?: ((uid: string) => Promise<boolean>) | null;
   deliver?: ((uid: string, input: { conversationId: string; messageId: string; body: string }) => Promise<void>) | null;
+  senderName?: ((uid: string) => Promise<string | null>) | null;
 };
 
 let dmHooks: DmHooks | null = null;
@@ -131,9 +133,11 @@ async function authed(request: NextRequest): Promise<string> {
   });
 }
 
-function preview(content: string): string {
-  const clean = content.replace(/\s+/g, ' ').trim();
-  return clean.slice(0, 140) || 'New message';
+async function senderDisplayName(uid: string): Promise<string | null> {
+  if (dmHooks?.senderName) return dmHooks.senderName(uid);
+  if (dmHooks) return null;
+  const face = await readActorFace(uid);
+  return face.name;
 }
 
 async function loadMessage(messageId: string): Promise<DmMessage | null> {
@@ -205,7 +209,8 @@ export async function pushDmPOST(request: NextRequest) {
       blockedSender,
       dmDisabled,
     });
-    const body = preview(message.content);
+    const body = dmPushBody(message.content);
+    const title = dmPushTitle(await senderDisplayName(uid));
     for (const recipient of recipients) {
       if (dmHooks?.deliver) {
         await dmHooks.deliver(recipient, {
@@ -218,7 +223,7 @@ export async function pushDmPOST(request: NextRequest) {
       await deliverUserPush({
         uid: recipient,
         kind: 'dm',
-        title: 'New message',
+        title,
         body,
         data: {
           type: 'dm',

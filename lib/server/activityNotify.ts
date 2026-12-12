@@ -14,12 +14,20 @@ import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { deliverUserPush } from '@/lib/server/pushDelivery';
 import {
+  commentNoticeText,
+  commentNoticeBody,
+  followNoticeText,
+  likeNoticeText,
+  listenerName,
+} from '@/lib/notifications/copy';
+import {
   commentNoticeId,
   followNoticeId,
   isSafeId,
   likeNoticeId,
   nextLikeFields,
   shouldNotify,
+  type BlockLists,
 } from '@/lib/server/notificationModel';
 
 type NotifyResult = { notified: boolean };
@@ -31,6 +39,55 @@ function requireId(value: string, label: string): string {
 
 function deleted(value: unknown): boolean {
   return value != null;
+}
+
+function textField(snap: { get: (field: string) => unknown }, field: string): string {
+  const value = snap.get(field);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function uidList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
+async function blockLists(actorUid: string, recipientUid: string): Promise<BlockLists> {
+  const db = getAdminDb();
+  const [actorSnap, recipientSnap] = await Promise.all([
+    db.collection(COLLECTIONS.blocks).doc(actorUid).get(),
+    db.collection(COLLECTIONS.blocks).doc(recipientUid).get(),
+  ]);
+  return {
+    actorBlockedUids: uidList(actorSnap.get('blockedUids')),
+    recipientBlockedUids: uidList(recipientSnap.get('blockedUids')),
+  };
+}
+
+export async function readActorFace(uid: string): Promise<{ name: string; photoURL: string | null }> {
+  const snap = await getAdminDb().collection(COLLECTIONS.users).doc(uid).get();
+  const photo = textField(snap, 'photoURL');
+  return {
+    name: listenerName(textField(snap, 'displayName')),
+    photoURL: photo || null,
+  };
+}
+
+function songFace(snap: { get: (field: string) => unknown }): {
+  songTitle: string;
+  songCoverUrl: string | null;
+  artistId?: string;
+} {
+  const cover =
+    textField(snap, 'coverPosterUrl') ||
+    textField(snap, 'albumCoverThumbnail') ||
+    textField(snap, 'albumCoverPath') ||
+    '';
+  const artistId = textField(snap, 'artistId');
+  return {
+    songTitle: textField(snap, 'title'),
+    songCoverUrl: cover || null,
+    ...(artistId && isSafeId(artistId) ? { artistId } : {}),
+  };
 }
 
 /**
@@ -76,22 +133,30 @@ export async function notifyFollow(callerUid: string, followId: string): Promise
   if (typeof ownerId !== 'string' || !isSafeId(ownerId)) {
     throw new HttpError(404, 'Artist not found');
   }
-  if (!shouldNotify(uid, ownerId)) return { notified: false };
+  const blocks = await blockLists(uid, ownerId);
+  if (!shouldNotify(uid, ownerId, blocks)) return { notified: false };
 
+  const fan = await readActorFace(uid);
+  const artistName = textField(artistSnap, 'name');
+  const title = followNoticeText(fan.name, artistName);
   const noticeId = followNoticeId(id);
   const created = await createNoticeOnce(noticeId, {
     userId: ownerId,
     type: 'follow',
     actorUids: [uid],
+    actorNames: [fan.name],
     actorCount: 1,
+    actorPhotoURL: fan.photoURL,
     profileUid: uid,
+    artistId,
+    artistName,
   });
   if (!created) return { notified: false };
   await deliverUserPush({
     uid: ownerId,
     kind: 'follow',
-    title: 'New follower',
-    body: 'Someone followed you',
+    title,
+    body: title,
     data: { type: 'follow', notificationId: noticeId, profileUid: uid },
   });
   return { notified: true };
@@ -126,20 +191,28 @@ export async function notifyLike(callerUid: string, songId: string): Promise<Not
   if (typeof ownerId !== 'string' || !isSafeId(ownerId)) {
     throw new HttpError(404, 'Song not found');
   }
-  if (!shouldNotify(uid, ownerId)) return { notified: false };
+  const blocks = await blockLists(uid, ownerId);
+  if (!shouldNotify(uid, ownerId, blocks)) return { notified: false };
 
+  const face = await readActorFace(uid);
+  const songInfo = songFace(songSnap);
   const ref = db.collection(COLLECTIONS.notifications).doc(likeNoticeId(ownerId, song));
-  const actorCount = await db.runTransaction(async (tx) => {
+  const written = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    const current = snap.exists ? (snap.data() as Record<string, unknown>) : null;
+    const current = snap.exists ? (snap.data() as Record<string, unknown> | undefined) ?? null : null;
     const now = Timestamp.now();
     const next = nextLikeFields({
       id: ref.id,
       recipientUid: ownerId,
       songId: song,
       actorUid: uid,
+      actorName: face.name,
       current,
       nowMs: now.toMillis(),
+      songTitle: songInfo.songTitle,
+      songCoverUrl: songInfo.songCoverUrl,
+      artistId: songInfo.artistId,
+      actorPhotoURL: face.photoURL,
     });
     const createdAt =
       current && next.createdAtMs !== now.toMillis() ? (current.createdAt ?? now) : now;
@@ -148,14 +221,19 @@ export async function notifyLike(callerUid: string, songId: string): Promise<Not
       createdAt,
       updatedAt: now,
     });
-    return typeof next.fields.actorCount === 'number' ? next.fields.actorCount : 1;
+    return next;
   });
-  const body = actorCount > 1 ? `${actorCount} people liked your song` : 'Someone liked your song';
+  if (!written.newlyCounted) return { notified: false };
+  const title = likeNoticeText({
+    name: face.name,
+    songTitle: songInfo.songTitle,
+    actorCount: typeof written.fields.actorCount === 'number' ? written.fields.actorCount : 1,
+  });
   await deliverUserPush({
     uid: ownerId,
     kind: 'like',
-    title: 'New like',
-    body,
+    title,
+    body: title,
     data: { type: 'like', notificationId: ref.id, songId: song },
   });
   return { notified: true };
@@ -164,20 +242,30 @@ export async function notifyLike(callerUid: string, songId: string): Promise<Not
 async function recipientForTarget(
   targetType: unknown,
   targetId: unknown
-): Promise<string | null> {
+): Promise<{
+  ownerId: string | null;
+  songId?: string;
+  songTitle?: string;
+  songCoverUrl?: string | null;
+  artistId?: string;
+  artistName?: string;
+} | null> {
   if (typeof targetId !== 'string' || !isSafeId(targetId)) return null;
   const db = getAdminDb();
   if (targetType === 'song') {
     const song = await db.collection(COLLECTIONS.songs).doc(targetId).get();
     if (!song.exists || deleted(song.get('deletedAt'))) return null;
     const ownerId = song.get('ownerId');
-    return typeof ownerId === 'string' && isSafeId(ownerId) ? ownerId : null;
+    if (typeof ownerId !== 'string' || !isSafeId(ownerId)) return null;
+    const face = songFace(song);
+    return { ownerId, songId: targetId, ...face };
   }
   if (targetType === 'artist') {
     const artist = await db.collection(COLLECTIONS.artists).doc(targetId).get();
     if (!artist.exists || deleted(artist.get('deletedAt'))) return null;
     const ownerId = artist.get('ownerId');
-    return typeof ownerId === 'string' && isSafeId(ownerId) ? ownerId : null;
+    if (typeof ownerId !== 'string' || !isSafeId(ownerId)) return null;
+    return { ownerId, artistId: targetId, artistName: textField(artist, 'name') };
   }
   return null;
 }
@@ -197,8 +285,12 @@ export async function notifyComment(callerUid: string, commentId: string): Promi
   }
   if (snap.get('authorId') !== uid) throw new HttpError(403, 'Forbidden');
 
-  const ownerId = await recipientForTarget(snap.get('targetType'), snap.get('targetId'));
-  let recipient = ownerId && shouldNotify(uid, ownerId) ? ownerId : null;
+  const target = await commentTarget(snap.get('targetType'), snap.get('targetId'));
+  let recipient = target.ownerId;
+  if (recipient) {
+    const blocks = await blockLists(uid, recipient);
+    if (!shouldNotify(uid, recipient, blocks)) recipient = null;
+  }
   if (!recipient) {
     const parentId = snap.get('parentCommentId');
     if (typeof parentId === 'string' && isSafeId(parentId)) {
@@ -209,38 +301,62 @@ export async function notifyComment(callerUid: string, commentId: string): Promi
         !deleted(parent.get('deletedAt')) &&
         parent.get('deleted') !== true &&
         typeof authorId === 'string' &&
-        isSafeId(authorId) &&
-        shouldNotify(uid, authorId)
+        isSafeId(authorId)
       ) {
-        recipient = authorId;
+        const blocks = await blockLists(uid, authorId);
+        if (shouldNotify(uid, authorId, blocks)) recipient = authorId;
       }
     }
   }
   if (!recipient) return { notified: false };
 
-  const songId = snap.get('targetType') === 'song' ? snap.get('targetId') : undefined;
-  const song = typeof songId === 'string' && isSafeId(songId) ? songId : undefined;
+  const face = await readActorFace(uid);
+  const subject = target.songTitle || target.artistName || '';
+  const title = commentNoticeText(face.name, subject);
+  const body = commentNoticeBody(textField(snap, 'content'));
   const noticeId = commentNoticeId(id);
   const created = await createNoticeOnce(noticeId, {
     userId: recipient,
     type: 'comment',
     actorUids: [uid],
+    actorNames: [face.name],
     actorCount: 1,
-    ...(song ? { songId: song } : {}),
+    actorPhotoURL: face.photoURL,
     commentId: id,
+    body,
+    ...(target.songId ? { songId: target.songId, songTitle: target.songTitle } : {}),
+    ...(target.songCoverUrl ? { songCoverUrl: target.songCoverUrl } : {}),
+    ...(target.artistId ? { artistId: target.artistId } : {}),
+    ...(target.artistName ? { artistName: target.artistName } : {}),
   });
   if (!created) return { notified: false };
   await deliverUserPush({
     uid: recipient,
     kind: 'comment',
-    title: 'New comment',
-    body: song ? 'Someone commented on your song' : 'Someone commented',
+    title,
+    body,
     data: {
       type: 'comment',
       notificationId: noticeId,
-      ...(song ? { songId: song } : {}),
+      ...(target.songId ? { songId: target.songId } : {}),
       commentId: id,
     },
   });
   return { notified: true };
+}
+
+async function commentTarget(
+  targetType: unknown,
+  targetId: unknown
+): Promise<{
+  ownerId: string | null;
+  songId?: string;
+  songTitle?: string;
+  songCoverUrl?: string | null;
+  artistId?: string;
+  artistName?: string;
+}> {
+  const looked = await recipientForTarget(targetType, targetId);
+  if (!looked) return { ownerId: null };
+  return looked;
 }

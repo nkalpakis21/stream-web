@@ -42,7 +42,18 @@ import {
   setNotificationHttpForTests,
   setPushDmForTests,
 } from '../lib/server/notificationHttp';
-import { notifyComment, notifyFollow } from '../lib/server/activityNotify';
+import { notifyComment, notifyFollow, notifyLike } from '../lib/server/activityNotify';
+import {
+  LISTENER_NAME,
+  commentNoticeBody,
+  commentNoticeText,
+  dmPushBody,
+  dmPushTitle,
+  followNoticeText,
+  likeNoticeText,
+  noticePath,
+  noticeTitle,
+} from '../lib/notifications/copy';
 import { HttpError } from '../lib/api/requireAuth';
 import { claimPushSlot, deliverUserPush, setPushDeliveryForTests } from '../lib/server/pushDelivery';
 import { notifyOwnerSongReady, setSongReadyPushForTests, songReadyPushMessages } from '../lib/server/expoPush';
@@ -73,34 +84,44 @@ describe('like grouping', () => {
     assert.equal(likeNoticeId('owner', 'song-1'), 'like_owner_song-1');
     assert.equal(shouldNotify('ada', 'ada'), false);
     assert.equal(shouldNotify('ada', 'owner'), true);
+    assert.equal(shouldNotify('ada', 'owner', { actorBlockedUids: ['owner'] }), false);
+    assert.equal(shouldNotify('ada', 'owner', { recipientBlockedUids: ['ada'] }), false);
+    assert.equal(shouldNotify('ada', 'owner', { actorBlockedUids: ['someone'] }), true);
 
-    const first = applyLikeActor(null, 'ada');
+    const first = applyLikeActor(null, 'ada', 'Ada');
     assert.deepEqual(first.actorUids, ['ada']);
+    assert.deepEqual(first.actorNames, ['Ada']);
     assert.equal(first.actorCount, 1);
+    assert.equal(first.newlyCounted, true);
     assert.equal(first.read, false);
 
-    const second = applyLikeActor({ ...first, createdAtMs: 10 }, 'bea');
+    const second = applyLikeActor({ ...first, createdAtMs: 10 }, 'bea', 'Bea');
     assert.deepEqual(second.actorUids, ['bea', 'ada']);
+    assert.deepEqual(second.actorNames, ['Bea', 'Ada']);
     assert.equal(second.actorCount, 2);
     assert.equal(second.createdAtMs, 10);
 
-    const repeat = applyLikeActor(second, 'ada');
+    const repeat = applyLikeActor(second, 'ada', 'Ada');
     assert.deepEqual(repeat.actorUids, ['ada', 'bea']);
-    assert.equal(repeat.actorCount, 3);
+    assert.equal(repeat.actorCount, 2);
+    assert.equal(repeat.newlyCounted, false);
+    assert.deepEqual(repeat.countedActorUids, ['ada', 'bea']);
 
     let group = repeat;
-    group = applyLikeActor(group, 'cara');
-    group = applyLikeActor(group, 'dee');
+    group = applyLikeActor(group, 'cara', 'Cara');
+    group = applyLikeActor(group, 'dee', 'Dee');
     assert.equal(group.actorUids.length, LIKE_ACTOR_CAP);
     assert.deepEqual(group.actorUids, ['dee', 'cara', 'ada']);
-    assert.equal(group.actorCount, 5);
+    assert.deepEqual(group.actorNames, ['Dee', 'Cara', 'Ada']);
+    assert.equal(group.actorCount, 4);
+    assert.equal(group.countedActorUids.includes('bea'), true);
 
-    const read = applyLikeActor({ ...group, read: true, createdAtMs: 10 }, 'ed');
+    const read = applyLikeActor({ ...group, read: true, createdAtMs: 10 }, 'ed', 'Ed');
     assert.deepEqual(read.actorUids, ['ed']);
     assert.equal(read.actorCount, 1);
     assert.equal(read.createdAtMs, null);
 
-    const deleted = applyLikeActor({ ...group, deleted: true }, 'fay');
+    const deleted = applyLikeActor({ ...group, deleted: true }, 'fay', 'Fay');
     assert.deepEqual(deleted.actorUids, ['fay']);
     assert.equal(deleted.actorCount, 1);
 
@@ -109,6 +130,7 @@ describe('like grouping', () => {
       recipientUid: 'owner',
       songId: 'song-1',
       actorUid: 'bea',
+      actorName: 'Bea',
       current: { read: false, actorUids: ['ada'], actorCount: 1, createdAt: 10, deletedAt: null },
       nowMs: 99,
     });
@@ -124,6 +146,7 @@ describe('like grouping', () => {
       recipientUid: 'owner',
       songId: 'song-1',
       actorUid: 'cara',
+      actorName: 'Cara',
       current: { read: true, actorUids: ['ada', 'bea'], actorCount: 4, createdAt: 10 },
       nowMs: 50,
     });
@@ -676,6 +699,7 @@ function noticeMemory() {
         const data = rows(name).get(id);
         return {
           exists: data !== undefined,
+          data: () => (data ? { ...data } : undefined),
           get(field: string) {
             return data?.[field];
           },
@@ -801,5 +825,124 @@ describe('follow and comment retry dedupe', () => {
       (error: unknown) => error instanceof HttpError && error.status === 404
     );
     assert.deepEqual(pushes, ['owner']);
+  });
+});
+
+describe('notice copy', () => {
+  it('names the fan and the artist, groups likes, and clips comment and DM text', () => {
+    assert.equal(followNoticeText('Ada', 'Nova'), 'Ada followed Nova');
+    assert.equal(followNoticeText('  ', 'Nova'), `${LISTENER_NAME} followed Nova`);
+    assert.equal(likeNoticeText({ name: 'Ada', songTitle: 'Night Drive', actorCount: 1 }), 'Ada liked Night Drive');
+    assert.equal(
+      likeNoticeText({ name: null, songTitle: 'Night Drive', actorCount: 2 }),
+      `${LISTENER_NAME} and 1 other liked Night Drive`
+    );
+    assert.equal(
+      likeNoticeText({ name: 'Ada', songTitle: 'Night Drive', actorCount: 4 }),
+      'Ada and 3 others liked Night Drive'
+    );
+    assert.equal(commentNoticeText('Ada', 'Night Drive'), 'Ada commented on Night Drive');
+    assert.equal(commentNoticeBody('a'.repeat(80)), 'a'.repeat(80));
+    assert.equal(commentNoticeBody('a'.repeat(81)), `${'a'.repeat(80)}…`);
+    assert.equal(dmPushTitle(null), LISTENER_NAME);
+    assert.equal(dmPushTitle('Ada'), 'Ada');
+    assert.equal(dmPushBody('b'.repeat(101)), `${'b'.repeat(100)}…`);
+    assert.equal(dmPushBody('hello'), 'hello');
+    assert.equal(
+      noticeTitle({
+        type: 'follow',
+        actorNames: ['Ada'],
+        artistName: 'Nova',
+      }),
+      'Ada followed Nova'
+    );
+    assert.equal(noticePath({ type: 'follow', profileUid: 'fan-1' }), '/users/fan-1');
+    assert.equal(noticePath({ type: 'comment', artistId: 'artist-1' }), '/artists/artist-1');
+    assert.equal(noticePath({ type: 'like', songId: 'song-1' }), '/songs/song-1');
+    assert.equal(noticePath({ type: 'comment', songId: 'song-1', artistId: 'artist-1' }), '/songs/song-1');
+  });
+});
+
+describe('blocks and re-likes', () => {
+  function pushHarness() {
+    const pushes: string[] = [];
+    setPushDeliveryForTests({
+      prefs: async () => defaultPushPrefs(),
+      claim: async () => true,
+      tokens: async () => ['ExponentPushToken[abc12345]'],
+      badge: async () => 1,
+      send: async (uid) => {
+        pushes.push(uid);
+      },
+    });
+    return pushes;
+  }
+
+  it('skips follow, like, and comment notices when either person blocked the other', async () => {
+    const cases = [
+      { blocker: 'alice', blocked: 'owner' },
+      { blocker: 'owner', blocked: 'alice' },
+    ];
+    for (const direction of cases) {
+      const memory = noticeMemory();
+      memory.rows('follows').set('follow-1', { followerId: 'alice', artistId: 'artist-1' });
+      memory.rows('artists').set('artist-1', { ownerId: 'owner', name: 'Nova' });
+      memory.rows('users').set('alice', { displayName: 'Ada' });
+      memory.rows('songs').set('song-1', { ownerId: 'owner', title: 'Night Drive', artistId: 'artist-1' });
+      memory.rows('likes').set('alice_song-1', { userId: 'alice', songId: 'song-1' });
+      memory.rows('comments').set('cmt-1', {
+        authorId: 'alice',
+        targetType: 'song',
+        targetId: 'song-1',
+        content: 'hello there',
+      });
+      memory.rows('blocks').set(direction.blocker, { blockedUids: [direction.blocked] });
+      setAdminDbForTests(memory.db);
+      const pushes = pushHarness();
+
+      assert.deepEqual(await notifyFollow('alice', 'follow-1'), { notified: false });
+      assert.deepEqual(await notifyLike('alice', 'song-1'), { notified: false });
+      assert.deepEqual(await notifyComment('alice', 'cmt-1'), { notified: false });
+      assert.equal(memory.rows('notifications').size, 0);
+      assert.deepEqual(pushes, []);
+    }
+  });
+
+  it('does not raise the like count when the same person likes again', async () => {
+    const memory = noticeMemory();
+    memory.rows('songs').set('song-1', {
+      ownerId: 'owner',
+      title: 'Night Drive',
+      artistId: 'artist-1',
+      coverPosterUrl: 'https://cdn.example/cover.jpg',
+    });
+    memory.rows('likes').set('alice_song-1', { userId: 'alice', songId: 'song-1' });
+    memory.rows('likes').set('bea_song-1', { userId: 'bea', songId: 'song-1' });
+    memory.rows('users').set('alice', { displayName: 'Ada', photoURL: 'https://cdn.example/ada.jpg' });
+    memory.rows('users').set('bea', { displayName: 'Bea' });
+    setAdminDbForTests(memory.db);
+    const pushes = pushHarness();
+
+    assert.deepEqual(await notifyLike('alice', 'song-1'), { notified: true });
+    assert.deepEqual(await notifyLike('alice', 'song-1'), { notified: false });
+    const once = memory.rows('notifications').get('like_owner_song-1');
+    assert.equal(once?.actorCount, 1);
+    assert.deepEqual(once?.countedActorUids, ['alice']);
+    assert.deepEqual(once?.actorNames, ['Ada']);
+    assert.equal(once?.actorPhotoURL, 'https://cdn.example/ada.jpg');
+    assert.equal(once?.songTitle, 'Night Drive');
+    assert.equal(once?.songCoverUrl, 'https://cdn.example/cover.jpg');
+    assert.equal(once?.artistId, 'artist-1');
+    assert.ok(once?.updatedAt);
+
+    assert.deepEqual(await notifyLike('bea', 'song-1'), { notified: true });
+    assert.deepEqual(await notifyLike('alice', 'song-1'), { notified: false });
+    const grouped = memory.rows('notifications').get('like_owner_song-1');
+    assert.equal(grouped?.actorCount, 2);
+    assert.deepEqual(grouped?.actorUids, ['alice', 'bea']);
+    assert.deepEqual(grouped?.actorNames, ['Ada', 'Bea']);
+    assert.deepEqual(grouped?.countedActorUids, ['alice', 'bea']);
+    assert.equal(memory.rows('notifications').size, 1);
+    assert.deepEqual(pushes, ['owner', 'owner']);
   });
 });

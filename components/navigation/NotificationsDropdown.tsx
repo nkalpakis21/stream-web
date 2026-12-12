@@ -5,6 +5,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { markNotificationRead, getUnreadNotifications } from '@/lib/services/notifications';
 import { useRouter } from 'next/navigation';
 import type { NotificationDocument } from '@/types/firestore';
+import { noticePath, noticeTitle } from '@/lib/notifications/copy';
 import { formatDistanceToNow } from 'date-fns';
 
 // Serialized notification for client components
@@ -13,18 +14,11 @@ type SerializedNotificationDocument = Omit<NotificationDocument, 'createdAt'> & 
 };
 
 function noticeLabel(notification: SerializedNotificationDocument): string {
-  if (notification.type === 'follow') return 'New follower';
-  if (notification.type === 'like') {
-    const count = notification.actorCount ?? 1;
-    return count > 1 ? `${count} people liked your song` : 'Someone liked your song';
-  }
-  if (notification.type === 'comment') return 'New comment';
-  return 'Your song is ready!';
+  return noticeTitle(notification);
 }
 
-function noticeHref(notification: SerializedNotificationDocument): string | null {
-  if (notification.type === 'follow') return null;
-  return notification.songId ? `/songs/${notification.songId}` : null;
+function noticeHref(notification: SerializedNotificationDocument): string {
+  return noticePath(notification);
 }
 
 interface NotificationsDropdownProps {
@@ -147,6 +141,11 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
                         <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors">
                           {noticeLabel(notification)}
                         </p>
+                        {notification.type === 'comment' && notification.body ? (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {notification.body}
+                          </p>
+                        ) : null}
                         <p className="text-xs text-muted-foreground mt-1">
                           {timeAgo}
                         </p>

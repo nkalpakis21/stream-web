@@ -39,62 +39,111 @@ export function commentNoticeId(commentId: string): string {
   return `comment_${commentId}`;
 }
 
-/** A user is never notified about their own action. */
-export function shouldNotify(actorUid: string, recipientUid: string): boolean {
-  return Boolean(actorUid) && Boolean(recipientUid) && actorUid !== recipientUid;
+export type BlockLists = {
+  /** Uids the actor has blocked. */
+  actorBlockedUids?: readonly string[] | null;
+  /** Uids the recipient has blocked. */
+  recipientBlockedUids?: readonly string[] | null;
+};
+
+/**
+ * Skip a notice when the actor is the recipient, or when either person has
+ * blocked the other. Block lists are optional so a caller that has not loaded
+ * them yet still rejects self-notices.
+ */
+export function shouldNotify(
+  actorUid: string,
+  recipientUid: string,
+  blocks?: BlockLists | null
+): boolean {
+  if (!actorUid || !recipientUid || actorUid === recipientUid) return false;
+  if (!blocks) return true;
+  if ((blocks.actorBlockedUids ?? []).includes(recipientUid)) return false;
+  if ((blocks.recipientBlockedUids ?? []).includes(actorUid)) return false;
+  return true;
 }
 
 export type LikeGroup = {
   read: boolean;
+  /** Last LIKE_ACTOR_CAP actors, newest first. */
   actorUids: string[];
+  actorNames: string[];
+  /** Every actor in this unread group, used so a re-like does not raise the count. */
+  countedActorUids: string[];
   actorCount: number;
   createdAtMs: number | null;
   deleted: boolean;
+  /** True when this call added the actor to the count. */
+  newlyCounted: boolean;
 };
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
 
 export function readLikeGroup(data: Record<string, unknown> | null | undefined): LikeGroup | null {
   if (!data) return null;
-  const actorUids = Array.isArray(data.actorUids)
-    ? data.actorUids.filter((id): id is string => typeof id === 'string' && id.length > 0)
-    : [];
+  const actorUids = stringList(data.actorUids);
+  const actorNames = stringList(data.actorNames);
+  const counted = stringList(data.countedActorUids);
   const rawCount = data.actorCount;
   const actorCount =
     typeof rawCount === 'number' && Number.isFinite(rawCount) && rawCount > 0
       ? Math.floor(rawCount)
-      : actorUids.length;
+      : counted.length || actorUids.length;
   return {
     read: data.read === true,
     actorUids,
+    actorNames,
+    countedActorUids: counted.length > 0 ? counted : actorUids,
     actorCount,
     createdAtMs: millisOf(data.createdAt),
     deleted: data.deletedAt != null,
+    newlyCounted: false,
   };
 }
 
 /**
- * While the group is unread, the new actor is kept and the list stays at the
- * last LIKE_ACTOR_CAP distinct actors (newest first). actorCount counts every
- * like in the open group, including a repeat from someone already listed.
- * A read or soft-deleted group starts over.
+ * Display list stays at the last LIKE_ACTOR_CAP actors, newest first.
+ * actorCount counts each person once per unread group. A re-like moves that
+ * person to the front and does not raise the count. A read or deleted group
+ * starts over.
  */
-export function applyLikeActor(group: LikeGroup | null, actorUid: string): LikeGroup {
+export function applyLikeActor(
+  group: LikeGroup | null,
+  actorUid: string,
+  actorName: string
+): LikeGroup {
   const fresh = !group || group.read || group.deleted;
   if (fresh) {
     return {
       read: false,
       actorUids: [actorUid],
+      actorNames: [actorName],
+      countedActorUids: [actorUid],
       actorCount: 1,
       createdAtMs: null,
       deleted: false,
+      newlyCounted: true,
     };
   }
-  const rest = group.actorUids.filter((id) => id !== actorUid);
+  const already = group.countedActorUids.includes(actorUid);
+  const pairs = group.actorUids.map((id, index) => ({
+    id,
+    name: group.actorNames[index] || actorName,
+  }));
+  const rest = pairs.filter((pair) => pair.id !== actorUid);
+  const visible = [{ id: actorUid, name: actorName }, ...rest].slice(0, LIKE_ACTOR_CAP);
   return {
     read: false,
-    actorUids: [actorUid, ...rest].slice(0, LIKE_ACTOR_CAP),
-    actorCount: group.actorCount + 1,
+    actorUids: visible.map((pair) => pair.id),
+    actorNames: visible.map((pair) => pair.name),
+    countedActorUids: already ? group.countedActorUids : [...group.countedActorUids, actorUid],
+    actorCount: already ? group.actorCount : group.actorCount + 1,
     createdAtMs: group.createdAtMs,
     deleted: false,
+    newlyCounted: !already,
   };
 }
 
@@ -103,20 +152,32 @@ export function nextLikeFields(input: {
   recipientUid: string;
   songId: string;
   actorUid: string;
+  actorName: string;
   current: Record<string, unknown> | null;
   nowMs: number;
-}): { fields: Record<string, unknown>; createdAtMs: number } {
-  const group = applyLikeActor(readLikeGroup(input.current), input.actorUid);
+  songTitle?: string;
+  songCoverUrl?: string | null;
+  artistId?: string;
+  actorPhotoURL?: string | null;
+}): { fields: Record<string, unknown>; createdAtMs: number; newlyCounted: boolean } {
+  const group = applyLikeActor(readLikeGroup(input.current), input.actorUid, input.actorName);
   const createdAtMs = group.createdAtMs ?? input.nowMs;
   return {
     createdAtMs,
+    newlyCounted: group.newlyCounted,
     fields: {
       id: input.id,
       userId: input.recipientUid,
       type: 'like',
       actorUids: group.actorUids,
+      actorNames: group.actorNames,
+      countedActorUids: group.countedActorUids,
       actorCount: group.actorCount,
+      actorPhotoURL: input.actorPhotoURL ?? null,
       songId: input.songId,
+      ...(input.songTitle ? { songTitle: input.songTitle } : {}),
+      ...(input.songCoverUrl ? { songCoverUrl: input.songCoverUrl } : {}),
+      ...(input.artistId ? { artistId: input.artistId } : {}),
       read: false,
       deletedAt: null,
     },

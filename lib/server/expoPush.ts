@@ -9,6 +9,7 @@
  */
 
 import { createHash } from 'crypto';
+import { songReadyNoticeText } from '@/lib/notifications/copy';
 import { waitUntil } from '@vercel/functions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { COLLECTIONS } from '@/lib/firebase/collections';
@@ -63,8 +64,7 @@ export function pushTokenDocId(token: string): string {
 }
 
 export function songReadyMessageText(title: string): string {
-  const clean = title.replace(/\s+/g, ' ').trim().slice(0, 80);
-  return `${clean || 'Your song'} is ready`;
+  return songReadyNoticeText(title);
 }
 
 export function songReadyPushMessages(
