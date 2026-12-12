@@ -28,6 +28,7 @@ import type { MessageDocument, ConversationDocument, UserDocument } from '@/type
 import { formatDistanceToNow } from 'date-fns';
 import { useUsersData, useArtistsData } from '@/hooks/useUserDisplayName';
 import { DmAvatar } from '@/components/chat/DmAvatar';
+import { messageListNearBottom } from '@/lib/dm/chatLayout';
 import type { AIArtistDocument } from '@/types/firestore';
 import './dm-actions.css';
 
@@ -59,7 +60,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [rulesDenied, setRulesDenied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   // Extract unique sender IDs from messages
@@ -115,11 +115,62 @@ export function ChatView({ conversationId }: ChatViewProps) {
       });
   }, [conversationId]);
 
-  // Scroll to bottom when messages change
+  // Keep the latest message in view. New messages pin the list. A resize
+  // (keyboard, frame) pins only if the list was already near the bottom.
   useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = messagesContainerRef.current;
+    if (!list) return;
+
+    let stick = true;
+    let pinning = false;
+    const remember = () => {
+      if (pinning) return;
+      stick = messageListNearBottom({
+        scrollTop: list.scrollTop,
+        scrollHeight: list.scrollHeight,
+        clientHeight: list.clientHeight,
+      });
+    };
+    const pin = () => {
+      if (!stick) return;
+      pinning = true;
+      list.scrollTop = list.scrollHeight;
+      pinning = false;
+    };
+
+    pin();
+    list.addEventListener('scroll', remember, { passive: true });
+
+    const onKeyboard = () => {
+      stick = messageListNearBottom({
+        scrollTop: list.scrollTop,
+        scrollHeight: list.scrollHeight,
+        clientHeight: list.clientHeight,
+      });
+      requestAnimationFrame(() => pin());
+    };
+    window.addEventListener('chat-keyboard-inset', onKeyboard);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => pin());
+      observer.observe(list);
+      const frame = list.closest('.chat-thread-frame');
+      if (frame) observer.observe(frame);
     }
+
+    const styleObserver = new MutationObserver(() => pin());
+    styleObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+
+    return () => {
+      list.removeEventListener('scroll', remember);
+      window.removeEventListener('chat-keyboard-inset', onKeyboard);
+      observer?.disconnect();
+      styleObserver.disconnect();
+    };
   }, [messages]);
 
   // Real-time updates for messages
@@ -384,6 +435,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
       
       <div 
         ref={messagesContainerRef}
+        data-dm-messages=""
         className="flex-1 overflow-y-auto p-4 space-y-4"
       >
         {messages.length === 0 ? (
@@ -495,7 +547,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
 
       {blockedReady ? (

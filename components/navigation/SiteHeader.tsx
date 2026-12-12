@@ -59,7 +59,11 @@ export function SiteHeader() {
   return (
     <header
       className="sticky top-0 z-50"
-      style={{ background: 'var(--bg)', borderBottom: '1px solid var(--line)' }}
+      style={{
+        background: 'var(--bg)',
+        borderBottom: '1px solid var(--line)',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+      }}
     >
       <div
         className="mx-auto flex max-w-7xl items-center gap-3 px-3 sm:gap-4 sm:px-6"

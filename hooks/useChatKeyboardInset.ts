@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { keyboardCoveredPx } from '@/lib/dm/chatLayout';
+import { readKeyboardViewport } from '@/lib/dm/chatLayout';
 
-/** Publishes --chat-keyboard while an open thread is on screen. */
+/** Publishes --chat-keyboard and --chat-vv-top while an open thread is on screen. */
 export function useChatKeyboardInset(active: boolean): void {
   useEffect(() => {
     if (!active) return;
@@ -11,8 +11,21 @@ export function useChatKeyboardInset(active: boolean): void {
     const apply = () => {
       const viewport = window.visualViewport;
       const layout = root.clientHeight;
-      const visible = viewport ? viewport.height + viewport.offsetTop : layout;
-      root.style.setProperty('--chat-keyboard', `${keyboardCoveredPx(layout, visible)}px`);
+      if (!viewport) {
+        root.style.setProperty('--chat-keyboard', '0px');
+        root.style.setProperty('--chat-vv-top', '0px');
+        return;
+      }
+      const reading = readKeyboardViewport({
+        scale: viewport.scale,
+        layoutHeight: layout,
+        visualHeight: viewport.height,
+        offsetTop: viewport.offsetTop,
+      });
+      if (!reading) return;
+      window.dispatchEvent(new Event('chat-keyboard-inset'));
+      root.style.setProperty('--chat-keyboard', `${reading.keyboardPx}px`);
+      root.style.setProperty('--chat-vv-top', `${reading.viewportTopPx}px`);
     };
     apply();
     window.visualViewport?.addEventListener('resize', apply);
@@ -23,6 +36,7 @@ export function useChatKeyboardInset(active: boolean): void {
       window.visualViewport?.removeEventListener('scroll', apply);
       window.removeEventListener('resize', apply);
       root.style.removeProperty('--chat-keyboard');
+      root.style.removeProperty('--chat-vv-top');
     };
   }, [active]);
 }

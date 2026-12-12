@@ -162,11 +162,11 @@ function ChatPageContent() {
   return (
     <div className={threadOpen ? 'chat-thread-frame bg-background' : 'min-h-screen bg-background'}>
       <main
-        className={`mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 ${
-          threadOpen ? 'flex min-h-0 flex-1 flex-col py-4 lg:block lg:py-12' : 'py-8 lg:py-12'
+        className={`mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-12 ${
+          threadOpen ? 'flex min-h-0 flex-1 flex-col lg:block' : ''
         }`}
       >
-        <div className={threadOpen ? 'mb-4 shrink-0 lg:mb-8' : 'mb-8'}>
+        <div className={threadOpen ? 'mb-4 hidden shrink-0 lg:mb-8 lg:block' : 'mb-8'}>
           <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-2">Chat</h1>
           <p className="text-lg text-muted-foreground">
             Direct messages and group chats
@@ -175,7 +175,7 @@ function ChatPageContent() {
 
         <div
           className={`grid grid-cols-1 gap-6 lg:h-[calc(100vh-300px)] lg:min-h-[600px] lg:grid-cols-3 ${
-            threadOpen ? 'min-h-0 flex-1' : 'h-[calc(100vh-300px)] min-h-[600px]'
+            threadOpen ? 'min-h-0 flex-1' : 'h-[calc(100vh-300px)]'
           }`}
         >
           <div

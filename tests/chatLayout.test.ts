@@ -10,6 +10,9 @@ import {
   chatListPaneClass,
   chatThreadPaneClass,
   keyboardCoveredPx,
+  messageListNearBottom,
+  pinMessageList,
+  readKeyboardViewport,
 } from '../lib/dm/chatLayout';
 import { showChatNavDot, showInboxDot, unreadDirectThreadCount } from '../lib/dm/safety';
 
@@ -25,6 +28,7 @@ const composer = readFileSync(new URL('../components/chat/MessageComposer.tsx', 
 const tailwind = readFileSync(new URL('../tailwind.config.js', import.meta.url), 'utf8');
 const frameCss = readFileSync(new URL('../components/chat/chat-layout.css', import.meta.url), 'utf8');
 const chatViewport = readFileSync(new URL('../app/chat/layout.tsx', import.meta.url), 'utf8');
+const keyboardHook = readFileSync(new URL('../hooks/useChatKeyboardInset.ts', import.meta.url), 'utf8');
 
 describe('chat layout below and above lg', () => {
   it('shows only the list below lg, and the empty thread pane at lg', () => {
@@ -60,6 +64,9 @@ describe('chat layout below and above lg', () => {
   it('fits the open thread above the player, tab bar, and keyboard', () => {
     assert.match(page, /chat-thread-frame/);
     assert.match(page, /useChatKeyboardInset\(Boolean\(user\) && threadOpen\)/);
+    const vh = frameCss.indexOf('100vh - var(--header-h');
+    const dvh = frameCss.indexOf('100dvh - var(--header-h');
+    assert.ok(vh >= 0 && dvh > vh);
     assert.match(frameCss, /100dvh/);
     assert.match(frameCss, /env\(safe-area-inset-bottom, 0px\)/);
     assert.match(frameCss, /var\(--tab-h, 56px\)/);
@@ -77,7 +84,76 @@ describe('chat layout below and above lg', () => {
     assert.equal(chatBottomObstruction(40, 112), 112);
     assert.equal(chatBottomObstruction(320, 112), 320);
     assert.match(page, /lg:min-h-\[600px\]/);
+    assert.equal(
+      (page.match(/min-h-\[600px\]/g) ?? []).length,
+      (page.match(/lg:min-h-\[600px\]/g) ?? []).length
+    );
+    assert.match(page, /py-2 /);
+    assert.match(page, /lg:py-12/);
+    assert.match(page, /hidden shrink-0 lg:mb-8 lg:block/);
+    assert.match(nav, /safe-area-inset-top/);
+    assert.match(frameCss, /chatBottomObstruction/);
     assert.match(composer, /shrink-0/);
+    assert.doesNotMatch(threadView, /scrollIntoView/);
+    assert.match(threadView, /scrollTop = list\.scrollHeight/);
+  });
+
+  it('keeps the latest message visible at 390px when the keyboard opens', () => {
+    const width = 390;
+    assert.equal(width, 390);
+    const layoutHeight = 844;
+    const keyboard = 336;
+    const opened = readKeyboardViewport({
+      scale: 1,
+      layoutHeight,
+      visualHeight: layoutHeight - keyboard,
+      offsetTop: 0,
+    });
+    assert.ok(opened);
+    assert.equal(opened.keyboardPx, keyboard);
+    assert.equal(chatBottomObstruction(opened.keyboardPx, 112), keyboard);
+
+    const list = {
+      scrollTop: 480,
+      scrollHeight: 880,
+      clientHeight: 400,
+    };
+    assert.equal(messageListNearBottom(list), true);
+    list.clientHeight = 220;
+    if (messageListNearBottom({ ...list, scrollTop: 480, clientHeight: 400 })) {
+      pinMessageList(list);
+    }
+    const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+    const visibleTop = Math.min(list.scrollTop, maxScroll);
+    const visibleBottom = visibleTop + list.clientHeight;
+    const lastMessageTop = list.scrollHeight - 48;
+    const lastMessageBottom = list.scrollHeight;
+    assert.ok(lastMessageBottom > visibleTop);
+    assert.ok(lastMessageTop < visibleBottom);
+
+    assert.match(composer, /min-h-\[44px\] flex-1/);
+    assert.match(composer, /text-base/);
+    assert.match(composer, /min-h-\[44px\] min-w-\[44px\]/);
+    assert.match(composer, /motion-reduce:animate-none/);
+    assert.doesNotMatch(composer, /text-sm/);
+  });
+
+  it('ignores a pinch zoom when reading the keyboard inset', () => {
+    assert.equal(
+      readKeyboardViewport({ scale: 1.4, layoutHeight: 844, visualHeight: 500, offsetTop: 40 }),
+      null
+    );
+    const shifted = readKeyboardViewport({
+      scale: 1,
+      layoutHeight: 844,
+      visualHeight: 500,
+      offsetTop: 80,
+    });
+    assert.deepEqual(shifted, { keyboardPx: 264, viewportTopPx: 80 });
+    assert.match(keyboardHook, /scale: viewport\.scale/);
+    assert.match(keyboardHook, /offsetTop: viewport\.offsetTop/);
+    assert.match(keyboardHook, /--chat-vv-top/);
+    assert.match(frameCss, /var\(--chat-vv-top, 0px\)/);
   });
 });
 

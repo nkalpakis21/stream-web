@@ -1,20 +1,32 @@
 /*
  * Open thread below lg. The frame sits under the sticky header and stops
- * above the mini player and the bottom tab bar. 100dvh tracks the dynamic
- * viewport, including the keyboard when the layout viewport resizes.
- * --chat-keyboard is the overlay keyboard, when the layout viewport does not shrink.
+ * above the mini player and the bottom tab bar. 100vh is the fallback;
+ * 100dvh tracks the dynamic viewport, including the keyboard when the
+ * layout viewport resizes. --chat-keyboard is the overlay keyboard.
+ * max(--chat-keyboard, --chat-chrome) is chatBottomObstruction().
+ * --chat-vv-top is visualViewport.offsetTop so the frame stays in view on iOS.
  */
 .chat-thread-frame {
   position: fixed;
   z-index: 30;
-  top: var(--header-h, 56px);
+  top: calc(var(--header-h, 56px) + env(safe-area-inset-top, 0px) + var(--chat-vv-top, 0px));
   right: 0;
   left: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   height: calc(
-    100dvh - var(--header-h, 56px) -
+    100vh - var(--header-h, 56px) - env(safe-area-inset-top, 0px) - var(--chat-vv-top, 0px) -
+      max(
+        var(--chat-keyboard, 0px),
+        var(
+          --chat-chrome,
+          calc(var(--tab-h, 56px) + var(--player-m, 56px) + env(safe-area-inset-bottom, 0px))
+        )
+      )
+  );
+  height: calc(
+    100dvh - var(--header-h, 56px) - env(safe-area-inset-top, 0px) - var(--chat-vv-top, 0px) -
       max(
         var(--chat-keyboard, 0px),
         var(
