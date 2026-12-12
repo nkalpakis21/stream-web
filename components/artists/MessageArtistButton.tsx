@@ -69,14 +69,7 @@ export function MessageArtistButton({ artistId, ownerId, className = '' }: Messa
 
   if (slot === 'loading') {
     return (
-      <button
-        type="button"
-        className={`artist-follow-btn artist-follow-pending ${className}`.trim()}
-        data-message-pending=""
-        disabled
-        aria-busy="true"
-        aria-label="Loading message status"
-      />
+      <div className="artist-follow-pending" data-message-pending="" aria-hidden="true" />
     );
   }
 

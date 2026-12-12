@@ -6,7 +6,8 @@
 }
 
 .artist-header-actions > .artist-follow,
-.artist-header-actions > .artist-message {
+.artist-header-actions > .artist-message,
+.artist-header-actions > .artist-follow-pending {
   flex: 1 1 0;
   min-width: 0;
 }
@@ -68,7 +69,7 @@
   opacity: 0.45;
 }
 
-.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled):not(.artist-follow-pending) {
+.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled) {
   background: #F5F4F8;
 }
 
