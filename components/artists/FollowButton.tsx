@@ -9,7 +9,8 @@ import { getFreshIdToken } from '@/lib/api/clientAuth';
 import {
   commitFollow,
   commitUnfollow,
-  followButtonHidden,
+  FOLLOW_ERROR,
+  followAuthSlot,
   followButtonReducer,
   initialFollowButtonState,
   notifyFollowCreated,
@@ -29,15 +30,15 @@ export function FollowButton({
   artistName,
   className = '',
 }: FollowButtonProps) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { toasts, showToast, dismissToast } = useToast();
   const [state, dispatch] = useReducer(followButtonReducer, initialFollowButtonState);
   const writing = useRef(false);
   const viewerId = user?.uid ?? null;
-  const hidden = followButtonHidden(viewerId, ownerId);
+  const slot = followAuthSlot({ authLoading: loading, viewerId, ownerId });
 
   useEffect(() => {
-    if (!viewerId || hidden) {
+    if (slot !== 'ready' || !viewerId) {
       dispatch({ type: 'reset' });
       return;
     }
@@ -55,21 +56,19 @@ export function FollowButton({
     return () => {
       cancelled = true;
     };
-  }, [viewerId, artistId, hidden]);
+  }, [viewerId, artistId, slot]);
 
-  if (hidden) return null;
+  if (slot === 'hidden') return null;
 
-  const finish = (error: unknown, successMessage: string) => {
+  const finish = (error: unknown) => {
     writing.current = false;
     if (!error) {
       dispatch({ type: 'settled' });
-      showToast(successMessage, 'success');
       return;
     }
     console.error('Failed to update follow:', error);
     dispatch({ type: 'failed' });
-    const errorMessage = error instanceof Error ? error.message : 'Failed to update follow status';
-    showToast(errorMessage, 'error');
+    showToast(FOLLOW_ERROR, 'error');
   };
 
   const handlePress = () => {
@@ -87,8 +86,8 @@ export function FollowButton({
       track: params => trackEvent(ANALYTICS_EVENTS.FOLLOW, params),
       notify: followId => notifyFollowCreated(followId, () => getFreshIdToken(user)),
     }).then(
-      () => finish(null, 'Following artist'),
-      error => finish(error, 'Following artist')
+      () => finish(null),
+      error => finish(error)
     );
   };
 
@@ -103,8 +102,8 @@ export function FollowButton({
       artistId,
       unfollow: unfollowArtist,
     }).then(
-      () => finish(null, 'Unfollowed artist'),
-      error => finish(error, 'Unfollowed artist')
+      () => finish(null),
+      error => finish(error)
     );
   };
 
@@ -113,11 +112,12 @@ export function FollowButton({
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <FollowButtonView
         className={className}
-        signedIn={Boolean(user)}
+        slot={slot}
         artistId={artistId}
         artistName={artistName}
         following={state.following === true}
         disabled={state.busy || state.following === null || state.confirming}
+        busy={state.busy}
         confirming={state.confirming}
         onPress={handlePress}
         onConfirm={handleConfirm}

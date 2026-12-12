@@ -2,13 +2,15 @@ import './render-setup';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { act, createElement, useReducer } from 'react';
+import { act, createElement, useReducer, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ANALYTICS_EVENTS } from '../lib/analytics/track';
 import {
   commitFollow,
   commitUnfollow,
+  FOLLOW_ERROR,
+  followAuthSlot,
   followButtonHidden,
   followButtonReducer,
   followMetricParams,
@@ -23,13 +25,14 @@ import { installTestDom } from './dom';
 
 const css = readFileSync(new URL('../components/artists/follow-button.css', import.meta.url), 'utf8');
 const buttonSource = readFileSync(new URL('../components/artists/FollowButton.tsx', import.meta.url), 'utf8');
+const messageSource = readFileSync(new URL('../components/artists/MessageArtistButton.tsx', import.meta.url), 'utf8');
 const headerSource = readFileSync(new URL('../components/artists/ArtistHeader.tsx', import.meta.url), 'utf8');
 const followsSource = readFileSync(new URL('../lib/services/follows.ts', import.meta.url), 'utf8');
 
 function view(extra: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
     createElement(FollowButtonView, {
-      signedIn: true,
+      slot: 'ready',
       artistId: 'artist-1',
       artistName: 'Nova',
       following: false,
@@ -63,8 +66,36 @@ describe('follow button state', () => {
     assert.equal(followButtonHidden('fan-1', 'owner-1'), false);
     assert.equal(followButtonHidden(null, 'owner-1'), false);
     assert.equal(followButtonHidden(undefined, 'owner-1'), false);
-    assert.match(buttonSource, /if \(hidden\) return null/);
-    assert.match(buttonSource, /signedIn=\{Boolean\(user\)\}/);
+    assert.equal(
+      followAuthSlot({ authLoading: true, viewerId: 'owner-1', ownerId: 'owner-1' }),
+      'loading'
+    );
+    assert.equal(
+      followAuthSlot({ authLoading: true, viewerId: null, ownerId: 'owner-1' }),
+      'loading'
+    );
+    assert.equal(
+      followAuthSlot({ authLoading: false, viewerId: null, ownerId: 'owner-1' }),
+      'signed-out'
+    );
+    assert.equal(
+      followAuthSlot({ authLoading: false, viewerId: 'owner-1', ownerId: 'owner-1' }),
+      'hidden'
+    );
+    assert.equal(
+      followAuthSlot({ authLoading: false, viewerId: 'fan-1', ownerId: 'owner-1' }),
+      'ready'
+    );
+    assert.equal(FOLLOW_ERROR, "Couldn't update follow. Try again.");
+    assert.match(buttonSource, /if \(slot === 'hidden'\) return null/);
+    assert.match(buttonSource, /authLoading: loading/);
+    assert.match(messageSource, /followAuthSlot\(\{ authLoading/);
+    assert.match(messageSource, /slot === 'loading'/);
+    assert.match(messageSource, /slot === 'hidden'/);
+    assert.match(messageSource, /Loading message status/);
+    assert.doesNotMatch(messageSource, /isOwnArtist/);
+    assert.match(buttonSource, /showToast\(FOLLOW_ERROR, 'error'\)/);
+    assert.doesNotMatch(buttonSource, /Following artist|Unfollowed artist|error\.message/);
     assert.match(headerSource, /artist-header-actions/);
     assert.match(headerSource, /artistName=\{artist\.name\}/);
     assert.match(headerSource, /className="artist-message"/);
@@ -269,19 +300,46 @@ describe('follow button view', () => {
     assert.match(follow, /class="artist-follow"/);
     assert.match(follow, /class="artist-follow-btn"/);
     assert.match(follow, /data-following="false"/);
+    assert.match(follow, /aria-label="Follow Nova"/);
     assert.match(follow, />Follow</);
     assert.doesNotMatch(follow, />Following</);
     assert.doesNotMatch(follow, /Unfollow Nova/);
 
     const on = view({ following: true });
     assert.match(on, /data-following="true"/);
+    assert.match(on, /aria-label="Following Nova"/);
     assert.match(on, />Following</);
 
-    const signedOut = view({ signedIn: false });
+    const writing = view({ following: true, busy: true, disabled: true });
+    assert.match(writing, /aria-disabled="true"/);
+    assert.match(writing, /aria-busy="true"/);
+    assert.doesNotMatch(writing, /disabled=""/);
+    assert.match(css, /\.artist-follow-btn\[data-follow-button\]\[aria-busy='true'\]\s*\{[^}]*opacity:\s*0\.45/);
+    assert.match(css, /\.artist-follow-btn:hover:not\(\[data-following='true'\]\)[\s\S]*background:\s*#F5F4F8/i);
+    assert.match(css, /\.artist-follow-btn\[data-following='true'\]:hover[\s\S]*background:\s*#2A2A38/i);
+    assert.doesNotMatch(css, /#C8F542|--heat/);
+
+    const signedOut = view({ slot: 'signed-out' });
     assert.match(signedOut, /href="\/signin\?next=%2Fartists%2Fartist-1"/);
     assert.match(signedOut, /aria-label="Sign in to follow artist"/);
     assert.match(signedOut, />Follow</);
     assert.equal(followSignInHref('artist-1'), '/signin?next=%2Fartists%2Fartist-1');
+
+    const pending = view({ slot: 'loading' });
+    assert.match(pending, /data-follow-pending=""/);
+    assert.match(pending, /aria-busy="true"/);
+    assert.match(pending, /aria-label="Loading follow status"/);
+    assert.match(pending, /disabled=""/);
+    assert.match(pending, /artist-follow-pending/);
+    assert.match(pending, /class="artist-follow"/);
+    assert.doesNotMatch(pending, />Follow</);
+    assert.doesNotMatch(pending, />Following</);
+    assert.doesNotMatch(pending, /Sign in to follow/);
+    const pendingCss = slice('.artist-follow-btn.artist-follow-pending', '.artist-follow-btn[aria-disabled');
+    assert.match(pendingCss, /background:\s*#1C1C28/i);
+    assert.match(pendingCss, /border:\s*1px solid #2A2A38/i);
+    assert.match(css, /\.artist-follow-btn\s*\{[^}]*height:\s*44px/);
+    assert.match(css, /\.artist-follow-btn\s*\{[^}]*border-radius:\s*12px/);
 
     const confirm = view({ following: true, confirming: true });
     assert.match(confirm, /role="dialog"/);
@@ -290,6 +348,23 @@ describe('follow button view', () => {
     assert.match(confirm, />Unfollow</);
     assert.match(confirm, /data-unfollow-cancel=""/);
     assert.match(confirm, />Cancel</);
+    const dialogButtons = slice('.artist-unfollow-actions button', '.artist-unfollow-actions [data-unfollow-confirm]');
+    assert.match(dialogButtons, /box-sizing:\s*border-box/);
+    assert.match(dialogButtons, /border:\s*1px solid transparent/);
+    const unfollowCss = slice(
+      '.artist-unfollow-actions [data-unfollow-confirm] {',
+      '.artist-unfollow-actions [data-unfollow-confirm]:hover'
+    );
+    assert.match(unfollowCss, /background:\s*#14141C/i);
+    assert.match(unfollowCss, /border:\s*1px solid #2A2A38/i);
+    assert.match(unfollowCss, /color:\s*#FF4D6A/i);
+    const cancelCss = slice(
+      '.artist-unfollow-actions [data-unfollow-cancel] {',
+      '.artist-unfollow-actions [data-unfollow-cancel]:hover'
+    );
+    assert.match(cancelCss, /background:\s*#E8E6F2/i);
+    assert.match(cancelCss, /border:\s*1px solid #E8E6F2/i);
+    assert.match(cancelCss, /color:\s*#0A0A10/i);
   });
 
   it('confirms unfollow, and rolls the label back when the write fails', async () => {
@@ -317,7 +392,7 @@ describe('follow button view', () => {
         `${state.following ? 'following' : 'follow'}:${state.busy ? 'busy' : 'idle'}:${state.confirming ? 'ask' : 'quiet'}`
       );
       return createElement(FollowButtonView, {
-        signedIn: true,
+        slot: 'ready' as const,
         artistId: 'artist-1',
         artistName: 'Nova',
         following: state.following === true,
@@ -414,6 +489,119 @@ describe('follow button view', () => {
       assert.match(host.textContent ?? '', /Following/);
       assert.equal(seen.includes('follow:busy:quiet'), true);
       assert.equal(seen.includes('following:idle:quiet'), true);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('ignores a click while the follow write is busy', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    let presses = 0;
+    try {
+      await act(async () => {
+        root.render(
+          createElement(FollowButtonView, {
+            slot: 'ready',
+            artistId: 'artist-1',
+            artistName: 'Nova',
+            following: true,
+            disabled: true,
+            busy: true,
+            confirming: false,
+            onPress: () => {
+              presses += 1;
+            },
+            onConfirm() {},
+            onCancel() {},
+          })
+        );
+      });
+      const button = host.querySelector<HTMLElement>('[data-follow-button]');
+      assert.ok(button);
+      assert.equal(button.hasAttribute('disabled'), false);
+      assert.equal(button.getAttribute('aria-busy'), 'true');
+      assert.equal(button.getAttribute('aria-disabled'), 'true');
+      await act(async () => {
+        button.click();
+      });
+      assert.equal(presses, 0);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  });
+
+  it('traps unfollow focus on Cancel, Escape, and the Follow button', async () => {
+    const restore = installTestDom();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    function press(key: string, shiftKey = false) {
+      (
+        document as unknown as {
+          emit(type: string, init?: { key?: string; shiftKey?: boolean }): void;
+        }
+      ).emit('keydown', { key, shiftKey });
+    }
+
+    function FocusHarness() {
+      const [confirming, setConfirming] = useState(false);
+      return createElement(FollowButtonView, {
+        slot: 'ready',
+        artistId: 'artist-1',
+        artistName: 'Nova',
+        following: true,
+        disabled: confirming,
+        confirming,
+        onPress: () => setConfirming(true),
+        onConfirm: () => setConfirming(false),
+        onCancel: () => setConfirming(false),
+      });
+    }
+
+    try {
+      await act(async () => {
+        root.render(createElement(FocusHarness));
+      });
+      const follow = () => host.querySelector<HTMLElement>('[data-follow-button]');
+      await act(async () => {
+        follow()?.click();
+      });
+      const cancel = () => host.querySelector<HTMLElement>('[data-unfollow-cancel]');
+      const unfollow = () => host.querySelector<HTMLElement>('[data-unfollow-confirm]');
+      assert.equal(document.activeElement, cancel());
+      await act(async () => {
+        press('Tab');
+      });
+      assert.equal(document.activeElement, unfollow());
+      await act(async () => {
+        press('Tab', true);
+      });
+      assert.equal(document.activeElement, cancel());
+      await act(async () => {
+        press('Escape');
+      });
+      assert.equal(host.querySelector('[data-unfollow-cancel]'), null);
+      assert.equal(document.activeElement, follow());
+
+      await act(async () => {
+        follow()?.click();
+      });
+      assert.equal(document.activeElement, cancel());
+      await act(async () => {
+        cancel()?.click();
+      });
+      assert.equal(host.querySelector('[data-unfollow-cancel]'), null);
+      assert.equal(document.activeElement, follow());
     } finally {
       await act(async () => {
         root.unmount();

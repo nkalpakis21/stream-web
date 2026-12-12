@@ -10,6 +10,11 @@
 
 export const FOLLOW_NOTIFY_PATH = '/api/notifications/follow';
 
+/** Same copy as iOS `FOLLOW_ERROR`. Never the raw write error. */
+export const FOLLOW_ERROR = "Couldn't update follow. Try again.";
+
+export type FollowAuthSlot = 'loading' | 'signed-out' | 'hidden' | 'ready';
+
 export type FollowMetricParams = {
   platform: 'web';
   artistId: string;
@@ -47,6 +52,21 @@ export function followButtonHidden(
   ownerId: string
 ): boolean {
   return Boolean(viewerId && viewerId === ownerId);
+}
+
+/**
+ * Loading keeps the slot. The sign-in link appears only after auth settles
+ * with no user. The slot is removed only after auth settles on the owner.
+ */
+export function followAuthSlot(input: {
+  authLoading: boolean;
+  viewerId: string | null | undefined;
+  ownerId: string;
+}): FollowAuthSlot {
+  if (input.authLoading) return 'loading';
+  if (followButtonHidden(input.viewerId, input.ownerId)) return 'hidden';
+  if (!input.viewerId) return 'signed-out';
+  return 'ready';
 }
 
 export function unfollowPrompt(artistName: string): string {
