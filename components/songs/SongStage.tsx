@@ -11,7 +11,7 @@ import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { reportSharePagePlay } from '@/lib/analytics/sharePlay';
 import { coverFieldsFromSong, playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
-import { createDebouncedPlayTracker } from '@/lib/utils/playTracking';
+import { PlayCount } from '@/components/songs/PlayCount';
 import { SongCoverStack } from '@/components/songs/SongCoverStack';
 
 interface VersionOption {
@@ -35,6 +35,7 @@ interface SongStageProps {
   versions: VersionOption[];
   durationSeconds?: number | null;
   shareUrl: string;
+  playCount?: number | null;
   pending?: boolean;
   children?: React.ReactNode;
   emptyInitials?: string | null;
@@ -77,6 +78,7 @@ export function SongStage({
   versions,
   durationSeconds = null,
   shareUrl,
+  playCount = null,
   pending = false,
   children,
   emptyInitials = null,
@@ -88,7 +90,6 @@ export function SongStage({
     [versions]
   );
   const { play } = useSongPlayer();
-  const trackPlay = useMemo(() => createDebouncedPlayTracker(500), []);
   const [activeId, setActiveId] = useState(
     playable.find(v => v.isPrimary)?.id || playable[0]?.id || null
   );
@@ -164,6 +165,7 @@ export function SongStage({
             {artistName}
           </MaybeArtistLink>
         </div>
+        <PlayCount count={playCount} variant="sentence" />
         {pending && !currentAudio && (
           <div
             className="mt-6 rounded-lg border px-4 py-5"
@@ -196,7 +198,6 @@ export function SongStage({
                         audioUrl: version.audioURL,
                       });
                       reportSharePagePlay(songId, artistId || undefined);
-                      trackPlay(songId, { skipFunnel: true });
                     }
                   }}
                   className={`song-stage-chip ${selected ? 'is-selected' : ''}`}

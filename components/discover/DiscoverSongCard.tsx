@@ -8,6 +8,7 @@ import { CoinBadge } from '@/components/songs/CoinBadge';
 import { DiscoverCoinRow } from '@/components/discover/DiscoverCoinRow';
 import { ArtistFace } from '@/components/artists/ArtistFace';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
+import { PlayCount } from '@/components/songs/PlayCount';
 import { resolveVisibleCover } from '@/lib/covers/moderation';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
@@ -54,15 +55,18 @@ export function DiscoverSongCard({
         href={`/songs/${song.id}`}
       />
       <div className="p-3">
-        <Link href={`/songs/${song.id}`} className="block">
-          <h3
-            className="font-semibold line-clamp-2"
-            style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
-            data-entity="track"
-          >
-            {song.title}
-          </h3>
-        </Link>
+        <div className="flex min-w-0 items-start gap-2">
+          <Link href={`/songs/${song.id}`} className="block min-w-0 flex-1">
+            <h3
+              className="font-semibold line-clamp-2"
+              style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
+              data-entity="track"
+            >
+              {song.title}
+            </h3>
+          </Link>
+          <PlayCount count={song.playCount} align="end" />
+        </div>
         {name || showTicker ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             {name ? (

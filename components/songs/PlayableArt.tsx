@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { CoverMedia, type CoverPlayback } from '@/components/media/CoverMedia';
@@ -12,7 +12,6 @@ import {
 import { reportSharePagePlay } from '@/lib/analytics/sharePlay';
 import { getSongVersions } from '@/lib/services/songs';
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
-import { createDebouncedPlayTracker } from '@/lib/utils/playTracking';
 
 function formatClock(total: number): string {
   const sec = Math.max(0, Math.floor(total));
@@ -55,7 +54,6 @@ export function PlayableArt({
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
   const [resolvedAudio, setResolvedAudio] = useState<string | null>(audioUrlProp ?? null);
   const [loading, setLoading] = useState(false);
-  const trackPlay = useMemo(() => createDebouncedPlayTracker(500), []);
   const coverFields = coverFieldsFromSong(cover);
 
   const isCurrent = Boolean(
@@ -90,7 +88,6 @@ export function PlayableArt({
         audioUrl: url,
       });
       if (sharePage) reportSharePagePlay(songId, artistId);
-      trackPlay(songId, sharePage ? { skipFunnel: true } : undefined);
     } finally {
       setLoading(false);
     }
@@ -112,7 +109,6 @@ export function PlayableArt({
         audioUrl: immediate,
       });
       if (sharePage) reportSharePagePlay(songId, artistId);
-      trackPlay(songId, sharePage ? { skipFunnel: true } : undefined);
       return;
     }
     void startPlayback();

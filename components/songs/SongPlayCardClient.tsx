@@ -1,9 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
 import Image from 'next/image';
 import { useSongPlayer } from './SongPlayerProvider';
-import { createDebouncedPlayTracker } from '@/lib/utils/playTracking';
 
 interface SongPlayCardClientProps {
   songTitle: string;
@@ -23,13 +21,7 @@ export function SongPlayCardClient({
   songId,
 }: SongPlayCardClientProps) {
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
-  
-  // Create debounced play tracker (500ms debounce)
-  const debouncedTrackPlay = useMemo(
-    () => createDebouncedPlayTracker(500),
-    []
-  );
-  
+
   const isCurrentSong = Boolean(
     (songId && nowPlaying?.songId === songId) || nowPlaying?.audioUrl === audioUrl
   );
@@ -56,10 +48,6 @@ export function SongPlayCardClient({
         albumCoverUrl,
         audioUrl,
       });
-      // Track play with debounce (only if songId is provided)
-      if (songId) {
-        debouncedTrackPlay(songId);
-      }
     }
   };
 

@@ -1,102 +1,79 @@
 /**
- * Play Tracking Utilities
- * 
- * Handles debounced play count tracking with session-based deduplication.
+ * One play is one PATCH /api/songs/{id} with
+ * { playCount: "increment", source: "web", background }.
+ * The player calls this once per start. The server rate-limits and
+ * bumps playCount, playsBySource.web, and playsBackground when background is true.
  */
 
 import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
 
-/**
- * Check if a song has already been played in this session
- */
-export function hasPlayedInSession(songId: string): boolean {
-  if (typeof window === 'undefined') return false;
-  const key = `played_${songId}`;
-  return sessionStorage.getItem(key) === 'true';
+export interface PlayIncrementBody {
+  playCount: 'increment';
+  source: 'web';
+  background: boolean;
+}
+
+export function playIncrementBody(background: boolean): PlayIncrementBody {
+  return { playCount: 'increment', source: 'web', background };
+}
+
+/** True when this tab is not the visible document. */
+export function playRequestIsBackground(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
 }
 
 /**
- * Mark a song as played in this session
+ * Collapses a second claim of the same song and URL inside one gesture.
+ * A different song, a later replay, or force still counts.
  */
-export function markPlayedInSession(songId: string): void {
-  if (typeof window === 'undefined') return;
-  const key = `played_${songId}`;
-  sessionStorage.setItem(key, 'true');
-}
-
-/**
- * Debounce function - handles both sync and async functions
- */
-function debounce<T extends (...args: any[]) => any>(
-  func: T,
-  wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout | null = null;
-  
-  return function executedFunction(...args: Parameters<T>) {
-    const later = () => {
-      timeout = null;
-      func(...args);
-    };
-    
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-    timeout = setTimeout(later, wait);
+export function createPlayCountGate(windowMs = 500) {
+  let key: string | null = null;
+  let at = 0;
+  return {
+    claim(songId: string, audioUrl: string, now: number, force = false): boolean {
+      const next = `${songId}\0${audioUrl}`;
+      if (!force && key === next && now - at < windowMs) return false;
+      key = next;
+      at = now;
+      return true;
+    },
+    reset(): void {
+      key = null;
+      at = 0;
+    },
   };
 }
 
 /**
- * Track a play for a song
- * Uses debounce and session storage to prevent duplicate counts
+ * Count one play. `skipFunnel` is for the song page, which reports its own play.
  */
 export async function trackPlay(
   songId: string,
   options?: { skipFunnel?: boolean }
 ): Promise<void> {
-  // Check if already played in this session
-  if (hasPlayedInSession(songId)) {
-    return;
-  }
-  
+  const id = songId.trim();
+  if (!id) return;
+  const background = playRequestIsBackground();
   try {
     if (!options?.skipFunnel) {
       try {
-        reportClientFunnelEvent('play', { songId });
+        reportClientFunnelEvent('play', { songId: id });
       } catch (error) {
         console.error('[funnel] play', error instanceof Error ? error.message : 'failed');
       }
     }
-    const response = await fetch(`/api/songs/${songId}`, {
+    const response = await fetch(`/api/songs/${encodeURIComponent(id)}`, {
       method: 'PATCH',
+      keepalive: true,
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ playCount: 'increment' }),
+      body: JSON.stringify(playIncrementBody(background)),
     });
-    
-    if (response.ok) {
-      // Mark as played in session to prevent duplicate counts
-      markPlayedInSession(songId);
-    } else {
+    if (!response.ok) {
       console.error('Failed to track play:', await response.text());
     }
   } catch (error) {
     console.error('Error tracking play:', error);
   }
 }
-
-/**
- * Create a debounced play tracking function
- */
-export function createDebouncedPlayTracker(
-  waitMs: number = 500
-): (songId: string, options?: { skipFunnel?: boolean }) => void {
-  return debounce(
-    (songId: string, options?: { skipFunnel?: boolean }) => {
-      void trackPlay(songId, options);
-    },
-    waitMs
-  );
-}
-

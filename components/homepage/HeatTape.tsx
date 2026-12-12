@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { CoverMedia } from '@/components/media/CoverMedia';
 import { ArtistFace } from '@/components/artists/ArtistFace';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { getSongVersions } from '@/lib/services/songs';
-import { createDebouncedPlayTracker } from '@/lib/utils/playTracking';
 import { formatCoinCluster, formatHeatCoinCluster, type ArtistCoinQuote } from '@/lib/brand/coinStats';
 import { EmptyAction } from '@/components/states/EmptyAction';
 import { playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
@@ -24,6 +24,7 @@ export interface HeatTrack {
   cover: CoverFields;
   emptyInitials?: string | null;
   coin: ArtistCoinQuote | null;
+  playCount?: number | null;
 }
 
 function CoinClusterText({
@@ -76,7 +77,6 @@ function HeatRow({ track, rank, queue }: { track: HeatTrack; rank: number; queue
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const trackPlay = useMemo(() => createDebouncedPlayTracker(500), []);
 
   const isCurrent = nowPlaying?.songId === track.id || (!!audioUrl && nowPlaying?.audioUrl === audioUrl);
   const showPause = Boolean(isCurrent && isPlaying);
@@ -108,7 +108,6 @@ function HeatRow({ track, rank, queue }: { track: HeatTrack; rank: number; queue
       },
       queue.map(toQueueItem)
     );
-    if (url) trackPlay(track.id);
   };
 
   const onPlay = () => {
@@ -163,6 +162,7 @@ function HeatRow({ track, rank, queue }: { track: HeatTrack; rank: number; queue
             >
               {track.artistName}
             </MaybeArtistLink>
+            <ArtistLinePlayCount count={track.playCount} />
           </span>
         </div>
         <MaybeArtistLink

@@ -10,6 +10,7 @@ import { audioUrlForPlayback } from '@/lib/songs/audioAvailability';
 import { advanceToPlayable } from '@/lib/player/skipQueue';
 import { bindPlayerPause, startPlayerAudio } from '@/lib/player/boundAudio';
 import { isSongPagePath } from '@/lib/songs/paths';
+import { createPlayCountGate, trackPlay } from '@/lib/utils/playTracking';
 import type { CoverFields } from '@/lib/covers/resolve';
 
 export interface PlayerTrack extends CoverFields {
@@ -68,6 +69,22 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const queueRef = useRef<PlayerTrack[]>([]);
   const indexRef = useRef(0);
   const playRequest = useRef(0);
+  const pathnameRef = useRef(pathname);
+  const nowPlayingRef = useRef<NowPlaying | null>(null);
+  const isPlayingRef = useRef(false);
+  const endedRef = useRef(false);
+  const playGate = useRef(createPlayCountGate());
+  pathnameRef.current = pathname;
+  nowPlayingRef.current = nowPlaying;
+  isPlayingRef.current = isPlaying;
+
+  const countStarted = useCallback((songId: string | undefined, audioUrl: string, force = false) => {
+    const id = songId?.trim();
+    if (!id || !audioUrl) return;
+    if (!playGate.current.claim(id, audioUrl, Date.now(), force)) return;
+    endedRef.current = false;
+    void trackPlay(id, { skipFunnel: isSongPagePath(pathnameRef.current || '') });
+  }, []);
 
   const land = useCallback(async (start: number, direction: 1 | -1, ifNone: 'pause' | 'clear') => {
     const list = queueRef.current;
@@ -81,9 +98,11 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     }
     indexRef.current = landed.index;
     setIndex(landed.index);
-    setNowPlaying({ ...list[landed.index], audioUrl: landed.audioUrl });
+    const track = list[landed.index];
+    setNowPlaying({ ...track, audioUrl: landed.audioUrl });
     setIsPlaying(true);
-  }, []);
+    countStarted(track?.songId, landed.audioUrl);
+  }, [countStarted]);
 
   const play = useCallback((song: NowPlaying, nextQueue?: PlayerTrack[]) => {
     const list = nextQueue && nextQueue.length > 0 ? nextQueue : [song];
@@ -101,10 +120,11 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
       setNowPlaying({ ...seeded[start], audioUrl: url });
       setIsPlaying(true);
       startPlayerAudio(url);
+      countStarted(seeded[start]?.songId, url);
       return;
     }
     void land(start, 1, 'clear');
-  }, [land, studio]);
+  }, [land, studio, countStarted]);
 
   const pause = useCallback(() => {
     setIsPlaying(false);
@@ -116,13 +136,22 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   }, [pause]);
 
   const togglePlayPause = useCallback(() => {
-    setIsPlaying(prev => !prev);
-  }, []);
+    const next = !isPlayingRef.current;
+    if (next && endedRef.current) {
+      const current = nowPlayingRef.current;
+      endedRef.current = false;
+      if (current?.songId) countStarted(current.songId, current.audioUrl, true);
+    }
+    isPlayingRef.current = next;
+    setIsPlaying(next);
+  }, [countStarted]);
 
   const close = useCallback(() => {
     playRequest.current += 1;
     queueRef.current = [];
     indexRef.current = 0;
+    endedRef.current = false;
+    playGate.current.reset();
     setNowPlaying(null);
     setIsPlaying(false);
     setQueue([]);
@@ -139,9 +168,11 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
 
   const skipEnded = useCallback(() => {
     if (indexRef.current + 1 < queueRef.current.length) {
+      endedRef.current = false;
       void land(indexRef.current + 1, 1, 'pause');
       return;
     }
+    endedRef.current = true;
     setIsPlaying(false);
   }, [land]);
 
