@@ -6,6 +6,8 @@ type Listener = (event: DispatchEvent) => void;
 
 type DispatchEvent = {
   type: string;
+  key: string;
+  shiftKey: boolean;
   target: DomNode;
   currentTarget: DomNode | null;
   bubbles: boolean;
@@ -169,6 +171,42 @@ export class DomNode {
     }
   }
 
+  emit(type: string, init: { key?: string; shiftKey?: boolean } = {}) {
+    const path: DomNode[] = [];
+    let cursor: DomNode | null = this;
+    while (cursor) {
+      path.push(cursor);
+      cursor = cursor.parentNode;
+    }
+    const event: DispatchEvent = {
+      type,
+      key: init.key ?? '',
+      shiftKey: Boolean(init.shiftKey),
+      target: this,
+      currentTarget: null,
+      bubbles: true,
+      cancelable: true,
+      defaultPrevented: false,
+      button: 0,
+      clientX: 0,
+      clientY: 0,
+      timeStamp: Date.now(),
+      isTrusted: true,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.bubbles = false;
+      },
+    };
+    for (const node of path) {
+      event.currentTarget = node;
+      const fns = [...(node.listeners.get(type) ?? [])];
+      for (const fn of fns) fn(event);
+      if (!event.bubbles) break;
+    }
+  }
+
   click() {
     const path: DomNode[] = [];
     let cursor: DomNode | null = this;
@@ -178,6 +216,8 @@ export class DomNode {
     }
     const event: DispatchEvent = {
       type: 'click',
+      key: '',
+      shiftKey: false,
       target: this,
       currentTarget: null,
       bubbles: true,
