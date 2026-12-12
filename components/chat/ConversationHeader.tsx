@@ -9,9 +9,9 @@ import { db } from '@/lib/firebase/config';
 import { getUserPath } from '@/lib/firebase/collections';
 import { fetchArtistCardDisplays } from '@/lib/artists/fetchCardDisplay';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
-import { ArtistFace } from '@/components/artists/ArtistFace';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { ConversationDocument, UserDocument } from '@/types/firestore';
-import { Users, MessageCircle, Edit2, Check, X, Loader2 } from 'lucide-react';
+import { Edit2, Check, X, Loader2 } from 'lucide-react';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { otherParticipant } from '@/lib/dm/safety';
@@ -123,17 +123,12 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
   
   if (artist) {
     displayName = artist.name;
-    avatarElement = (
-      <ArtistFace name={artist.name} sources={artist.photoUrl ? [artist.photoUrl] : []} size="row" />
-    );
   } else if (conversation.type === 'direct') {
     displayName = participantNames.get(otherParticipants[0] || '') || 'Unknown User';
-    avatarElement = <MessageCircle className="w-5 h-5 text-muted-foreground" />;
   } else {
-    // For group chats, use custom title or default
     displayName = conversation.title || `Group Chat (${conversation.participants.length})`;
-    avatarElement = <Users className="w-5 h-5 text-muted-foreground" />;
   }
+  avatarElement = <DmAvatar name={displayName} size={40} />;
 
   const handleSaveTitle = async () => {
     if (!user || savingTitle) return;

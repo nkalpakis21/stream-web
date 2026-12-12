@@ -27,25 +27,9 @@ import {
 import type { MessageDocument, ConversationDocument, UserDocument } from '@/types/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { useUsersData, useArtistsData } from '@/hooks/useUserDisplayName';
-import { getInitials } from '@/lib/utils/avatar';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { AIArtistDocument } from '@/types/firestore';
-import Image from 'next/image';
 import './dm-actions.css';
-
-function messageInitial(name: string) {
-  return (
-    <div
-      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full"
-      style={{
-        background: '#14141C',
-        color: '#E8E6F2',
-        boxShadow: '0 0 0 1px #2A2A38',
-      }}
-    >
-      <span className="text-xs font-semibold">{getInitials(name)}</span>
-    </div>
-  );
-}
 
 interface ChatViewProps {
   conversationId: string | null;
@@ -447,42 +431,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
               return null;
             }
             
-            // Use artist avatar if available
-            if (hasArtists && senderArtist) {
-              if (senderArtist.avatarURL) {
-                return (
-                  <div className="w-6 h-6 rounded-full overflow-hidden flex-shrink-0">
-                    <Image
-                      src={senderArtist.avatarURL}
-                      alt={senderArtist.name}
-                      width={24}
-                      height={24}
-                      className="object-cover"
-                    />
-                  </div>
-                );
-              }
-              
-              return messageInitial(senderArtist.name);
-            }
-            
-            // Fallback to user avatar for non-artist conversations
-            const senderUser = usersData.get(message.senderId);
-            if (senderUser?.photoURL) {
-              return (
-                <div className="w-6 h-6 rounded-full overflow-hidden flex-shrink-0">
-                  <Image
-                    src={senderUser.photoURL}
-                    alt={senderName}
-                    width={24}
-                    height={24}
-                    className="object-cover"
-                  />
-                </div>
-              );
-            }
-            
-            return messageInitial(senderName);
+            if (hasArtists && senderArtist) return <DmAvatar name={senderArtist.name} />;
+            return <DmAvatar name={senderName} />;
           };
 
           const senderAvatar = getSenderAvatar();

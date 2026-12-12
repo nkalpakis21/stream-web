@@ -13,10 +13,10 @@ import { getUserConversations } from '@/lib/services/conversations';
 import { useUsersDisplayNames } from '@/hooks/useUserDisplayName';
 import { fetchArtistCardDisplays } from '@/lib/artists/fetchCardDisplay';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
-import { ArtistFace } from '@/components/artists/ArtistFace';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { ConversationDocument } from '@/types/firestore';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageCircle, Users, Plus } from 'lucide-react';
+import { MessageCircle, Plus } from 'lucide-react';
 
 interface ChatListProps {
   selectedConversationId: string | null;
@@ -196,35 +196,16 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
           let avatarElement: React.ReactNode;
           
           if (conv.artistId && artists.has(conv.artistId)) {
-            const artist = artists.get(conv.artistId)!;
-            displayName = artist.name;
-            avatarElement = (
-              <ArtistFace
-                name={artist.name}
-                sources={artist.photoUrl ? [artist.photoUrl] : []}
-                size="row"
-              />
-            );
+            displayName = artists.get(conv.artistId)!.name;
           } else if (conv.type === 'direct') {
-            // Fallback to user display name for old conversations
             const otherParticipants = conv.participants.filter(id => id !== user?.uid);
-            displayName = otherParticipants[0] 
-              ? (displayNames.get(otherParticipants[0]) || `User ${otherParticipants[0].substring(0, 8)}...`) 
+            displayName = otherParticipants[0]
+              ? (displayNames.get(otherParticipants[0]) || `User ${otherParticipants[0].substring(0, 8)}...`)
               : 'Unknown User';
-            avatarElement = (
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                <MessageCircle className="w-5 h-5 text-accent" />
-              </div>
-            );
           } else {
-            // For group chats, use custom title or default
             displayName = conv.title || `Group (${conv.participants.length})`;
-            avatarElement = (
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                <Users className="w-5 h-5 text-accent" />
-              </div>
-            );
           }
+          avatarElement = <DmAvatar name={displayName} size={40} />;
 
           const unread = unreadIds.has(conv.id);
 

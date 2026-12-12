@@ -23,6 +23,7 @@ const menu = readFileSync(new URL('../components/navigation/UserMenu.tsx', impor
 const list = readFileSync(new URL('../components/chat/ChatList.tsx', import.meta.url), 'utf8');
 const thread = readFileSync(new URL('../components/chat/ChatView.tsx', import.meta.url), 'utf8');
 const chatPage = readFileSync(new URL('../app/chat/page.tsx', import.meta.url), 'utf8');
+const avatar = readFileSync(new URL('../components/chat/DmAvatar.tsx', import.meta.url), 'utf8');
 
 const noop = () => undefined;
 
@@ -141,10 +142,13 @@ describe('DM safety view', () => {
     assert.match(chatPage, /setSelectedConversationId\(null\)/);
     assert.match(thread, /blockedReady/);
     assert.match(thread, /conversation\?\.type !== 'direct'/);
-    assert.match(thread, /#14141C/);
-    assert.match(thread, /#E8E6F2/);
-    assert.match(thread, /#2A2A38/);
+    assert.match(thread, /DmAvatar/);
+    assert.match(list, /DmAvatar/);
+    assert.match(header, /DmAvatar/);
     assert.doesNotMatch(thread, /getAvatarGradient/);
+    assert.match(avatar, /#14141C/);
+    assert.match(avatar, /#E8E6F2/);
+    assert.match(avatar, /#2A2A38/);
     assert.match(thread, /MESSAGES_EMPTY/);
     assert.match(thread, /MESSAGES_LOAD_ERROR/);
     assert.match(thread, /MESSAGES_TRY_AGAIN/);
