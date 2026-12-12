@@ -50,6 +50,7 @@
   background: #1C1C28;
   border: 1px solid #2A2A38;
   color: transparent;
+  cursor: default;
 }
 
 .artist-follow-btn[aria-disabled='true'] {
@@ -60,7 +61,7 @@
   opacity: 0.45;
 }
 
-.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled) {
+.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled):not(.artist-follow-pending) {
   background: #F5F4F8;
 }
 
@@ -73,7 +74,8 @@
   cursor: default;
 }
 
-.artist-follow-btn:focus-visible {
+.artist-follow-btn:focus-visible,
+.artist-unfollow-actions button:focus-visible {
   outline: 2px solid var(--accent, #E8E6F2);
   outline-offset: 2px;
 }

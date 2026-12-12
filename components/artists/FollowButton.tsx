@@ -11,6 +11,7 @@ import {
   commitUnfollow,
   FOLLOW_ERROR,
   followAuthSlot,
+  followingAfterLookup,
   followButtonReducer,
   initialFollowButtonState,
   notifyFollowCreated,
@@ -46,11 +47,15 @@ export function FollowButton({
     let cancelled = false;
     isFollowing(viewerId, artistId)
       .then(follow => {
-        if (!cancelled) dispatch({ type: 'resolved', following: follow !== null });
+        if (!cancelled) {
+          dispatch({ type: 'resolved', following: followingAfterLookup(follow !== null) });
+        }
       })
       .catch(error => {
         console.error('Failed to check follow status:', error);
-        if (!cancelled) dispatch({ type: 'resolved', following: false });
+        if (!cancelled) {
+          dispatch({ type: 'resolved', following: followingAfterLookup(null) });
+        }
       });
 
     return () => {
@@ -115,7 +120,7 @@ export function FollowButton({
         slot={slot}
         artistId={artistId}
         artistName={artistName}
-        following={state.following === true}
+        following={state.following}
         disabled={state.busy || state.following === null || state.confirming}
         busy={state.busy}
         confirming={state.confirming}

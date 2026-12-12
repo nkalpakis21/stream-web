@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { FollowAuthSlot } from '@/lib/artists/followButton';
-import { unfollowPrompt } from '@/lib/artists/followButton';
+import { followFace, unfollowPrompt } from '@/lib/artists/followButton';
 import { authHref } from '@/lib/auth/returnTo';
 import './follow-button.css';
 
@@ -13,7 +13,7 @@ interface FollowButtonViewProps {
   slot: Exclude<FollowAuthSlot, 'hidden'>;
   artistId: string;
   artistName: string;
-  following: boolean;
+  following: boolean | null;
   disabled: boolean;
   /** A follow or unfollow write is in flight. Stays in the tab order. */
   busy?: boolean;
@@ -47,6 +47,8 @@ export function FollowButtonView({
   onCancel,
 }: FollowButtonViewProps) {
   const promptId = `artist-unfollow-${artistId}`;
+  const face = followFace(slot, following);
+  const artistLabel = artistName.trim() || 'this artist';
   const followRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -95,16 +97,15 @@ export function FollowButtonView({
 
   return (
     <div className={`artist-follow ${className}`.trim()}>
-      {slot === 'loading' ? (
-        <button
-          type="button"
+      {face === 'loading' ? (
+        <div
           className="artist-follow-btn artist-follow-pending"
+          role="status"
           data-follow-pending=""
-          disabled
           aria-busy="true"
           aria-label="Loading follow status"
         />
-      ) : slot === 'ready' ? (
+      ) : face === 'ready' ? (
         <button
           ref={followRef}
           type="button"
@@ -113,11 +114,7 @@ export function FollowButtonView({
           data-following={following ? 'true' : 'false'}
           aria-disabled={disabled ? true : undefined}
           aria-busy={busy ? true : undefined}
-          aria-label={
-            following
-              ? `Following ${artistName.trim() || 'this artist'}`
-              : `Follow ${artistName.trim() || 'this artist'}`
-          }
+          aria-label={following ? `Unfollow ${artistLabel}` : `Follow ${artistLabel}`}
           onClick={event => {
             event.preventDefault();
             event.stopPropagation();

@@ -11,6 +11,8 @@ import {
   commitUnfollow,
   FOLLOW_ERROR,
   followAuthSlot,
+  followFace,
+  followingAfterLookup,
   followButtonHidden,
   followButtonReducer,
   followMetricParams,
@@ -86,6 +88,27 @@ describe('follow button state', () => {
       followAuthSlot({ authLoading: false, viewerId: 'fan-1', ownerId: 'owner-1' }),
       'ready'
     );
+    assert.equal(followFace('loading', null), 'loading');
+    assert.equal(followFace('signed-out', null), 'signed-out');
+    assert.equal(followFace('ready', null), 'loading');
+    assert.equal(followFace('ready', true), 'ready');
+    assert.equal(followFace('ready', false), 'ready');
+    assert.equal(followingAfterLookup(null), false);
+    assert.equal(followingAfterLookup(false), false);
+    assert.equal(followingAfterLookup(true), true);
+    const failedLookup = followButtonReducer(initialFollowButtonState, {
+      type: 'resolved',
+      following: followingAfterLookup(null),
+    });
+    assert.equal(failedLookup.following, false);
+    assert.equal(followFace('ready', failedLookup.following), 'ready');
+    const failedHtml = view({ slot: 'ready', following: failedLookup.following });
+    assert.match(failedHtml, /aria-label="Follow Nova"/);
+    assert.match(failedHtml, />Follow</);
+    assert.doesNotMatch(failedHtml, /role="status"/);
+    assert.doesNotMatch(failedHtml, /Loading follow status/);
+    assert.match(buttonSource, /followingAfterLookup\(null\)/);
+    assert.match(buttonSource, /following=\{state\.following\}/);
     assert.equal(FOLLOW_ERROR, "Couldn't update follow. Try again.");
     assert.match(buttonSource, /if \(slot === 'hidden'\) return null/);
     assert.match(buttonSource, /authLoading: loading/);
@@ -307,7 +330,8 @@ describe('follow button view', () => {
 
     const on = view({ following: true });
     assert.match(on, /data-following="true"/);
-    assert.match(on, /aria-label="Following Nova"/);
+    assert.match(on, /aria-label="Unfollow Nova"/);
+    assert.doesNotMatch(on, /aria-label="Following Nova"/);
     assert.match(on, />Following</);
 
     const writing = view({ following: true, busy: true, disabled: true });
@@ -326,20 +350,31 @@ describe('follow button view', () => {
     assert.equal(followSignInHref('artist-1'), '/signin?next=%2Fartists%2Fartist-1');
 
     const pending = view({ slot: 'loading' });
+    assert.match(pending, /role="status"/);
     assert.match(pending, /data-follow-pending=""/);
     assert.match(pending, /aria-busy="true"/);
     assert.match(pending, /aria-label="Loading follow status"/);
-    assert.match(pending, /disabled=""/);
+    assert.doesNotMatch(pending, /<button/);
+    assert.doesNotMatch(pending, /disabled=""/);
     assert.match(pending, /artist-follow-pending/);
     assert.match(pending, /class="artist-follow"/);
     assert.doesNotMatch(pending, />Follow</);
     assert.doesNotMatch(pending, />Following</);
     assert.doesNotMatch(pending, /Sign in to follow/);
+    const unknown = view({ slot: 'ready', following: null });
+    assert.match(unknown, /role="status"/);
+    assert.match(unknown, /aria-label="Loading follow status"/);
+    assert.doesNotMatch(unknown, />Follow</);
+    assert.doesNotMatch(unknown, /aria-label="Follow Nova"/);
     const pendingCss = slice('.artist-follow-btn.artist-follow-pending', '.artist-follow-btn[aria-disabled');
     assert.match(pendingCss, /background:\s*#1C1C28/i);
     assert.match(pendingCss, /border:\s*1px solid #2A2A38/i);
     assert.match(css, /\.artist-follow-btn\s*\{[^}]*height:\s*44px/);
     assert.match(css, /\.artist-follow-btn\s*\{[^}]*border-radius:\s*12px/);
+    assert.match(
+      css,
+      /\.artist-unfollow-actions button:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent,\s*#E8E6F2\)[^}]*outline-offset:\s*2px/
+    );
 
     const confirm = view({ following: true, confirming: true });
     assert.match(confirm, /role="dialog"/);

@@ -69,6 +69,26 @@ export function followAuthSlot(input: {
   return 'ready';
 }
 
+/**
+ * A signed-in fan stays on the loading placeholder until the follows
+ * lookup resolves. Signed-out visitors still get the sign-in link.
+ */
+export function followFace(
+  slot: Exclude<FollowAuthSlot, 'hidden'>,
+  following: boolean | null
+): 'loading' | 'signed-out' | 'ready' {
+  if (slot === 'ready' && following === null) return 'loading';
+  return slot;
+}
+
+/**
+ * `null` means the lookup failed. That is not-following, so the
+ * placeholder drops and the button reads Follow, matching iOS.
+ */
+export function followingAfterLookup(found: boolean | null): boolean {
+  return found === true;
+}
+
 export function unfollowPrompt(artistName: string): string {
   const name = artistName.trim();
   return `Unfollow ${name || 'this artist'}?`;
