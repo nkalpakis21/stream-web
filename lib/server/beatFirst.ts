@@ -783,12 +783,14 @@ async function publishFinished(song: SongDocument, beat: NonNullable<SongDocumen
       console.error('[beat-first] cover', error instanceof Error ? error.message : 'failed');
     }
   }
+  let notificationId: string | undefined;
   try {
-    await adminCreateSongReadyNotification({
+    const notice = await adminCreateSongReadyNotification({
       userId: song.ownerId,
       songId: song.id,
       generationId: 'beat-first',
     });
+    notificationId = notice?.id;
   } catch (error) {
     console.error('[beat-first] notify', error instanceof Error ? error.message : 'failed');
   }
@@ -797,6 +799,7 @@ async function publishFinished(song: SongDocument, beat: NonNullable<SongDocumen
     title: song.title,
     songId: song.id,
     artistId: song.artistId,
+    notificationId,
   });
   try {
     await maybePostSongLive(song.id);

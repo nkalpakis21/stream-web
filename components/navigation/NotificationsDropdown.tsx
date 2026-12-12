@@ -5,12 +5,80 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { markNotificationRead, getUnreadNotifications } from '@/lib/services/notifications';
 import { useRouter } from 'next/navigation';
 import type { NotificationDocument } from '@/types/firestore';
+import { LISTENER_NAME, noticePath, noticeTitle } from '@/lib/notifications/copy';
+import { getInitials } from '@/lib/utils/avatar';
 import { formatDistanceToNow } from 'date-fns';
 
 // Serialized notification for client components
 type SerializedNotificationDocument = Omit<NotificationDocument, 'createdAt'> & {
   createdAt: number;
 };
+
+function noticeLabel(notification: SerializedNotificationDocument): string {
+  return noticeTitle(notification);
+}
+
+function noticeHref(notification: SerializedNotificationDocument): string {
+  return noticePath(notification);
+}
+
+/** Song covers are a 12px rounded square. People stay on a circle. */
+export const SONG_COVER_RADIUS_PX = 12;
+
+function NoticeMark({ notification }: { notification: SerializedNotificationDocument }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const person =
+    notification.type === 'follow' ||
+    notification.type === 'like' ||
+    notification.type === 'comment';
+  if (person) {
+    const name = notification.actorNames?.[0]?.trim() || LISTENER_NAME;
+    const photo = notification.actorPhotoURL?.trim();
+    if (photo && !photoFailed) {
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt=""
+          width={40}
+          height={40}
+          className="h-10 w-10 shrink-0 rounded-full object-cover"
+          onError={() => setPhotoFailed(true)}
+        />
+      );
+    }
+    return (
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+        style={{ background: '#14141C', color: '#E8E6F2', border: '1px solid #2A2A38' }}
+        aria-hidden="true"
+      >
+        {getInitials(name)}
+      </span>
+    );
+  }
+  if (notification.songCoverUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={notification.songCoverUrl}
+        alt=""
+        width={40}
+        height={40}
+        className="h-10 w-10 shrink-0 object-cover"
+        style={{ borderRadius: SONG_COVER_RADIUS_PX }}
+      />
+    );
+  }
+  return (
+    <div
+      className="flex h-10 w-10 shrink-0 items-center justify-center bg-accent/10"
+      style={{ borderRadius: SONG_COVER_RADIUS_PX }}
+    >
+      <span className="text-xs font-semibold text-accent">New</span>
+    </div>
+  );
+}
 
 interface NotificationsDropdownProps {
   isOpen: boolean;
@@ -67,23 +135,16 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
   }, [isOpen, onClose]);
 
   const handleNotificationClick = async (notification: SerializedNotificationDocument) => {
+    const href = noticeHref(notification);
     try {
-      // Mark as read
       await markNotificationRead(notification.id);
-      
-      // Remove from local state immediately for better UX
       setNotifications(prev => prev.filter(n => n.id !== notification.id));
-      
-      // Small delay to ensure Firestore update propagates before navigation
       await new Promise(resolve => setTimeout(resolve, 100));
-      
-      // Navigate to song
-      router.push(`/songs/${notification.songId}`);
+      if (href) router.push(href);
       onClose();
     } catch (error) {
       console.error('Failed to mark notification as read:', error);
-      // Still navigate even if marking as read fails
-      router.push(`/songs/${notification.songId}`);
+      if (href) router.push(href);
       onClose();
     }
   };
@@ -132,18 +193,21 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
                     className="w-full px-6 py-4 text-left hover:bg-muted/50 transition-colors group"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
-                        <span className="text-xs font-semibold text-accent">New</span>
-                      </div>
+                      <NoticeMark notification={notification} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors">
-                          Your song is ready!
+                          {noticeLabel(notification)}
                         </p>
+                        {notification.type === 'comment' && notification.body ? (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {notification.body}
+                          </p>
+                        ) : null}
                         <p className="text-xs text-muted-foreground mt-1">
                           {timeAgo}
                         </p>
                       </div>
-                      <div className="flex-shrink-0 w-2 h-2 rounded-full bg-accent mt-2" />
+                      <div className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF4D6A] ring-2 ring-[#0A0A10]" />
                     </div>
                   </button>
                 );

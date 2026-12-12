@@ -23,7 +23,9 @@ import {
 import type { NotificationDocument } from '@/types/firestore';
 
 /**
- * Get unread notifications for a user, ordered newest first.
+ * Unread notices for a user, newest `createdAt` first.
+ * Like groups bump `createdAt` when a new person likes, so this order is
+ * enough. Do not sort by `updatedAt`; song-ready notices do not have it.
  */
 export async function getUnreadNotifications(
   userId: string

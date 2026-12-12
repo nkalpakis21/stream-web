@@ -487,6 +487,8 @@ service cloud.firestore {
       // delete uses Admin recursiveDelete, which does.
       allow delete: if isOwner(uid);
 
+      // notificationPrefs and pushCaps live in this subcollection.
+      // The owner can read them. Clients cannot write them. Admin SDK does.
       match /private/{docId} {
         allow read: if isOwner(uid);
         allow write: if false;
@@ -1091,6 +1093,15 @@ service cloud.firestore {
     // song_shared are auto ids. Anonymous share-page plays are auto ids too.
     // Admin SDK only, including nested docs. No client access.
     match /funnelEvents/{eventId} {
+      allow read, write: if false;
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Push opt-in and open metrics. POST /api/notifications/events writes
+    // these with the Admin SDK. Clients cannot read or write them.
+    match /notification_events/{eventId} {
       allow read, write: if false;
       match /{document=**} {
         allow read, write: if false;

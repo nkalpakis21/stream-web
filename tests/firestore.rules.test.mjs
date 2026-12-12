@@ -1696,6 +1696,19 @@ test('notification reads and read-receipts are recipient-scoped; creates are den
   await assertFails(updateDoc(doc(bob, 'notifications/n1'), { read: true }));
   await assertFails(updateDoc(doc(alice, 'notifications/n2'), { read: true }));
   await assertFails(updateDoc(doc(alice, 'notifications/n2'), { deletedAt: now }));
+  await assertFails(setDoc(doc(dbFor('alice'), 'users/alice/private/notificationPrefs'), {
+    dm: false,
+    follow: true,
+    like: true,
+    comment: true,
+    songReady: true,
+  }));
+  await assertFails(updateDoc(doc(dbFor('alice'), 'users/alice/private/notificationPrefs'), {
+    dm: false,
+  }));
+  await assertFails(setDoc(doc(dbFor('alice'), 'users/alice/private/pushCaps'), {
+    like: now,
+  }));
   await assertFails(setDoc(doc(alice, 'notifications/n3'), {
     id: 'n3',
     userId: 'alice',
@@ -1706,6 +1719,46 @@ test('notification reads and read-receipts are recipient-scoped; creates are den
     createdAt: now,
     deletedAt: null,
   }));
+});
+
+test('notification prefs, push caps, and notification events are not client-writable', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/alice/private/notificationPrefs'), {
+      dm: true,
+      follow: true,
+      like: true,
+      comment: true,
+      songReady: false,
+    });
+    await setDoc(doc(db, 'users/alice/private/pushCaps'), { like: now });
+    await setDoc(doc(db, 'notification_events/evt-1'), {
+      uid: 'alice',
+      event: 'push_open',
+      createdAt: now,
+    });
+  });
+
+  const alice = dbFor('alice');
+  const ownPrefs = await assertSucceeds(getDoc(doc(alice, 'users/alice/private/notificationPrefs')));
+  assert.equal(ownPrefs.data().songReady, false);
+  await assertFails(setDoc(doc(alice, 'users/alice/private/notificationPrefs'), { dm: false }));
+  await assertFails(updateDoc(doc(alice, 'users/alice/private/notificationPrefs'), { like: false }));
+  await assertFails(deleteDoc(doc(alice, 'users/alice/private/notificationPrefs')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'users/alice/private/notificationPrefs')));
+  await assertFails(setDoc(doc(alice, 'users/alice/private/pushCaps'), { follow: now }));
+  await assertFails(updateDoc(doc(alice, 'users/alice/private/pushCaps'), { like: now }));
+
+  await assertFails(getDoc(doc(alice, 'notification_events/evt-1')));
+  await assertFails(getDocs(collection(alice, 'notification_events')));
+  await assertFails(setDoc(doc(alice, 'notification_events/evt-2'), {
+    uid: 'alice',
+    event: 'push_opt_in',
+    granted: true,
+    createdAt: now,
+  }));
+  await assertFails(updateDoc(doc(alice, 'notification_events/evt-1'), { granted: false }));
+  await assertFails(deleteDoc(doc(alice, 'notification_events/evt-1')));
+  await assertFails(getDoc(doc(dbFor(null), 'notification_events/evt-1')));
 });
 
 test('artist versions follow the parent artist and only the owner can create them', async () => {

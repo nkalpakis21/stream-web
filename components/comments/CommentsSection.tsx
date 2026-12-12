@@ -14,6 +14,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { authHref } from '@/lib/auth/returnTo';
 import { EmptyAction } from '@/components/states/EmptyAction';
+import { DELETED_ONLY_COMMENT, commentListEmptyCopy } from '@/lib/comments/emptyCopy';
 import { CommentSkeletonList } from '@/components/comments/CommentSkeleton';
 
 interface CommentsSectionProps {
@@ -45,6 +46,7 @@ function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(0);
+  const [removedTheOnlyLiveComment, setRemovedTheOnlyLiveComment] = useState(false);
 
   const loadComments = useCallback(async (cursorParam: string | null = null) => {
     try {
@@ -90,12 +92,18 @@ function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
   }, [loadComments]);
 
   const handleCommentAdded = (newComment: SerializedCommentDocument) => {
+    setRemovedTheOnlyLiveComment(false);
     setComments(prev => [newComment, ...prev]);
     void refreshCount();
   };
 
   const handleCommentDeleted = (commentId: string, outcome: CommentDeleteOutcome) => {
     setComments(prev => {
+      const liveBefore = prev.filter(comment => !comment.deleted).length;
+      const removing = prev.find(comment => comment.id === commentId);
+      const removedOnly =
+        outcome !== 'tombstone' && liveBefore === 1 && removing != null && !removing.deleted;
+      setRemovedTheOnlyLiveComment(removedOnly);
       if (outcome === 'tombstone') {
         return prev.map(comment =>
           comment.id === commentId
@@ -113,6 +121,10 @@ function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
   };
 
   const visibleComments = comments.filter(comment => safety.isTopLevelVisible(comment));
+  const emptyCopy = commentListEmptyCopy({
+    liveVisible: visibleComments.length,
+    removedTheOnlyLiveComment,
+  });
 
   return (
     <div className="mt-12 border-t border-border pt-8" data-comments-section="">
@@ -154,6 +166,8 @@ function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
 
       {loading && comments.length === 0 ? (
         <CommentSkeletonList />
+      ) : emptyCopy === DELETED_ONLY_COMMENT ? (
+        <p className="py-8 text-sm text-muted-foreground">{DELETED_ONLY_COMMENT}</p>
       ) : comments.length === 0 ? (
         user ? (
           <div className="py-8">
