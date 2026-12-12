@@ -13,6 +13,8 @@ import { AuthGateCard } from '@/components/auth/AuthGateCard';
 import { ChatPageSkeleton } from '@/components/chat/ChatPageSkeleton';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
 import { chatListPaneClass, chatThreadPaneClass } from '@/lib/dm/chatLayout';
+import { useChatKeyboardInset } from '@/hooks/useChatKeyboardInset';
+import '@/components/chat/chat-layout.css';
 
 function ChatPageContent() {
   const { user, loading: authLoading } = useAuth();
@@ -130,11 +132,12 @@ function ChatPageContent() {
     router.push(`/chat?conversationId=${conversationId}`, { scroll: false });
   };
 
+  const threadOpen = selectedConversationId !== null;
+  useChatKeyboardInset(Boolean(user) && threadOpen);
+
   if (authLoading) {
     return <ChatPageSkeleton />;
   }
-
-  const threadOpen = selectedConversationId !== null;
 
   if (!user) {
     return (
@@ -157,16 +160,24 @@ function ChatPageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <div className="mb-8">
+    <div className={threadOpen ? 'chat-thread-frame bg-background' : 'min-h-screen bg-background'}>
+      <main
+        className={`mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 ${
+          threadOpen ? 'flex min-h-0 flex-1 flex-col py-4 lg:block lg:py-12' : 'py-8 lg:py-12'
+        }`}
+      >
+        <div className={threadOpen ? 'mb-4 shrink-0 lg:mb-8' : 'mb-8'}>
           <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-2">Chat</h1>
           <p className="text-lg text-muted-foreground">
             Direct messages and group chats
           </p>
         </div>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-300px)] min-h-[600px]">
+
+        <div
+          className={`grid grid-cols-1 gap-6 lg:h-[calc(100vh-300px)] lg:min-h-[600px] lg:grid-cols-3 ${
+            threadOpen ? 'min-h-0 flex-1' : 'h-[calc(100vh-300px)] min-h-[600px]'
+          }`}
+        >
           <div
             data-chat-pane="list"
             className={`${chatListPaneClass(threadOpen)} lg:col-span-1 min-h-0 flex-col border border-border rounded-xl bg-card overflow-hidden`}

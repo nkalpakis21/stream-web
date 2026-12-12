@@ -5,7 +5,12 @@ import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DmUnreadBadge } from '../components/navigation/DmUnreadBadge';
-import { chatListPaneClass, chatThreadPaneClass } from '../lib/dm/chatLayout';
+import {
+  chatBottomObstruction,
+  chatListPaneClass,
+  chatThreadPaneClass,
+  keyboardCoveredPx,
+} from '../lib/dm/chatLayout';
 import { showChatNavDot, showInboxDot, unreadDirectThreadCount } from '../lib/dm/safety';
 
 const page = readFileSync(new URL('../app/chat/page.tsx', import.meta.url), 'utf8');
@@ -18,6 +23,8 @@ const model = readFileSync(new URL('../lib/server/notificationModel.ts', import.
 const modal = readFileSync(new URL('../components/chat/NewChatModal.tsx', import.meta.url), 'utf8');
 const composer = readFileSync(new URL('../components/chat/MessageComposer.tsx', import.meta.url), 'utf8');
 const tailwind = readFileSync(new URL('../tailwind.config.js', import.meta.url), 'utf8');
+const frameCss = readFileSync(new URL('../components/chat/chat-layout.css', import.meta.url), 'utf8');
+const chatViewport = readFileSync(new URL('../app/chat/layout.tsx', import.meta.url), 'utf8');
 
 describe('chat layout below and above lg', () => {
   it('shows only the list below lg, and the empty thread pane at lg', () => {
@@ -48,6 +55,29 @@ describe('chat layout below and above lg', () => {
     assert.match(page, />\s*Back\s*</);
     assert.match(page, /setSelectedConversationId\(null\)/);
     assert.match(tailwind, /lib\/dm\/chatLayout\.ts/);
+  });
+
+  it('fits the open thread above the player, tab bar, and keyboard', () => {
+    assert.match(page, /chat-thread-frame/);
+    assert.match(page, /useChatKeyboardInset\(Boolean\(user\) && threadOpen\)/);
+    assert.match(frameCss, /100dvh/);
+    assert.match(frameCss, /env\(safe-area-inset-bottom, 0px\)/);
+    assert.match(frameCss, /var\(--tab-h, 56px\)/);
+    assert.match(frameCss, /var\(--player-m, 56px\)/);
+    assert.match(frameCss, /var\(--chat-keyboard, 0px\)/);
+    assert.match(frameCss, /@media \(min-width: 1024px\)/);
+    assert.match(chatViewport, /interactiveWidget: 'resizes-content'/);
+    assert.match(chatViewport, /viewportFit: 'cover'/);
+    assert.match(chatViewport, /title: 'Chat'/);
+    assert.match(chatViewport, /index: false/);
+    assert.equal(keyboardCoveredPx(800, 800), 0);
+    assert.equal(keyboardCoveredPx(800, 470), 330);
+    assert.equal(keyboardCoveredPx(Number.NaN, 10), 0);
+    assert.equal(chatBottomObstruction(0, 112), 112);
+    assert.equal(chatBottomObstruction(40, 112), 112);
+    assert.equal(chatBottomObstruction(320, 112), 320);
+    assert.match(page, /lg:min-h-\[600px\]/);
+    assert.match(composer, /shrink-0/);
   });
 });
 

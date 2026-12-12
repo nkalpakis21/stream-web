@@ -118,7 +118,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   // Scroll to bottom when messages change
   useEffect(() => {
     if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      messagesEndRef.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [messages]);
 

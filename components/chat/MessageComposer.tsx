@@ -51,7 +51,7 @@ export function MessageComposer({ conversationId, onPairBlocked }: MessageCompos
   };
 
   return (
-    <div className="border-t border-border p-4" data-dm-composer="open">
+    <div className="shrink-0 border-t border-border p-4" data-dm-composer="open">
       <form onSubmit={handleSubmit} className="flex gap-2">
         <textarea
           value={content}
