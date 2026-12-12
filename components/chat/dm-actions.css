@@ -1,0 +1,49 @@
+.dm-message-menu {
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dm-message:hover .dm-message-menu,
+  .dm-message:focus-within .dm-message-menu {
+    opacity: 1;
+  }
+}
+
+.dm-message[data-actions-open='true'] .dm-message-menu {
+  opacity: 1;
+}
+
+.dm-header-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #ff4d6a;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dm-header-block:hover,
+.dm-header-block:focus-visible {
+  background: #1c1c28;
+}
+
+.dm-header-block:focus-visible {
+  outline: 2px solid var(--accent, #e8e6f2);
+  outline-offset: 2px;
+}
+
+.dm-blocked-copy {
+  margin: 0;
+  min-height: 44px;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: #8b8896;
+}

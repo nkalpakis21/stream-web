@@ -4,13 +4,18 @@ import { useState, FormEvent } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { sendMessage } from '@/lib/services/messages';
 import { useToast } from '@/components/ui/toast';
+import { isDmSendBlockedByRules } from '@/lib/dm/safety';
+import { DmBlockedComposer } from './DmSafetyDialog';
 import { Send } from 'lucide-react';
+import './dm-actions.css';
 
 interface MessageComposerProps {
   conversationId: string;
+  blocked?: boolean;
+  onPairBlocked?: () => void;
 }
 
-export function MessageComposer({ conversationId }: MessageComposerProps) {
+export function MessageComposer({ conversationId, blocked = false, onPairBlocked }: MessageComposerProps) {
   const { user } = useAuth();
   const [content, setContent] = useState('');
   const [sending, setSending] = useState(false);
@@ -19,7 +24,7 @@ export function MessageComposer({ conversationId }: MessageComposerProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (!user || !content.trim() || sending) return;
+    if (!user || !content.trim() || sending || blocked) return;
 
     const messageContent = content.trim();
     setContent('');
@@ -29,6 +34,11 @@ export function MessageComposer({ conversationId }: MessageComposerProps) {
       await sendMessage(conversationId, user.uid, messageContent);
     } catch (error) {
       console.error('Failed to send message:', error);
+      if (onPairBlocked && isDmSendBlockedByRules(error)) {
+        onPairBlocked();
+        setContent(messageContent);
+        return;
+      }
       showToast('Failed to send message', 'error');
       setContent(messageContent); // Restore content on error
     } finally {
@@ -43,8 +53,10 @@ export function MessageComposer({ conversationId }: MessageComposerProps) {
     }
   };
 
+  if (blocked) return <DmBlockedComposer />;
+
   return (
-    <div className="border-t border-border p-4">
+    <div className="border-t border-border p-4" data-dm-composer="open">
       <form onSubmit={handleSubmit} className="flex gap-2">
         <textarea
           value={content}

@@ -9,16 +9,33 @@ import { getMessages, markAsRead } from '@/lib/services/messages';
 import { getConversation } from '@/lib/services/conversations';
 import { MessageComposer } from './MessageComposer';
 import { ConversationHeader } from './ConversationHeader';
+import { DmMessageMenuButton, DmSafetyDialog, type DmSafetyStep } from './DmSafetyDialog';
+import { useBlocks } from '@/components/providers/BlocksProvider';
+import { fileDmMessageReport } from '@/lib/dm/fileReport';
+import {
+  DM_BLOCK_FAILED,
+  DM_REPORT_FAILED,
+  directPairBlocked,
+  messageTapOpensMenu,
+  otherParticipant,
+  type DmReportReason,
+} from '@/lib/dm/safety';
 import type { MessageDocument, ConversationDocument, UserDocument } from '@/types/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { useUsersData, useArtistsData } from '@/hooks/useUserDisplayName';
 import { getAvatarGradient, getInitials } from '@/lib/utils/avatar';
 import type { AIArtistDocument } from '@/types/firestore';
 import Image from 'next/image';
+import './dm-actions.css';
 
 interface ChatViewProps {
   conversationId: string | null;
 }
+
+type DmDialog =
+  | { step: 'menu' | 'report'; messageId: string; senderId: string }
+  | { step: 'block'; senderId: string }
+  | { step: 'thanks' };
 
 // Serialized message for client
 type SerializedMessageDocument = Omit<MessageDocument, 'createdAt'> & {
@@ -27,9 +44,15 @@ type SerializedMessageDocument = Omit<MessageDocument, 'createdAt'> & {
 
 export function ChatView({ conversationId }: ChatViewProps) {
   const { user } = useAuth();
+  const { blockedUids, blockUser } = useBlocks();
   const [messages, setMessages] = useState<SerializedMessageDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversation, setConversation] = useState<ConversationDocument | null>(null);
+  const [dialog, setDialog] = useState<DmDialog | null>(null);
+  const [reason, setReason] = useState<DmReportReason | null>(null);
+  const [safetyError, setSafetyError] = useState<string | null>(null);
+  const [safetyBusy, setSafetyBusy] = useState(false);
+  const [rulesDenied, setRulesDenied] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -75,6 +98,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
       return;
     }
 
+    setRulesDenied(false);
+    setDialog(null);
     getConversation(conversationId)
       .then(conv => {
         setConversation(conv);
@@ -218,6 +243,69 @@ export function ChatView({ conversationId }: ChatViewProps) {
     };
   }, [conversationId, user]);
 
+  const directParticipants = conversation?.type === 'direct' ? conversation.participants : [];
+  const otherUid = user ? otherParticipant(directParticipants, user.uid) : null;
+  const pairBlocked = directPairBlocked({
+    selfUid: user?.uid,
+    participants: directParticipants,
+    blockedUids,
+    rulesDenied,
+  });
+
+  const closeSafety = () => {
+    if (safetyBusy) return;
+    setDialog(null);
+    setReason(null);
+    setSafetyError(null);
+  };
+
+  const openMenu = (message: { id: string; senderId: string }) => {
+    setSafetyError(null);
+    setReason(null);
+    setDialog({ step: 'menu', messageId: message.id, senderId: message.senderId });
+  };
+
+  const submitReport = () => {
+    if (!user || !conversationId || !dialog || dialog.step !== 'report' || !reason || safetyBusy) return;
+    const pending = dialog;
+    setSafetyBusy(true);
+    setSafetyError(null);
+    void fileDmMessageReport({
+      reporterUid: user.uid,
+      reportedUserId: pending.senderId,
+      threadId: conversationId,
+      messageId: pending.messageId,
+      reason,
+    })
+      .then(() => {
+        setReason(null);
+        setDialog({ step: 'thanks' });
+      })
+      .catch(() => {
+        setSafetyError(DM_REPORT_FAILED);
+      })
+      .finally(() => {
+        setSafetyBusy(false);
+      });
+  };
+
+  const confirmBlock = () => {
+    if (!dialog || dialog.step !== 'block' || safetyBusy) return;
+    const targetUid = dialog.senderId;
+    setSafetyBusy(true);
+    setSafetyError(null);
+    void blockUser(targetUid)
+      .then(() => {
+        setDialog(null);
+      })
+      .catch(() => {
+        setSafetyError(DM_BLOCK_FAILED);
+      })
+      .finally(() => {
+        setSafetyBusy(false);
+      });
+  };
+
   if (!conversationId) {
     return (
       <div className="flex-1 flex items-center justify-center text-muted-foreground p-8">
@@ -239,7 +327,14 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
   return (
     <div className="flex flex-col h-full">
-      <ConversationHeader conversationId={conversationId} />
+      <ConversationHeader
+        conversationId={conversationId}
+        onBlockUser={uid => {
+          setSafetyError(null);
+          setReason(null);
+          setDialog({ step: 'block', senderId: uid });
+        }}
+      />
       
       <div 
         ref={messagesContainerRef}
@@ -348,7 +443,19 @@ export function ChatView({ conversationId }: ChatViewProps) {
           return (
             <div
               key={message.id}
-              className={`flex ${isOwn ? 'justify-end' : 'justify-start'} ${isGroupChat ? 'items-start' : 'items-end'} gap-2`}
+              className={`dm-message flex ${isOwn ? 'justify-end' : 'justify-start'} ${isGroupChat ? 'items-start' : 'items-end'} gap-2`}
+              data-dm-message={message.id}
+              data-actions-open={dialog && 'messageId' in dialog && dialog.messageId === message.id ? 'true' : undefined}
+              onClick={event => {
+                const target = event.target;
+                if (target instanceof Element && target.closest('[data-dm-menu]')) return;
+                const hoverFine =
+                  typeof window !== 'undefined' &&
+                  typeof window.matchMedia === 'function' &&
+                  window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+                if (!messageTapOpensMenu({ hoverFine, own: isOwn })) return;
+                openMenu(message);
+              }}
             >
               {!isOwn && (isGroupChat || hasArtists) && senderAvatar && (
                 <div className="flex-shrink-0 mt-1">
@@ -381,13 +488,48 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   </div>
                 </div>
               </div>
+              {!isOwn ? (
+                <DmMessageMenuButton
+                  open={dialog?.step === 'menu' && 'messageId' in dialog && dialog.messageId === message.id}
+                  onPress={() => openMenu(message)}
+                />
+              ) : null}
             </div>
           );
         })}
         <div ref={messagesEndRef} />
       </div>
 
-      <MessageComposer conversationId={conversationId} />
+      <MessageComposer
+        conversationId={conversationId}
+        blocked={pairBlocked}
+        onPairBlocked={() => {
+          if (otherUid && blockedUids.has(otherUid)) return;
+          setRulesDenied(true);
+        }}
+      />
+      {dialog ? (
+        <DmSafetyDialog
+          step={dialog.step as DmSafetyStep}
+          reason={reason}
+          error={safetyError}
+          busy={safetyBusy}
+          onDismiss={closeSafety}
+          onReport={() => {
+            if (dialog.step !== 'menu') return;
+            setSafetyError(null);
+            setDialog({ step: 'report', messageId: dialog.messageId, senderId: dialog.senderId });
+          }}
+          onAskBlock={() => {
+            if (dialog.step !== 'menu') return;
+            setSafetyError(null);
+            setDialog({ step: 'block', senderId: dialog.senderId });
+          }}
+          onConfirmBlock={confirmBlock}
+          onSelectReason={setReason}
+          onSubmitReport={submitReport}
+        />
+      ) : null}
     </div>
   );
 }
