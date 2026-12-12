@@ -12,6 +12,7 @@ export const REPORT_REASONS = [
   'sexual',
   'hate_harassment',
   'violence_self_harm',
+  'child_safety',
   'copyright_impersonation',
   'spam_scam',
   'other',

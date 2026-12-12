@@ -8,6 +8,7 @@ export const REPORT_REASONS = [
   { id: 'sexual', label: 'Sexual or explicit' },
   { id: 'hate_harassment', label: 'Hate or harassment' },
   { id: 'violence_self_harm', label: 'Violence or self-harm' },
+  { id: 'child_safety', label: 'Child safety' },
   { id: 'copyright_impersonation', label: 'Copyright or impersonation' },
   { id: 'spam_scam', label: 'Spam or scam' },
   { id: 'other', label: 'Something else' },

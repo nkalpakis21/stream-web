@@ -1557,6 +1557,86 @@ test('conversations and messages stay inside the participant set', async () => {
   await assertFails(deleteDoc(doc(alice, 'messages/m1')));
 });
 
+function directMessage(id, senderId, conversationId = 'c1') {
+  return {
+    id,
+    conversationId,
+    senderId,
+    content: 'hello',
+    createdAt: now,
+    readBy: [senderId],
+    deletedAt: null,
+  };
+}
+
+test('a direct message is denied when either participant has blocked the other', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'conversations/c1'), {
+      id: 'c1',
+      type: 'direct',
+      participants: ['alice', 'bob'],
+      createdBy: 'alice',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+    });
+  });
+
+  const alice = dbFor('alice');
+  const bob = dbFor('bob');
+
+  await assertSucceeds(setDoc(doc(alice, 'messages/m-open'), directMessage('m-open', 'alice')));
+
+  await assertSucceeds(setDoc(doc(alice, 'blocks/alice'), {
+    blockedUids: ['carol'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(bob, 'blocks/bob'), {
+    blockedUids: ['dave'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(alice, 'messages/m-clear'), directMessage('m-clear', 'alice')));
+
+  await assertSucceeds(updateDoc(doc(alice, 'blocks/alice'), {
+    blockedUids: ['bob'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(alice, 'messages/m-sender-block'), directMessage('m-sender-block', 'alice')));
+
+  await assertSucceeds(updateDoc(doc(alice, 'blocks/alice'), {
+    blockedUids: [],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(bob, 'blocks/bob'), {
+    blockedUids: ['alice'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(alice, 'messages/m-recipient-block'), directMessage('m-recipient-block', 'alice')));
+});
+
+test('a blocks doc without blockedUids does not block a direct message', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'conversations/c1'), {
+      id: 'c1',
+      type: 'direct',
+      participants: ['alice', 'bob'],
+      createdBy: 'alice',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+    });
+    await setDoc(doc(db, 'blocks/alice'), { updatedAt: now });
+    await setDoc(doc(db, 'blocks/bob'), { updatedAt: now });
+  });
+
+  await assertSucceeds(setDoc(
+    doc(dbFor('alice'), 'messages/m-missing-list'),
+    directMessage('m-missing-list', 'alice'),
+  ));
+});
+
 test('notification reads and read-receipts are recipient-scoped; creates are denied', async () => {
   await seedCatalog();
   await seed(async (db) => {
@@ -2892,6 +2972,21 @@ function reportData(overrides = {}) {
   };
 }
 
+function dmReport(overrides = {}) {
+  return {
+    reporterUid: 'alice',
+    targetType: 'dm_message',
+    targetId: 'm1',
+    messageId: 'm1',
+    threadId: 'c1',
+    targetOwnerId: 'bob',
+    reason: 'spam_scam',
+    status: 'open',
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
 test('the owner can store terms acceptance and other fields stay locked', async () => {
   await seedCatalog();
   const alice = dbFor('alice');
@@ -3020,6 +3115,11 @@ test('a signed-in user can create their own report and nobody can read it', asyn
   const alice = dbFor('alice');
   const bob = dbFor('bob');
   await assertSucceeds(setDoc(doc(alice, 'reports/r1'), reportData()));
+  await assertSucceeds(setDoc(doc(alice, 'reports/r-artist'), reportData({
+    targetType: 'artist',
+    targetId: 'artist1',
+    reason: 'other',
+  })));
   await assertSucceeds(setDoc(doc(alice, 'reports/r2'), reportData({
     targetType: 'comment',
     targetId: 'c1',
@@ -3068,6 +3168,77 @@ test('a signed-in user can create their own report and nobody can read it', asyn
   await assertFails(setDoc(doc(alice, 'reports/r10'), reportData({ songId: 'song1' })));
   await assertFails(setDoc(doc(alice, 'reports/r11'), reportData({ targetId: '' })));
   await assertFails(setDoc(doc(alice, 'reports/r12'), reportData({ reporterUid: 'bob' })));
+});
+
+test('a participant can file a dm_message report and nobody can read it', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'conversations/c1'), {
+      id: 'c1',
+      type: 'direct',
+      participants: ['alice', 'bob'],
+      createdBy: 'alice',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+    });
+    await setDoc(doc(db, 'conversations/c2'), {
+      id: 'c2',
+      type: 'direct',
+      participants: ['alice', 'carol'],
+      createdBy: 'alice',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+    });
+    await setDoc(doc(db, 'messages/m1'), {
+      id: 'm1',
+      conversationId: 'c1',
+      senderId: 'bob',
+      content: 'hey',
+      createdAt: now,
+      readBy: ['bob'],
+      deletedAt: null,
+    });
+    await setDoc(doc(db, 'messages/m2'), {
+      id: 'm2',
+      conversationId: 'c2',
+      senderId: 'carol',
+      content: 'other thread',
+      createdAt: now,
+      readBy: ['carol'],
+      deletedAt: null,
+    });
+  });
+
+  const alice = dbFor('alice');
+  const bob = dbFor('bob');
+  const carol = dbFor('carol');
+
+  await assertSucceeds(setDoc(doc(alice, 'reports/dm1'), dmReport()));
+  await assertFails(setDoc(doc(alice, 'reports/dm-uid'), dmReport({ reporterUid: 'bob' })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-extra'), dmReport({ note: 'nope' })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-reason'), dmReport({ reason: 'spam' })));
+  await assertFails(setDoc(doc(carol, 'reports/dm-outsider'), dmReport({ reporterUid: 'carol' })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-mismatch'), dmReport({
+    targetId: 'm1',
+    messageId: 'm2',
+  })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-other-thread'), dmReport({
+    targetId: 'm2',
+    messageId: 'm2',
+    threadId: 'c1',
+  })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-clock'), dmReport({ createdAt: now })));
+  await assertFails(setDoc(doc(alice, 'reports/dm-owner'), dmReport({ targetOwnerId: 'carol' })));
+  await assertSucceeds(setDoc(doc(alice, 'reports/dm-child'), dmReport({ reason: 'child_safety' })));
+
+  await assertFails(getDoc(doc(alice, 'reports/dm1')));
+  await assertFails(getDocs(collection(alice, 'reports')));
+  await assertFails(getDoc(doc(bob, 'reports/dm1')));
+  await assertFails(updateDoc(doc(alice, 'reports/dm1'), { status: 'closed' }));
+  await assertFails(deleteDoc(doc(alice, 'reports/dm1')));
 });
 
 test('clients cannot read or write report rate limits', async () => {

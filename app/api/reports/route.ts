@@ -19,7 +19,7 @@
  *   commentId: string,
  *   reason, note?
  * }
- * reason is sexual | hate_harassment | violence_self_harm
+ * reason is sexual | hate_harassment | violence_self_harm | child_safety
  *   | copyright_impersonation | spam_scam | other.
  * note is optional and at most 500 characters.
  *

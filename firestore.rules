@@ -69,6 +69,32 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
     }
 
+    function blocksDoc(uid) {
+      return /databases/$(database)/documents/blocks/$(uid);
+    }
+
+    // A missing blocks doc, or a doc with no blockedUids field, is not a
+    // block. Direct chats have one other participant (the list minus the
+    // sender). Larger threads are unchanged: rules cannot walk an arbitrary
+    // participant list.
+    function otherDmParticipant(participants) {
+      return participants[0] == request.auth.uid ? participants[1] : participants[0];
+    }
+
+    function uidBlocked(ownerUid, otherUid) {
+      return exists(blocksDoc(ownerUid))
+        && otherUid in get(blocksDoc(ownerUid)).data.get('blockedUids', []);
+    }
+
+    function dmPairBlocked(conversationId) {
+      let participants = get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      return participants.size() == 2
+        && (
+          uidBlocked(request.auth.uid, otherDmParticipant(participants))
+          || uidBlocked(otherDmParticipant(participants), request.auth.uid)
+        );
+    }
+
     // Follow-up: the next mobile build drops pumpFun from the client create
     // and lets the confirm route own it. Until then, TF 15 writes the coin
     // at create, so a user can attach an arbitrary mint to their own new artist.
@@ -705,7 +731,8 @@ service cloud.firestore {
         && request.resource.data.content.size() > 0
         && request.resource.data.content.size() <= 5000
         && request.auth.uid in request.resource.data.readBy
-        && isConversationParticipant(request.resource.data.conversationId);
+        && isConversationParticipant(request.resource.data.conversationId)
+        && !dmPairBlocked(request.resource.data.conversationId);
       allow update: if isConversationParticipant(resource.data.conversationId) && (
         (
           request.auth.uid == resource.data.senderId
@@ -938,10 +965,72 @@ service cloud.firestore {
         );
     }
 
+    function reportIdOk(value) {
+      return value is string && value.size() > 0;
+    }
+
+    function messageDoc(messageId) {
+      return get(/databases/$(database)/documents/messages/$(messageId)).data;
+    }
+
+    // Fixed key set. Reporter must be in the thread, and the message must
+    // belong to that conversation. No note or songId.
+    function dmMessageReport() {
+      let data = request.resource.data;
+      return signedIn()
+        && data.keys().hasOnly([
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'messageId',
+          'threadId',
+          'targetOwnerId',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasAll([
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'messageId',
+          'threadId',
+          'targetOwnerId',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && data.reporterUid == request.auth.uid
+        && data.targetType == 'dm_message'
+        && reportIdOk(data.targetId)
+        && reportIdOk(data.messageId)
+        && reportIdOk(data.threadId)
+        && reportIdOk(data.targetOwnerId)
+        && data.targetId == data.messageId
+        && data.reason in [
+          'sexual',
+          'hate_harassment',
+          'violence_self_harm',
+          'child_safety',
+          'copyright_impersonation',
+          'spam_scam',
+          'other'
+        ]
+        && data.status == 'open'
+        && data.createdAt == request.time
+        && isConversationParticipant(data.threadId)
+        && exists(/databases/$(database)/documents/messages/$(data.messageId))
+        && messageDoc(data.messageId).conversationId == data.threadId
+        && data.targetOwnerId == messageDoc(data.messageId).senderId;
+    }
+
     // Clients may file a report. They cannot read or change one. Admin reads.
-    // songId is required on a comment report and forbidden on song or artist.
+    // song, artist, and comment keep their existing shape. songId is required
+    // on a comment report and forbidden on song or artist. dm_message is
+    // create-only with the same read, update, and delete denial.
     match /reports/{reportId} {
-      allow create: if signedIn()
+      allow create: if (
+        signedIn()
         && request.resource.data.keys().hasOnly([
           'reporterUid',
           'targetType',
@@ -985,7 +1074,8 @@ service cloud.firestore {
             request.resource.data.targetType != 'comment'
             && !('songId' in request.resource.data)
           )
-        );
+        )
+      ) || dmMessageReport();
       allow read, update, delete: if false;
     }
 
