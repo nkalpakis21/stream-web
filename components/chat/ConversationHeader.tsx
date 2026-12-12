@@ -2,24 +2,29 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useBlocks } from '@/components/providers/BlocksProvider';
 import { getConversation } from '@/lib/services/conversations';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { getUserPath } from '@/lib/firebase/collections';
 import { fetchArtistCardDisplays } from '@/lib/artists/fetchCardDisplay';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
-import { ArtistFace } from '@/components/artists/ArtistFace';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { ConversationDocument, UserDocument } from '@/types/firestore';
-import { Users, MessageCircle, Edit2, Check, X, Loader2 } from 'lucide-react';
+import { Edit2, Check, X, Loader2 } from 'lucide-react';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
+import { otherParticipant } from '@/lib/dm/safety';
+import './dm-actions.css';
 
 interface ConversationHeaderProps {
   conversationId: string;
+  onBlockUser?: (uid: string) => void;
 }
 
-export function ConversationHeader({ conversationId }: ConversationHeaderProps) {
+export function ConversationHeader({ conversationId, onBlockUser }: ConversationHeaderProps) {
   const { user } = useAuth();
+  const { blockedUids } = useBlocks();
   const [conversation, setConversation] = useState<ConversationDocument | null>(null);
   const [participantNames, setParticipantNames] = useState<Map<string, string>>(new Map());
   const [artist, setArtist] = useState<ArtistCardDisplay | null>(null);
@@ -106,6 +111,11 @@ export function ConversationHeader({ conversationId }: ConversationHeaderProps) 
 
   const otherParticipants = conversation.participants.filter(id => id !== user?.uid);
   const isCreator = conversation.createdBy === user?.uid;
+  const directOtherUid =
+    conversation.type === 'direct' && user ? otherParticipant(conversation.participants, user.uid) : null;
+  const showBlock = Boolean(
+    onBlockUser && directOtherUid && conversation.participants.length === 2 && !blockedUids.has(directOtherUid)
+  );
   
   // Use artist name if available, otherwise fall back to participant names
   let displayName: string;
@@ -113,17 +123,12 @@ export function ConversationHeader({ conversationId }: ConversationHeaderProps) 
   
   if (artist) {
     displayName = artist.name;
-    avatarElement = (
-      <ArtistFace name={artist.name} sources={artist.photoUrl ? [artist.photoUrl] : []} size="row" />
-    );
   } else if (conversation.type === 'direct') {
     displayName = participantNames.get(otherParticipants[0] || '') || 'Unknown User';
-    avatarElement = <MessageCircle className="w-5 h-5 text-muted-foreground" />;
   } else {
-    // For group chats, use custom title or default
     displayName = conversation.title || `Group Chat (${conversation.participants.length})`;
-    avatarElement = <Users className="w-5 h-5 text-muted-foreground" />;
   }
+  avatarElement = <DmAvatar name={displayName} size={40} />;
 
   const handleSaveTitle = async () => {
     if (!user || savingTitle) return;
@@ -252,6 +257,16 @@ export function ConversationHeader({ conversationId }: ConversationHeaderProps) 
               </div>
             )}
           </div>
+          {showBlock && directOtherUid && onBlockUser ? (
+            <button
+              type="button"
+              className="dm-header-block"
+              data-dm-header-block=""
+              onClick={() => onBlockUser(directOtherUid)}
+            >
+              Block
+            </button>
+          ) : null}
         </div>
         {conversation.type === 'group' && (
           <div className="flex items-center gap-3">

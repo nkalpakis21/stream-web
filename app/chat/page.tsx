@@ -116,6 +116,8 @@ function ChatPageContent() {
     } else if (userIdParam) {
       // Create/find conversation with this user
       handleCreateConversation([userIdParam], 'direct');
+    } else {
+      setSelectedConversationId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, searchParams]);

@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UserMenu } from '@/components/navigation/UserMenu';
+import { DmUnreadBadge } from '@/components/navigation/DmUnreadBadge';
+import { useUnreadDmCount } from '@/hooks/useUnreadDmCount';
 import { Logo } from '@/components/branding/Logo';
 import { CreateEntrySheet } from '@/components/create/CreateEntrySheet';
 import { authHref } from '@/lib/auth/returnTo';
@@ -41,6 +43,7 @@ const ghostCtaStyle = {
 
 export function SiteHeader() {
   const { user } = useAuth();
+  const dmUnread = useUnreadDmCount();
   const pathname = usePathname();
   const { hasArtists } = useOwnedArtistCount();
   const [createOpen, setCreateOpen] = useState(false);
@@ -94,6 +97,20 @@ export function SiteHeader() {
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {user ? (
             <>
+              <Link
+                href="/chat"
+                aria-label={dmUnread > 0 ? 'Chat, unread' : undefined}
+                className="relative inline-flex items-center gap-1 px-2.5 font-medium"
+                style={{
+                  minHeight: 44,
+                  fontSize: 14,
+                  lineHeight: '20px',
+                  color: pathname.startsWith('/chat') ? 'var(--ink)' : 'var(--mute)',
+                }}
+              >
+                Chat
+                <DmUnreadBadge count={dmUnread} />
+              </Link>
               {openCreateSheet ? (
                 <button
                   type="button"
@@ -116,7 +133,7 @@ export function SiteHeader() {
                   Create
                 </Link>
               )}
-              <UserMenu />
+              <UserMenu dmUnread={dmUnread} />
               <CreateEntrySheet open={createOpen} onOpenChange={setCreateOpen} />
             </>
           ) : (
