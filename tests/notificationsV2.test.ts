@@ -42,6 +42,7 @@ import {
   setNotificationHttpForTests,
   setPushDmForTests,
 } from '../lib/server/notificationHttp';
+import { commentListEmptyCopy, DELETED_ONLY_COMMENT, NO_COMMENTS } from '../lib/comments/emptyCopy';
 import { notifyComment, notifyFollow, notifyLike } from '../lib/server/activityNotify';
 import {
   LISTENER_NAME,
@@ -630,6 +631,35 @@ describe('notification HTTP', () => {
     assert.equal(response.status, 403);
   });
 
+  it('skips a DM when the sender has blocked the recipient', async () => {
+    const pushed: string[] = [];
+    setPushDmForTests({
+      verifyToken: async () => ({ uid: 'alice' }),
+      loadMessage: async () => ({
+        conversationId: 'convo',
+        senderId: 'alice',
+        content: 'hello there',
+        deletedAt: null,
+      }),
+      loadConversation: async () => ({ participants: ['alice', 'bob', 'cara'] }),
+      blocked: async (listOwner, other) => listOwner === 'alice' && other === 'cara',
+      dmEnabled: async () => true,
+      deliver: async (uid) => {
+        pushed.push(uid);
+      },
+    });
+    const response = await pushDmPOST(
+      jsonRequest(
+        'https://streamstar.xyz/api/push/dm',
+        'POST',
+        { conversationId: 'convo', messageId: 'm1' },
+        bearer
+      )
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(pushed, ['bob']);
+  });
+
   it('passes the token uid into follow, like, and comment verification', async () => {
     const calls: string[] = [];
     setNotificationHttpForTests({
@@ -828,6 +858,24 @@ describe('follow and comment retry dedupe', () => {
   });
 });
 
+describe('comment list empty copy', () => {
+  it('says the comment was deleted only when that comment was the only one', () => {
+    assert.equal(
+      commentListEmptyCopy({ liveVisible: 0, removedTheOnlyLiveComment: true }),
+      DELETED_ONLY_COMMENT
+    );
+    assert.equal(DELETED_ONLY_COMMENT, 'That comment was deleted.');
+    assert.equal(
+      commentListEmptyCopy({ liveVisible: 0, removedTheOnlyLiveComment: false }),
+      NO_COMMENTS
+    );
+    assert.equal(
+      commentListEmptyCopy({ liveVisible: 2, removedTheOnlyLiveComment: true }),
+      null
+    );
+  });
+});
+
 describe('notice copy', () => {
   it('names the fan and the artist, groups likes, and clips comment and DM text', () => {
     assert.equal(followNoticeText('Ada', 'Nova'), 'Ada followed Nova');
@@ -934,15 +982,49 @@ describe('blocks and re-likes', () => {
     assert.equal(once?.songCoverUrl, 'https://cdn.example/cover.jpg');
     assert.equal(once?.artistId, 'artist-1');
     assert.ok(once?.updatedAt);
+    const firstCreatedAt = once?.createdAt;
 
     assert.deepEqual(await notifyLike('bea', 'song-1'), { notified: true });
+    const floated = memory.rows('notifications').get('like_owner_song-1');
+    assert.notEqual(floated?.createdAt, firstCreatedAt);
+    const floatedCreatedAt = floated?.createdAt;
     assert.deepEqual(await notifyLike('alice', 'song-1'), { notified: false });
     const grouped = memory.rows('notifications').get('like_owner_song-1');
+    assert.equal(grouped?.createdAt, floatedCreatedAt);
     assert.equal(grouped?.actorCount, 2);
     assert.deepEqual(grouped?.actorUids, ['alice', 'bea']);
     assert.deepEqual(grouped?.actorNames, ['Ada', 'Bea']);
     assert.deepEqual(grouped?.countedActorUids, ['alice', 'bea']);
     assert.equal(memory.rows('notifications').size, 1);
     assert.deepEqual(pushes, ['owner', 'owner']);
+  });
+
+  it('puts artistId on an artist comment push so iOS can open the artist', async () => {
+    const memory = noticeMemory();
+    memory.rows('artists').set('artist-1', { ownerId: 'owner', name: 'Nova' });
+    memory.rows('comments').set('cmt-a', {
+      authorId: 'alice',
+      targetType: 'artist',
+      targetId: 'artist-1',
+      content: 'nice set',
+    });
+    memory.rows('users').set('alice', { displayName: 'Ada' });
+    setAdminDbForTests(memory.db);
+    const sent: Record<string, string>[] = [];
+    setPushDeliveryForTests({
+      prefs: async () => defaultPushPrefs(),
+      claim: async () => true,
+      tokens: async () => ['ExponentPushToken[abc12345]'],
+      badge: async () => 1,
+      send: async (_uid, messages) => {
+        const data = messages[0]?.data;
+        if (data) sent.push(data);
+      },
+    });
+    assert.deepEqual(await notifyComment('alice', 'cmt-a'), { notified: true });
+    assert.equal(sent[0]?.type, 'comment');
+    assert.equal(sent[0]?.artistId, 'artist-1');
+    assert.equal(sent[0]?.commentId, 'cmt-a');
+    assert.equal(sent[0]?.songId, undefined);
   });
 });

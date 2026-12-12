@@ -21,6 +21,44 @@ function noticeHref(notification: SerializedNotificationDocument): string {
   return noticePath(notification);
 }
 
+/** Song covers are a 12px rounded square. People stay on a circle. */
+export const SONG_COVER_RADIUS_PX = 12;
+
+function NoticeMark({ notification }: { notification: SerializedNotificationDocument }) {
+  const songCover =
+    notification.type === 'song_ready' ||
+    notification.type === 'like' ||
+    (notification.type === 'comment' && notification.songId);
+  if (songCover && notification.songCoverUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={notification.songCoverUrl}
+        alt=""
+        width={40}
+        height={40}
+        className="h-10 w-10 shrink-0 object-cover"
+        style={{ borderRadius: SONG_COVER_RADIUS_PX }}
+      />
+    );
+  }
+  if (songCover) {
+    return (
+      <div
+        className="flex h-10 w-10 shrink-0 items-center justify-center bg-accent/10"
+        style={{ borderRadius: SONG_COVER_RADIUS_PX }}
+      >
+        <span className="text-xs font-semibold text-accent">New</span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/10">
+      <span className="text-xs font-semibold text-accent">New</span>
+    </div>
+  );
+}
+
 interface NotificationsDropdownProps {
   isOpen: boolean;
   onClose: () => void;
@@ -134,9 +172,7 @@ export function NotificationsDropdown({ isOpen, onClose }: NotificationsDropdown
                     className="w-full px-6 py-4 text-left hover:bg-muted/50 transition-colors group"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
-                        <span className="text-xs font-semibold text-accent">New</span>
-                      </div>
+                      <NoticeMark notification={notification} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors">
                           {noticeLabel(notification)}

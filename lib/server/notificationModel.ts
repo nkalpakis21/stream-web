@@ -264,7 +264,7 @@ export function pushData(input: PushData): Record<string, string> {
   assign(data, 'songId', input.songId);
   assign(data, 'profileUid', input.profileUid);
   assign(data, 'commentId', input.commentId);
-  if (input.type === 'song_ready') assign(data, 'artistId', input.artistId);
+  assign(data, 'artistId', input.artistId);
   return data;
 }
 

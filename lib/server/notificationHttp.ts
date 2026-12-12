@@ -200,7 +200,9 @@ export async function pushDmPOST(request: NextRequest) {
     const dmDisabled = new Set<string>();
     for (const participant of conversation.participants) {
       if (participant === uid) continue;
-      if (await recipientBlockedSender(participant, uid)) blockedSender.add(participant);
+      const recipientBlocked = await recipientBlockedSender(participant, uid);
+      const senderBlocked = await recipientBlockedSender(uid, participant);
+      if (recipientBlocked || senderBlocked) blockedSender.add(participant);
       else if (!(await dmEnabled(participant))) dmDisabled.add(participant);
     }
     const recipients = dmPushRecipients({

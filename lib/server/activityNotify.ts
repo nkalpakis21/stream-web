@@ -214,8 +214,9 @@ export async function notifyLike(callerUid: string, songId: string): Promise<Not
       artistId: songInfo.artistId,
       actorPhotoURL: face.photoURL,
     });
-    const createdAt =
-      current && next.createdAtMs !== now.toMillis() ? (current.createdAt ?? now) : now;
+    // Activity is ordered by createdAt. A new liker moves the group to the top.
+    // A re-like keeps createdAt and does not raise actorCount.
+    const createdAt = next.newlyCounted ? now : (current?.createdAt ?? now);
     tx.set(ref, {
       ...next.fields,
       createdAt,
@@ -339,6 +340,7 @@ export async function notifyComment(callerUid: string, commentId: string): Promi
       type: 'comment',
       notificationId: noticeId,
       ...(target.songId ? { songId: target.songId } : {}),
+      ...(target.artistId ? { artistId: target.artistId } : {}),
       commentId: id,
     },
   });
