@@ -28,8 +28,8 @@ async function postNotice(
   }
 }
 
-export function reportFollowNotice(user: TokenUser, artistId: string): Promise<void> {
-  return postNotice(user, '/api/notifications/follow', { artistId });
+export function reportFollowNotice(user: TokenUser, followId: string): Promise<void> {
+  return postNotice(user, '/api/notifications/follow', { followId });
 }
 
 export function reportCommentNotice(user: TokenUser, commentId: string): Promise<void> {

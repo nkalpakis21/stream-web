@@ -61,7 +61,7 @@ type DmHooks = {
 
 let dmHooks: DmHooks | null = null;
 let verifyForTests: TokenVerifier | null = null;
-let followForTests: ((uid: string, artistId: string) => Promise<{ notified: boolean }>) | null = null;
+let followForTests: ((uid: string, followId: string) => Promise<{ notified: boolean }>) | null = null;
 let likeForTests: ((uid: string, songId: string) => Promise<{ notified: boolean }>) | null = null;
 let commentForTests: ((uid: string, commentId: string) => Promise<{ notified: boolean }>) | null = null;
 let prefsReadForTests: ((uid: string) => Promise<PushPrefs>) | null = null;
@@ -104,7 +104,7 @@ export function setNotificationHttpForTests(
 }
 
 const dmBody = z.object({ conversationId: idSchema, messageId: idSchema }).strict();
-const followBody = z.object({ artistId: idSchema }).strict();
+const followBody = z.object({ followId: idSchema }).strict();
 const likeBody = z.object({ songId: idSchema }).strict();
 const commentBody = z.object({ commentId: idSchema }).strict();
 const prefsBody = z
@@ -316,7 +316,7 @@ export async function eventsPOST(request: NextRequest) {
 
 async function actionPOST(
   request: NextRequest,
-  schema: z.ZodType<{ artistId: string } | { songId: string } | { commentId: string }>,
+  schema: z.ZodType<{ followId: string } | { songId: string } | { commentId: string }>,
   run: (uid: string, id: string) => Promise<{ notified: boolean }>
 ) {
   const uid = await authed(request);
@@ -333,8 +333,8 @@ async function actionPOST(
 
 export async function followPOST(request: NextRequest) {
   try {
-    return await actionPOST(request, followBody, (uid, artistId) =>
-      followForTests ? followForTests(uid, artistId) : notifyFollow(uid, artistId)
+    return await actionPOST(request, followBody, (uid, followId) =>
+      followForTests ? followForTests(uid, followId) : notifyFollow(uid, followId)
     );
   } catch (error) {
     if (error instanceof HttpError) return errorResponse(error);

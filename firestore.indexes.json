@@ -154,14 +154,6 @@
       ]
     },
     {
-      "collectionGroup": "follows",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "followerId", "order": "ASCENDING" },
-        { "fieldPath": "artistId", "order": "ASCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "likes",
       "queryScope": "COLLECTION",
       "fields": [

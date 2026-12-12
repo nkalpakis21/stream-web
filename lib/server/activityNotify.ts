@@ -33,19 +33,42 @@ function deleted(value: unknown): boolean {
   return value != null;
 }
 
-export async function notifyFollow(callerUid: string, artistId: string): Promise<NotifyResult> {
-  const uid = requireId(callerUid, 'user');
-  const artist = requireId(artistId, 'artistId');
+/**
+ * Create the notice once. A doc that already exists, read or not, is a retry:
+ * leave it alone and do not push.
+ */
+async function createNoticeOnce(id: string, fields: Record<string, unknown>): Promise<boolean> {
   const db = getAdminDb();
-  const follows = await db
-    .collection(COLLECTIONS.follows)
-    .where('followerId', '==', uid)
-    .where('artistId', '==', artist)
-    .limit(1)
-    .get();
-  if (follows.empty) throw new HttpError(404, 'Follow not found');
+  const ref = db.collection(COLLECTIONS.notifications).doc(id);
+  return db.runTransaction(async (tx) => {
+    const existing = await tx.get(ref);
+    if (existing.exists) return false;
+    const now = Timestamp.now();
+    tx.set(ref, {
+      ...fields,
+      id,
+      read: false,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    });
+    return true;
+  });
+}
 
-  const artistSnap = await db.collection(COLLECTIONS.artists).doc(artist).get();
+export async function notifyFollow(callerUid: string, followId: string): Promise<NotifyResult> {
+  const uid = requireId(callerUid, 'user');
+  const id = requireId(followId, 'followId');
+  const db = getAdminDb();
+  const follow = await db.collection(COLLECTIONS.follows).doc(id).get();
+  if (!follow.exists) throw new HttpError(404, 'Follow not found');
+  if (follow.get('followerId') !== uid) throw new HttpError(403, 'Forbidden');
+
+  const artistId = follow.get('artistId');
+  if (typeof artistId !== 'string' || !isSafeId(artistId)) {
+    throw new HttpError(404, 'Artist not found');
+  }
+  const artistSnap = await db.collection(COLLECTIONS.artists).doc(artistId).get();
   if (!artistSnap.exists || deleted(artistSnap.get('deletedAt'))) {
     throw new HttpError(404, 'Artist not found');
   }
@@ -55,33 +78,21 @@ export async function notifyFollow(callerUid: string, artistId: string): Promise
   }
   if (!shouldNotify(uid, ownerId)) return { notified: false };
 
-  const ref = db.collection(COLLECTIONS.notifications).doc(followNoticeId(ownerId, uid));
-  const opened = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const unread = snap.exists && snap.get('read') !== true && !deleted(snap.get('deletedAt'));
-    if (unread) return false;
-    const now = Timestamp.now();
-    tx.set(ref, {
-      id: ref.id,
-      userId: ownerId,
-      type: 'follow',
-      actorUids: [uid],
-      actorCount: 1,
-      profileUid: uid,
-      read: false,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-    });
-    return true;
+  const noticeId = followNoticeId(id);
+  const created = await createNoticeOnce(noticeId, {
+    userId: ownerId,
+    type: 'follow',
+    actorUids: [uid],
+    actorCount: 1,
+    profileUid: uid,
   });
-  if (!opened) return { notified: false };
+  if (!created) return { notified: false };
   await deliverUserPush({
     uid: ownerId,
     kind: 'follow',
     title: 'New follower',
     body: 'Someone followed you',
-    data: { type: 'follow', notificationId: ref.id, profileUid: uid },
+    data: { type: 'follow', notificationId: noticeId, profileUid: uid },
   });
   return { notified: true };
 }
@@ -172,8 +183,9 @@ async function recipientForTarget(
 }
 
 /**
- * One notice per recipient for this comment. A repeat call does not reopen
- * a notice the recipient already has, and does not push again.
+ * One notice per comment, id `comment_{commentId}`. The recipient is the
+ * target owner, or the parent author when the commenter owns the target.
+ * A retry finds that doc and does not write or push again.
  */
 export async function notifyComment(callerUid: string, commentId: string): Promise<NotifyResult> {
   const uid = requireId(callerUid, 'user');
@@ -183,67 +195,52 @@ export async function notifyComment(callerUid: string, commentId: string): Promi
   if (!snap.exists || deleted(snap.get('deletedAt')) || snap.get('deleted') === true) {
     throw new HttpError(404, 'Comment not found');
   }
-  if (snap.get('authorId') !== uid) {
-    throw new HttpError(403, 'You can only notify for your own comment');
-  }
+  if (snap.get('authorId') !== uid) throw new HttpError(403, 'Forbidden');
 
-  const recipients = new Set<string>();
   const ownerId = await recipientForTarget(snap.get('targetType'), snap.get('targetId'));
-  if (ownerId) recipients.add(ownerId);
-  const parentId = snap.get('parentCommentId');
-  if (typeof parentId === 'string' && parentId.length > 0) {
-    const parent = await db.collection(COLLECTIONS.comments).doc(parentId).get();
-    const authorId = parent.get('authorId');
-    if (
-      parent.exists &&
-      !deleted(parent.get('deletedAt')) &&
-      parent.get('deleted') !== true &&
-      typeof authorId === 'string' &&
-      isSafeId(authorId)
-    ) {
-      recipients.add(authorId);
+  let recipient = ownerId && shouldNotify(uid, ownerId) ? ownerId : null;
+  if (!recipient) {
+    const parentId = snap.get('parentCommentId');
+    if (typeof parentId === 'string' && isSafeId(parentId)) {
+      const parent = await db.collection(COLLECTIONS.comments).doc(parentId).get();
+      const authorId = parent.get('authorId');
+      if (
+        parent.exists &&
+        !deleted(parent.get('deletedAt')) &&
+        parent.get('deleted') !== true &&
+        typeof authorId === 'string' &&
+        isSafeId(authorId) &&
+        shouldNotify(uid, authorId)
+      ) {
+        recipient = authorId;
+      }
     }
   }
+  if (!recipient) return { notified: false };
 
   const songId = snap.get('targetType') === 'song' ? snap.get('targetId') : undefined;
   const song = typeof songId === 'string' && isSafeId(songId) ? songId : undefined;
-  let notified = false;
-  for (const recipient of recipients) {
-    if (!shouldNotify(uid, recipient)) continue;
-    const ref = db.collection(COLLECTIONS.notifications).doc(commentNoticeId(recipient, id));
-    const created = await db.runTransaction(async (tx) => {
-      const existing = await tx.get(ref);
-      if (existing.exists && !deleted(existing.get('deletedAt'))) return false;
-      const now = Timestamp.now();
-      tx.set(ref, {
-        id: ref.id,
-        userId: recipient,
-        type: 'comment',
-        actorUids: [uid],
-        actorCount: 1,
-        ...(song ? { songId: song } : {}),
-        commentId: id,
-        read: false,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      });
-      return true;
-    });
-    if (!created) continue;
-    notified = true;
-    await deliverUserPush({
-      uid: recipient,
-      kind: 'comment',
-      title: 'New comment',
-      body: song ? 'Someone commented on your song' : 'Someone commented',
-      data: {
-        type: 'comment',
-        notificationId: ref.id,
-        ...(song ? { songId: song } : {}),
-        commentId: id,
-      },
-    });
-  }
-  return { notified };
+  const noticeId = commentNoticeId(id);
+  const created = await createNoticeOnce(noticeId, {
+    userId: recipient,
+    type: 'comment',
+    actorUids: [uid],
+    actorCount: 1,
+    ...(song ? { songId: song } : {}),
+    commentId: id,
+  });
+  if (!created) return { notified: false };
+  await deliverUserPush({
+    uid: recipient,
+    kind: 'comment',
+    title: 'New comment',
+    body: song ? 'Someone commented on your song' : 'Someone commented',
+    data: {
+      type: 'comment',
+      notificationId: noticeId,
+      ...(song ? { songId: song } : {}),
+      commentId: id,
+    },
+  });
+  return { notified: true };
 }

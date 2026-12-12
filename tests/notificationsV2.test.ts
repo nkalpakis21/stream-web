@@ -15,6 +15,7 @@ import {
   PUSH_CAP_MS,
   applyLikeActor,
   badgeTotal,
+  commentNoticeId,
   defaultPushPrefs,
   dmPushRecipients,
   followNoticeId,
@@ -41,6 +42,8 @@ import {
   setNotificationHttpForTests,
   setPushDmForTests,
 } from '../lib/server/notificationHttp';
+import { notifyComment, notifyFollow } from '../lib/server/activityNotify';
+import { HttpError } from '../lib/api/requireAuth';
 import { claimPushSlot, deliverUserPush, setPushDeliveryForTests } from '../lib/server/pushDelivery';
 import { notifyOwnerSongReady, setSongReadyPushForTests, songReadyPushMessages } from '../lib/server/expoPush';
 
@@ -608,8 +611,8 @@ describe('notification HTTP', () => {
     const calls: string[] = [];
     setNotificationHttpForTests({
       verifyToken: async () => ({ uid: 'alice' }),
-      follow: async (uid, artistId) => {
-        calls.push(`follow:${uid}:${artistId}`);
+      follow: async (uid, followId) => {
+        calls.push(`follow:${uid}:${followId}`);
         return { notified: true };
       },
       like: async (uid, songId) => {
@@ -622,7 +625,7 @@ describe('notification HTTP', () => {
       },
     });
     assert.equal(
-      (await followPOST(jsonRequest('https://streamstar.xyz/api/notifications/follow', 'POST', { artistId: 'artist-1' }))).status,
+      (await followPOST(jsonRequest('https://streamstar.xyz/api/notifications/follow', 'POST', { followId: 'follow-1' }))).status,
       401
     );
     assert.equal(
@@ -631,7 +634,7 @@ describe('notification HTTP', () => {
           jsonRequest(
             'https://streamstar.xyz/api/notifications/follow',
             'POST',
-            { artistId: 'artist-1', followerId: 'bob' },
+            { followId: 'follow-1', artistId: 'artist-1' },
             bearer
           )
         )
@@ -639,7 +642,7 @@ describe('notification HTTP', () => {
       400
     );
     const follow = await followPOST(
-      jsonRequest('https://streamstar.xyz/api/notifications/follow', 'POST', { artistId: 'artist-1' }, bearer)
+      jsonRequest('https://streamstar.xyz/api/notifications/follow', 'POST', { followId: 'follow-1' }, bearer)
     );
     assert.equal((await follow.json()).notified, true);
     const like = await likePOST(
@@ -650,7 +653,153 @@ describe('notification HTTP', () => {
       jsonRequest('https://streamstar.xyz/api/notifications/comment', 'POST', { commentId: 'cmt-1' }, bearer)
     );
     assert.equal(comment.status, 200);
-    assert.deepEqual(calls, ['follow:alice:artist-1', 'like:alice:song-1', 'comment:alice:cmt-1']);
-    assert.equal(followNoticeId('owner', 'alice'), 'follow_owner_alice');
+    assert.deepEqual(calls, ['follow:alice:follow-1', 'like:alice:song-1', 'comment:alice:cmt-1']);
+    assert.equal(followNoticeId('follow-1'), 'follow_follow-1');
+    assert.equal(commentNoticeId('cmt-1'), 'comment_cmt-1');
+  });
+});
+
+function noticeMemory() {
+  const tables = new Map<string, Map<string, Record<string, unknown>>>();
+  function rows(name: string) {
+    let table = tables.get(name);
+    if (!table) {
+      table = new Map();
+      tables.set(name, table);
+    }
+    return table;
+  }
+  function ref(name: string, id: string) {
+    return {
+      id,
+      async get() {
+        const data = rows(name).get(id);
+        return {
+          exists: data !== undefined,
+          get(field: string) {
+            return data?.[field];
+          },
+        };
+      },
+      set(data: Record<string, unknown>) {
+        rows(name).set(id, { ...data });
+      },
+    };
+  }
+  return {
+    rows,
+    db: {
+      collection(name: string) {
+        return { doc: (id: string) => ref(name, id) };
+      },
+      async runTransaction<T>(
+        fn: (tx: {
+          get: (target: ReturnType<typeof ref>) => Promise<Awaited<ReturnType<ReturnType<typeof ref>['get']>>>;
+          set: (target: ReturnType<typeof ref>, data: Record<string, unknown>) => void;
+        }) => Promise<T>
+      ) {
+        return fn({
+          get: (target) => target.get(),
+          set: (target, data) => target.set(data),
+        });
+      },
+    },
+  };
+}
+
+describe('follow and comment retry dedupe', () => {
+  it('creates one follow notice and does not push again for the same followId', async () => {
+    const memory = noticeMemory();
+    memory.rows('follows').set('follow-1', { followerId: 'alice', artistId: 'artist-1' });
+    memory.rows('artists').set('artist-1', { ownerId: 'owner' });
+    setAdminDbForTests(memory.db);
+    const pushes: string[] = [];
+    setPushDeliveryForTests({
+      prefs: async () => defaultPushPrefs(),
+      claim: async () => true,
+      tokens: async () => ['ExponentPushToken[abc12345]'],
+      badge: async () => 1,
+      send: async (uid) => {
+        pushes.push(uid);
+      },
+    });
+
+    const first = await notifyFollow('alice', 'follow-1');
+    const second = await notifyFollow('alice', 'follow-1');
+    assert.deepEqual(
+      [first, second],
+      [
+        { notified: true },
+        { notified: false },
+      ]
+    );
+    assert.equal(memory.rows('notifications').size, 1);
+    assert.equal(memory.rows('notifications').get('follow_follow-1')?.userId, 'owner');
+    assert.deepEqual(pushes, ['owner']);
+
+    await assert.rejects(
+      () => notifyFollow('bob', 'follow-1'),
+      (error: unknown) => error instanceof HttpError && error.status === 403
+    );
+    await assert.rejects(
+      () => notifyFollow('alice', 'missing'),
+      (error: unknown) => error instanceof HttpError && error.status === 404
+    );
+    assert.equal(memory.rows('notifications').size, 1);
+    assert.deepEqual(pushes, ['owner']);
+  });
+
+  it('creates one comment notice and does not push again for the same commentId', async () => {
+    const memory = noticeMemory();
+    memory.rows('comments').set('cmt-1', {
+      authorId: 'alice',
+      targetType: 'song',
+      targetId: 'song-1',
+      parentCommentId: null,
+    });
+    memory.rows('songs').set('song-1', { ownerId: 'owner' });
+    memory.rows('notifications').set('comment_cmt-1', {
+      id: 'comment_cmt-1',
+      userId: 'owner',
+      type: 'comment',
+      read: true,
+    });
+    setAdminDbForTests(memory.db);
+    const pushes: string[] = [];
+    setPushDeliveryForTests({
+      prefs: async () => defaultPushPrefs(),
+      claim: async () => true,
+      tokens: async () => ['ExponentPushToken[abc12345]'],
+      badge: async () => 1,
+      send: async (uid) => {
+        pushes.push(uid);
+      },
+    });
+
+    const retry = await notifyComment('alice', 'cmt-1');
+    assert.deepEqual(retry, { notified: false });
+    assert.equal(memory.rows('notifications').size, 1);
+    assert.equal(memory.rows('notifications').get('comment_cmt-1')?.read, true);
+    assert.deepEqual(pushes, []);
+
+    memory.rows('notifications').delete('comment_cmt-1');
+    const created = await notifyComment('alice', 'cmt-1');
+    const again = await notifyComment('alice', 'cmt-1');
+    assert.deepEqual(created, { notified: true });
+    assert.deepEqual(again, { notified: false });
+    assert.equal(memory.rows('notifications').size, 1);
+    assert.equal(memory.rows('notifications').get('comment_cmt-1')?.userId, 'owner');
+    assert.equal(memory.rows('notifications').get('comment_cmt-1')?.commentId, 'cmt-1');
+    assert.deepEqual(pushes, ['owner']);
+
+    await assert.rejects(
+      () => notifyComment('bob', 'cmt-1'),
+      (error: unknown) => error instanceof HttpError && error.status === 403
+    );
+    await assert.rejects(
+      () => notifyComment('alice', 'missing'),
+      (error: unknown) => error instanceof HttpError && error.status === 404
+    );
+    assert.deepEqual(pushes, ['owner']);
   });
 });

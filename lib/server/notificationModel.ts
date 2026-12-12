@@ -31,12 +31,12 @@ export function likeNoticeId(recipientUid: string, songId: string): string {
   return `like_${recipientUid}_${songId}`;
 }
 
-export function followNoticeId(recipientUid: string, actorUid: string): string {
-  return `follow_${recipientUid}_${actorUid}`;
+export function followNoticeId(followId: string): string {
+  return `follow_${followId}`;
 }
 
-export function commentNoticeId(recipientUid: string, commentId: string): string {
-  return `comment_${recipientUid}_${commentId}`;
+export function commentNoticeId(commentId: string): string {
+  return `comment_${commentId}`;
 }
 
 /** A user is never notified about their own action. */
