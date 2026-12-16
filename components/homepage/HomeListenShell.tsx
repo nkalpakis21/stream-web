@@ -14,7 +14,10 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
 import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
-import { playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
+import { playerCoverPayload, resolveCoverPoster, type CoverFields } from '@/lib/covers/resolve';
+import { useLiveChat } from '@/components/liveChat/useLiveChat';
+import { LiveChatSlot } from '@/components/liveChat/LiveChatView';
+import { PinnedWeek } from '@/components/homepage/PinnedWeek';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 
 export interface ListenTrack {
@@ -98,11 +101,19 @@ export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) 
   const { hasArtists, loading: artistsLoading } = useOwnedArtistCount();
   const showLoggedOutBand = !authLoading && !user;
   const showEmptyManagerBanner = !authLoading && Boolean(user) && !artistsLoading && !hasArtists;
+  const chat = useLiveChat();
+  const covers = [featured?.cover, ...heat.map(track => track.cover), ...live.map(track => track.cover)]
+    .map(cover => (cover ? resolveCoverPoster(cover) : null))
+    .filter((url): url is string => Boolean(url));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
       {showLoggedOutBand ? <LoggedOutCreateBand /> : null}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(400px,0.9fr)]">
+      <div className="grid items-start gap-6 min-[1024px]:grid-cols-[minmax(0,1fr)_320px] min-[1280px]:grid-cols-[minmax(0,1fr)_360px]">
+      <LiveChatSlot chat={chat} covers={covers} />
+      <div className="min-w-0 min-[1024px]:col-start-1 min-[1024px]:row-start-1">
+      <PinnedWeek />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.9fr)]">
         <section
           id="listen-featured"
           className="scroll-mt-[calc(var(--header-h,56px)+12px)] rounded-xl border border-white/10 bg-card/60 p-4 sm:p-6"
@@ -250,6 +261,8 @@ export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) 
           </div>
         )}
       </section>
+      </div>
+      </div>
     </div>
   );
 }

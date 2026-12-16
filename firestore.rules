@@ -1108,6 +1108,36 @@ service cloud.firestore {
       }
     }
 
+    // Home live chat. Clients read visible messages only.
+    // Sends, reports, likes, hides, and the rate doc are Admin SDK writes.
+    // likes/{uid} is readable by that user so a client can confirm its own heart.
+    match /liveChatMessages/{messageId} {
+      allow read: if resource.data.hidden == false;
+      allow create, update, delete: if false;
+
+      match /likes/{likeUid} {
+        allow read: if isOwner(likeUid);
+        allow write: if false;
+      }
+
+      match /reports/{reportUid} {
+        allow read, write: if false;
+      }
+    }
+
+    match /liveChatRate/{uid} {
+      allow read, write: if false;
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Daily cron writes the TOP THIS WEEK carousel. Public read.
+    match /home/pinned {
+      allow read: if true;
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

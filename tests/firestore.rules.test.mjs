@@ -3354,3 +3354,63 @@ test('catch-all denies unknown collections', async () => {
   await assertFails(updateDoc(doc(dbFor('alice'), 'musicgptTasks/task-1'), { uid: 'alice' }));
   await assertFails(deleteDoc(doc(dbFor('alice'), 'musicgptTasks/task-1')));
 });
+
+test('live chat messages are public reads and admin-sdk writes', async () => {
+  const visible = {
+    authorId: 'alice',
+    authorName: 'Ada',
+    authorPhotoUrl: null,
+    text: 'hello',
+    createdAt: now,
+    replyToId: null,
+    replyToName: null,
+    replyToText: null,
+    likeCount: 1,
+    reportCount: 0,
+    hidden: false,
+    removedReason: null,
+  };
+  await seed(async (db) => {
+    await setDoc(doc(db, 'liveChatMessages/visible'), visible);
+    await setDoc(doc(db, 'liveChatMessages/hidden'), {
+      ...visible,
+      text: 'removed',
+      hidden: true,
+      removedReason: 'admin',
+    });
+    await setDoc(doc(db, 'liveChatMessages/visible/likes/alice'), {
+      uid: 'alice',
+      scope: 'liveChat',
+      createdAt: now,
+    });
+    await setDoc(doc(db, 'liveChatRate/alice'), { stamps: [1] });
+    await setDoc(doc(db, 'home/pinned'), { songs: [], updatedAt: now });
+  });
+
+  for (const uid of [null, 'alice', 'bob']) {
+    const client = dbFor(uid);
+    await assertSucceeds(getDoc(doc(client, 'liveChatMessages/visible')));
+    await assertFails(getDoc(doc(client, 'liveChatMessages/hidden')));
+    await assertFails(getDocs(collection(client, 'liveChatMessages')));
+    await assertSucceeds(getDocs(query(
+      collection(client, 'liveChatMessages'),
+      where('hidden', '==', false),
+      orderBy('createdAt', 'desc'),
+      limit(10)
+    )));
+    await assertFails(setDoc(doc(client, 'liveChatMessages/new'), visible));
+    await assertFails(updateDoc(doc(client, 'liveChatMessages/visible'), { text: 'nope' }));
+    await assertFails(updateDoc(doc(client, 'liveChatMessages/visible'), { likeCount: increment(1) }));
+    await assertFails(deleteDoc(doc(client, 'liveChatMessages/visible')));
+    await assertFails(setDoc(doc(client, 'liveChatMessages/visible/likes/alice'), { uid: 'alice' }));
+    await assertFails(setDoc(doc(client, 'liveChatMessages/visible/reports/bob'), { uid: 'bob' }));
+    await assertFails(getDoc(doc(client, 'liveChatRate/alice')));
+    await assertFails(setDoc(doc(client, 'liveChatRate/alice'), { stamps: [] }));
+    await assertSucceeds(getDoc(doc(client, 'home/pinned')));
+    await assertFails(setDoc(doc(client, 'home/pinned'), { songs: [] }));
+  }
+
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'liveChatMessages/visible/likes/alice')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'liveChatMessages/visible/likes/alice')));
+  await assertFails(getDoc(doc(dbFor(null), 'liveChatMessages/visible/likes/alice')));
+});
