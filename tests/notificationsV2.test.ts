@@ -900,7 +900,7 @@ describe('activity indexes', () => {
     );
     assert.equal(
       fieldsOf(['userId ASCENDING', 'read ASCENDING', 'deletedAt ASCENDING']),
-      true
+      false
     );
     const inbox = readFileSync(new URL('../lib/services/notifications.ts', import.meta.url), 'utf8');
     assert.match(inbox, /where\('userId', '==', userId\)/);

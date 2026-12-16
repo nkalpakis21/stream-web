@@ -133,19 +133,6 @@ describe('private artist song cards', () => {
           SongPlayerStaticProvider,
           null,
           createElement(HomeListenShell, {
-            featured: {
-              songId: 'song-private',
-              title: 'Public Track',
-              artistName: 'Hidden Band',
-              artistId: 'private-artist',
-              artistPhotoUrl: null,
-              artistLinkable: false,
-              cover,
-              audioUrl: 'https://cdn.example/a.mp3',
-              ticker: null,
-              coinIcon: null,
-              coin: null,
-            },
             heat: [
               {
                 id: 'song-private',
@@ -155,11 +142,13 @@ describe('private artist song cards', () => {
                 artistPhotoUrl: null,
                 artistLinkable: false,
                 cover,
-                playCount: 3,
+                playCount: 1200,
                 ticker: null,
                 coinIcon: null,
                 coin: { priceUsd: 1.25, change24h: 0.1, marketCap: 1000 },
               },
+            ],
+            dropped: [
               {
                 id: 'song-public',
                 title: 'Other Track',
@@ -169,12 +158,10 @@ describe('private artist song cards', () => {
                 artistLinkable: true,
                 cover,
                 playCount: 2,
-                ticker: null,
-                coinIcon: null,
                 coin: null,
               },
             ],
-            live: [
+            songs: [
               {
                 id: 'song-public',
                 title: 'Other Track',
@@ -184,11 +171,10 @@ describe('private artist song cards', () => {
                 artistLinkable: true,
                 cover,
                 playCount: 2,
-                ticker: null,
-                coinIcon: null,
                 coin: null,
               },
             ],
+            songsHasMore: true,
           })
         )
       )
@@ -197,9 +183,18 @@ describe('private artist song cards', () => {
     assert.match(home, /Public Track/);
     assert.match(home, /Other Track/);
     assert.match(home, /Hidden Band/);
+    assert.match(home, />Heat</);
+    assert.match(home, />Just dropped</);
+    assert.match(home, />All songs</);
+    assert.match(home, /Every playable song on Streamstar/);
+    assert.match(home, /Load more/);
+    assert.match(home, /See all/);
+    assert.match(home, /1\.2K/);
     assert.equal(home.includes('href="/artists/private-artist"'), false);
     assert.match(home, /href="\/artists\/public-artist"/);
-    assert.match(home, />HB</);
+    assert.equal(home.includes('1.25'), false);
+    assert.equal(home.includes('marketCap'), false);
+    assert.equal(/listen-featured|Nothing playing yet/.test(home), false);
   });
 });
 

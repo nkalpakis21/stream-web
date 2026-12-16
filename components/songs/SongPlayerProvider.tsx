@@ -270,7 +270,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
           onPlaybackError={skipFailed}
           onPlaying={onAudioPlaying}
           onAutoplayBlocked={onAutoplayBlocked}
-          showCoin={!isSongPagePath(pathname)}
+          showCoin={!isSongPagePath(pathname) && pathname !== '/'}
         />
       )}
     </SongPlayerContext.Provider>
