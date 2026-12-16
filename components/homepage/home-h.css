@@ -56,14 +56,11 @@
 .hh-cover {
   position: relative;
   display: block;
-  width: 80px;
-  height: 80px;
+  width: 100%;
   overflow: hidden;
+  aspect-ratio: 1 / 1;
   border-radius: 12px;
   background-color: #16141c;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
 }
 
 .hh-img,
@@ -71,6 +68,7 @@
   position: absolute;
   inset: 0;
   background-position: center;
+  background-repeat: no-repeat;
   background-size: cover;
 }
 
@@ -128,8 +126,8 @@
 
 .hh-rows {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
 }
 
 .hh-row {
@@ -143,18 +141,21 @@
 .hh-row .hh-cover {
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
 }
 
 .hh-row .hh-copy {
   min-width: 0;
-  flex: 1;
 }
 
 .hh-row .hh-title {
   margin-top: 0;
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.hh-row .hh-artist {
+  font-size: 11px;
+  line-height: 14px;
 }
 
 .hh-more {
@@ -179,7 +180,17 @@
   text-align: center;
 }
 
+@media (min-width: 640px) {
+  .hh-rows {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 1024px) {
+  .hh-rows {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
   .hh-heat {
     grid-auto-flow: row;
     grid-template-rows: none;
@@ -202,5 +213,9 @@
 @media (min-width: 1280px) {
   .hh-heat {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .hh-rows {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

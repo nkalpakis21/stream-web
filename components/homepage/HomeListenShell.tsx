@@ -47,13 +47,12 @@ function NowPlayingBadge({ songId }: { songId: string }) {
 function CoverFace({ track, label }: { track: ListenTrack; label: string }) {
   const poster = resolveCoverPoster(track.cover);
   return (
-    <Link
-      href={`/songs/${track.id}`}
-      className="hh-cover"
-      aria-label={label}
-      style={poster ? { backgroundImage: `url("${poster}")` } : undefined}
-    >
-      {poster ? null : <span className="hh-empty">{track.emptyInitials || ''}</span>}
+    <Link href={`/songs/${track.id}`} className="hh-cover" aria-label={label}>
+      {poster ? (
+        <span className="hh-img" style={{ backgroundImage: `url("${poster}")` }} />
+      ) : (
+        <span className="hh-empty">{track.emptyInitials || ''}</span>
+      )}
       <NowPlayingBadge songId={track.id} />
     </Link>
   );
