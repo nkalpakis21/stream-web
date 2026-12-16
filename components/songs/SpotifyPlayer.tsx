@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { X, Play, Pause, Volume2 } from 'lucide-react';
+import { observePlayResult, playingElementSrc } from '@/lib/player/playAttempt';
 
 interface SpotifyPlayerProps {
   songTitle: string;
@@ -15,6 +16,8 @@ interface SpotifyPlayerProps {
   onPlayPause: () => void;
   onClose: () => void;
   onPlaybackError?: () => void;
+  onPlaying?: (elementSrc: string) => void;
+  onAutoplayBlocked?: () => void;
 }
 
 export function SpotifyPlayer({
@@ -26,6 +29,8 @@ export function SpotifyPlayer({
   onPlayPause,
   onClose,
   onPlaybackError,
+  onPlaying,
+  onAutoplayBlocked,
 }: SpotifyPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
@@ -62,6 +67,9 @@ export function SpotifyPlayer({
       if (!audioUrl) return;
       onPlaybackError?.();
     };
+    const handlePlaying = () => {
+      onPlaying?.(playingElementSrc(audio));
+    };
 
     // Listen for seek events from lyrics
     const handleLyricsSeek = (e: Event) => {
@@ -76,6 +84,7 @@ export function SpotifyPlayer({
     audio.addEventListener('loadedmetadata', updateDuration);
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
+    audio.addEventListener('playing', handlePlaying);
     window.addEventListener('lyrics-seek', handleLyricsSeek);
 
     return () => {
@@ -83,20 +92,25 @@ export function SpotifyPlayer({
       audio.removeEventListener('loadedmetadata', updateDuration);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
+      audio.removeEventListener('playing', handlePlaying);
       window.removeEventListener('lyrics-seek', handleLyricsSeek);
     };
-  }, [audioUrl, onPlayPause, onPlaybackError]);
+  }, [audioUrl, onPlayPause, onPlaybackError, onPlaying]);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
     if (isPlaying) {
-      audio.play().catch(console.error);
+      observePlayResult(
+        audio,
+        () => onAutoplayBlocked?.(),
+        (error) => console.error(error)
+      );
     } else {
       audio.pause();
     }
-  }, [isPlaying]);
+  }, [isPlaying, onAutoplayBlocked]);
 
   useEffect(() => {
     const audio = audioRef.current;

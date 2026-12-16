@@ -1,0 +1,53 @@
+/* All-time play count. Gray Figtree. No chip, no heat green. */
+
+.play-count-visible {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.play-count {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8b8896;
+  font-family: var(--font-figtree), Figtree, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.play-count-glyph {
+  display: block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+}
+
+.play-count-sentence {
+  margin-top: 6px;
+}
+
+.play-count-artist {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.play-count-sep {
+  flex-shrink: 0;
+  color: #8b8896;
+  font-family: var(--font-figtree), Figtree, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+}

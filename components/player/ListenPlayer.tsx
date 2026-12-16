@@ -5,6 +5,7 @@ import { PlayerCoinChip } from './PlayerCoinChip';
 import { CoverMedia } from '@/components/media/CoverMedia';
 import { coverFieldsFromSong, type CoverFields } from '@/lib/covers/resolve';
 import { bindPlayerAudio } from '@/lib/player/boundAudio';
+import { observePlayResult, playingElementSrc } from '@/lib/player/playAttempt';
 import './listen-player.css';
 
 interface PlayingTrack extends CoverFields {
@@ -25,6 +26,8 @@ interface ListenPlayerProps {
   onNext: () => void;
   onEnded: () => void;
   onPlaybackError: () => void;
+  onPlaying: (elementSrc: string) => void;
+  onAutoplayBlocked: () => void;
   showCoin?: boolean;
 }
 
@@ -52,6 +55,8 @@ export function ListenPlayer({
   onNext,
   onEnded,
   onPlaybackError,
+  onPlaying,
+  onAutoplayBlocked,
   showCoin = true,
 }: ListenPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -90,6 +95,9 @@ export function ListenPlayer({
       if (!audioUrl) return;
       onPlaybackError();
     };
+    const handlePlaying = () => {
+      onPlaying(playingElementSrc(audio));
+    };
     const handleLyricsSeek = (e: Event) => {
       const customEvent = e as CustomEvent<{ timestamp: number }>;
       if (audio && Number.isFinite(customEvent.detail.timestamp)) {
@@ -102,6 +110,7 @@ export function ListenPlayer({
     audio.addEventListener('loadedmetadata', updateDuration);
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
+    audio.addEventListener('playing', handlePlaying);
     window.addEventListener('lyrics-seek', handleLyricsSeek);
 
     return () => {
@@ -109,9 +118,10 @@ export function ListenPlayer({
       audio.removeEventListener('loadedmetadata', updateDuration);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
+      audio.removeEventListener('playing', handlePlaying);
       window.removeEventListener('lyrics-seek', handleLyricsSeek);
     };
-  }, [audioUrl, onEnded, onPlaybackError]);
+  }, [audioUrl, onEnded, onPlaybackError, onPlaying]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -125,11 +135,11 @@ export function ListenPlayer({
       return;
     }
     if (isPlaying) {
-      audio.play().catch(() => undefined);
+      observePlayResult(audio, onAutoplayBlocked);
     } else {
       audio.pause();
     }
-  }, [isPlaying, audioUrl]);
+  }, [isPlaying, audioUrl, onAutoplayBlocked]);
 
   useEffect(() => {
     const audio = audioRef.current;

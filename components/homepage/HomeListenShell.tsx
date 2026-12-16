@@ -13,6 +13,7 @@ import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 
@@ -41,6 +42,7 @@ interface FeaturedTrack {
   cover: CoverFields;
   emptyInitials?: string | null;
   audioUrl: string;
+  playCount?: number | null;
   ticker: string | null;
   coinIcon: string | null;
   coin: ArtistCoinQuote | null;
@@ -134,11 +136,12 @@ export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) 
                   <MaybeArtistLink
                     artistId={featured.artistId}
                     linkable={featured.artistLinkable}
-                    className="min-w-0 truncate text-accent hover:text-ink"
+                    className="min-w-0 shrink truncate text-accent hover:text-ink"
                     dataEntity="artist"
                   >
                     {featured.artistName}
                   </MaybeArtistLink>
+                  <ArtistLinePlayCount count={featured.playCount} />
                   <CoinBadge ticker={featured.ticker} iconSrc={featured.coinIcon} />
                 </div>
                 <FeaturedCoinMeta
@@ -186,6 +189,7 @@ export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) 
               cover: track.cover,
               emptyInitials: track.emptyInitials,
               coin: track.coin,
+              playCount: track.playCount,
             }))}
           />
         </div>
@@ -235,9 +239,10 @@ export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) 
                     sources={artistFaceSources(track.artistPhotoUrl, songCoverCandidates(track.cover))}
                     size="card"
                   />
-                  <p className="min-w-0 truncate text-xs text-muted-foreground" data-entity="artist">
+                  <p className="min-w-0 shrink truncate text-xs text-muted-foreground" data-entity="artist">
                     {track.artistName}
                   </p>
+                  <ArtistLinePlayCount count={track.playCount} />
                   <CoinBadge ticker={track.ticker} iconSrc={track.coinIcon} />
                 </div>
               </Link>

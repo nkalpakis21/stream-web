@@ -164,6 +164,7 @@ async function SongPageBody({
           }
           durationSeconds={song.duration ?? null}
           shareUrl={shareUrl}
+          playCount={song.playCount}
           versions={heardVersions.map(version => ({
             id: version.id,
             audioURL: version.audioURL,

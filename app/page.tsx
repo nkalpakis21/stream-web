@@ -92,6 +92,7 @@ async function HomeListenContent() {
                 artistId: featured.song.artistId,
                 ...presentCover(featured.song),
                 audioUrl: featured.audioUrl,
+                playCount: featured.song.playCount,
                 coin: quoteForArtist(featured.song.artistId),
               }
             : null

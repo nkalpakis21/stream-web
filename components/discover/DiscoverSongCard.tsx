@@ -8,6 +8,8 @@ import { CoinBadge } from '@/components/songs/CoinBadge';
 import { DiscoverCoinRow } from '@/components/discover/DiscoverCoinRow';
 import { ArtistFace } from '@/components/artists/ArtistFace';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
+import { formatPlayCount } from '@/lib/format/playCount';
 import { resolveVisibleCover } from '@/lib/covers/moderation';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
@@ -32,6 +34,7 @@ export function DiscoverSongCard({
 }: DiscoverSongCardProps) {
   const showTicker = Boolean(ticker?.trim());
   const name = artist?.name || artistName;
+  const showPlayCount = formatPlayCount(song.playCount) != null;
   const linkable = artist?.isPublic === true;
   const photoUrl = artist?.photoUrl ?? null;
   const moderationEnabled = useCoverModerationEnabled();
@@ -63,7 +66,7 @@ export function DiscoverSongCard({
             {song.title}
           </h3>
         </Link>
-        {name || showTicker ? (
+        {name || showTicker || showPlayCount ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             {name ? (
               <>
@@ -75,7 +78,7 @@ export function DiscoverSongCard({
                 <MaybeArtistLink
                   artistId={song.artistId}
                   linkable={linkable}
-                  className="min-w-0 truncate"
+                  className="min-w-0 shrink truncate"
                   style={{ fontSize: 12, lineHeight: '16px', color: 'var(--mute)' }}
                   dataEntity="artist"
                 >
@@ -83,6 +86,7 @@ export function DiscoverSongCard({
                 </MaybeArtistLink>
               </>
             ) : null}
+            <ArtistLinePlayCount count={song.playCount} separator={Boolean(name)} />
             <CoinBadge ticker={ticker} iconSrc={coinIcon} />
           </div>
         ) : null}

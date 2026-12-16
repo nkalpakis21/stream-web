@@ -11,7 +11,8 @@ import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { reportSharePagePlay } from '@/lib/analytics/sharePlay';
 import { coverFieldsFromSong, playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
-import { createDebouncedPlayTracker } from '@/lib/utils/playTracking';
+import { PlayCount } from '@/components/songs/PlayCount';
+import { shouldStartVersion } from '@/lib/utils/playTracking';
 import { SongCoverStack } from '@/components/songs/SongCoverStack';
 
 interface VersionOption {
@@ -35,6 +36,7 @@ interface SongStageProps {
   versions: VersionOption[];
   durationSeconds?: number | null;
   shareUrl: string;
+  playCount?: number | null;
   pending?: boolean;
   children?: React.ReactNode;
   emptyInitials?: string | null;
@@ -77,6 +79,7 @@ export function SongStage({
   versions,
   durationSeconds = null,
   shareUrl,
+  playCount = null,
   pending = false,
   children,
   emptyInitials = null,
@@ -87,8 +90,7 @@ export function SongStage({
     () => versions.filter(v => v.audioURL && v.audioExpired !== true),
     [versions]
   );
-  const { play } = useSongPlayer();
-  const trackPlay = useMemo(() => createDebouncedPlayTracker(500), []);
+  const { play, nowPlaying, isPlaying } = useSongPlayer();
   const [activeId, setActiveId] = useState(
     playable.find(v => v.isPrimary)?.id || playable[0]?.id || null
   );
@@ -164,6 +166,7 @@ export function SongStage({
             {artistName}
           </MaybeArtistLink>
         </div>
+        <PlayCount count={playCount} variant="sentence" />
         {pending && !currentAudio && (
           <div
             className="mt-6 rounded-lg border px-4 py-5"
@@ -185,6 +188,18 @@ export function SongStage({
                   key={version.id}
                   type="button"
                   onClick={() => {
+                    if (
+                      version.audioURL &&
+                      !shouldStartVersion({
+                        isPlaying,
+                        currentSongId: nowPlaying?.songId,
+                        currentAudioUrl: nowPlaying?.audioUrl,
+                        songId,
+                        audioUrl: version.audioURL,
+                      })
+                    ) {
+                      return;
+                    }
                     setActiveId(version.id);
                     if (version.audioURL) {
                       play({
@@ -196,7 +211,6 @@ export function SongStage({
                         audioUrl: version.audioURL,
                       });
                       reportSharePagePlay(songId, artistId || undefined);
-                      trackPlay(songId, { skipFunnel: true });
                     }
                   }}
                   className={`song-stage-chip ${selected ? 'is-selected' : ''}`}
