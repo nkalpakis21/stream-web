@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  LIVE_CHAT_GENERIC_NAME,
+  isGenericLiveChatName,
+  liveChatSenderLabel,
+  resolvedLiveChatName,
+} from '../lib/liveChat/shared';
+
+describe('live chat sender name', () => {
+  it('prefers the display name, then the handle, then the generic label', () => {
+    assert.equal(liveChatSenderLabel({ displayName: 'Ada', handle: 'ada' }), 'Ada');
+    assert.equal(liveChatSenderLabel({ displayName: '  ', handle: '@ada' }), '@ada');
+    assert.equal(liveChatSenderLabel({ displayName: null, handle: 'ada' }), '@ada');
+    assert.equal(liveChatSenderLabel({ displayName: null, handle: null }), LIVE_CHAT_GENERIC_NAME);
+    assert.equal(isGenericLiveChatName('Listener'), true);
+    assert.equal(isGenericLiveChatName('Ada'), false);
+  });
+
+  it('uses a snapshotted name and only looks up a generic stored label', () => {
+    assert.equal(
+      resolvedLiveChatName({ authorName: LIVE_CHAT_GENERIC_NAME, senderName: 'Ada', senderHandle: null }),
+      'Ada'
+    );
+    assert.equal(
+      resolvedLiveChatName(
+        { authorName: LIVE_CHAT_GENERIC_NAME, senderName: null, senderHandle: null },
+        { displayName: null, handle: 'nova' }
+      ),
+      '@nova'
+    );
+    assert.equal(resolvedLiveChatName({ authorName: 'Bea' }), 'Bea');
+  });
+});
