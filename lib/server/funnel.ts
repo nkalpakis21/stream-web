@@ -5,9 +5,9 @@
  * the MusicGPT webhook. First-time milestones use doc id `${uid}_${event}`
  * and create-if-absent. `play`, `song_shared`, `comment_posted`, `comment_reported`,
  * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
- * `voice_picked`, and the beat-first events are a new auto-id doc each time.
+ * `voice_picked`, `push_opt_in`, `push_open`, and the beat-first events are a new auto-id doc each time.
  * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
- * `voice_picked`, and the beat-first events
+ * `voice_picked`, `push_opt_in`, `push_open`, and the beat-first events
  * are server-only. `platform` is
  * `web`, `ios`, or `unknown` (`lib/funnel/platform.ts`).
  * Anonymous share-page plays are auto-id docs with `uid: null`, `visitorId`,
@@ -54,12 +54,15 @@ export const REPEAT_FUNNEL_EVENTS = [
   'voice_change',
   'artist_picked',
   'voice_picked',
+  'push_opt_in',
+  'push_open',
 ] as const;
 
 /**
  * Repeat events the browser may report. `comment_posted` and `comment_reported`
  * require a song id and store only that. `x_post`, `create_options_used`,
- * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, and the beat-first events stay server-only.
+ * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, `push_opt_in`,
+ * `push_open`, and the beat-first events stay server-only.
  */
 const CLIENT_REPEAT_EVENTS = [
   'play',
@@ -273,6 +276,19 @@ export function sanitizeFunnelProps(
     props.msFromFirstBeat <= MAX_ELAPSED_MS
   ) {
     out.msFromFirstBeat = props.msFromFirstBeat;
+  }
+  if (typeof props.granted === 'boolean') out.granted = props.granted;
+  if (
+    props.type === 'dm' ||
+    props.type === 'follow' ||
+    props.type === 'like' ||
+    props.type === 'comment' ||
+    props.type === 'song_ready'
+  ) {
+    out.type = props.type;
+  }
+  if (typeof props.notificationId === 'string' && PROP_VALUE.test(props.notificationId.trim())) {
+    out.notificationId = props.notificationId.trim();
   }
   return out;
 }

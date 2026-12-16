@@ -7,6 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { authHref } from '@/lib/auth/returnTo';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
+import { followAuthSlot } from '@/lib/artists/followButton';
 
 interface MessageArtistButtonProps {
   artistId: string;
@@ -15,16 +16,16 @@ interface MessageArtistButtonProps {
 }
 
 export function MessageArtistButton({ artistId, ownerId, className = '' }: MessageArtistButtonProps) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const { toasts, showToast, dismissToast } = useToast();
 
-  const isOwnArtist = user?.uid === ownerId;
+  const slot = followAuthSlot({ authLoading, viewerId: user?.uid, ownerId });
   const buttonClass = `btn-ghost ${className}`.trim();
 
   const handleClick = async () => {
-    if (loading || isOwnArtist) return;
+    if (loading || slot !== 'ready') return;
     if (!user) return;
 
     setLoading(true);
@@ -62,11 +63,17 @@ export function MessageArtistButton({ artistId, ownerId, className = '' }: Messa
     }
   };
 
-  if (isOwnArtist) {
+  if (slot === 'hidden') {
     return null;
   }
 
-  if (!user) {
+  if (slot === 'loading') {
+    return (
+      <div className="artist-follow-pending" data-message-pending="" aria-hidden="true" />
+    );
+  }
+
+  if (slot === 'signed-out') {
     return (
       <Link
         href={authHref('/signin', `/artists/${artistId}`)}

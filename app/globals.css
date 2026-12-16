@@ -27,6 +27,8 @@ html.listen {
   --player-h: 80px;
   --player-m: 56px;
   --tab-h: 56px;
+  /* Open /chat thread ends above the tab bar and the mini player. */
+  --chat-chrome: calc(var(--tab-h) + var(--player-m) + env(safe-area-inset-bottom, 0px));
 
   --font-display: var(--font-playfair);
 
@@ -106,6 +108,7 @@ html.listen .listen-title {
 @media (min-width: 768px) {
   html.listen {
     --header-h: 64px;
+    --chat-chrome: var(--player-h);
   }
 
   html.listen:has(.listen-player) .listen-chrome {

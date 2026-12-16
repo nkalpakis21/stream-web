@@ -665,16 +665,41 @@ export interface FollowDocument {
 // Notifications
 // ============================================================================
 
-export type NotificationType = 'song_ready';
+export type NotificationType = 'song_ready' | 'follow' | 'like' | 'comment';
 
 export interface NotificationDocument {
   id: string;
   userId: string;
   type: NotificationType;
-  songId: string;
-  generationId: string;
+  /** Set for song_ready, like, and song comments. */
+  songId?: string;
+  /** song_ready only. */
+  generationId?: string;
+  commentId?: string;
+  /** Follower uid for a follow notice. */
+  profileUid?: string;
+  /** Recent actors, newest first. Likes keep the last three. */
+  actorUids?: string[];
+  /** Parallel to actorUids. Missing names are "A Streamstar listener". */
+  actorNames?: string[];
+  /**
+   * Every actor in the current unread like group. A re-like of someone in
+   * this list does not raise actorCount. Display stays on actorUids.
+   */
+  countedActorUids?: string[];
+  actorCount?: number;
+  /** Photo of the most recent actor. */
+  actorPhotoURL?: string | null;
+  songTitle?: string;
+  songCoverUrl?: string | null;
+  artistId?: string;
+  /** Follow notices, and artist comments. */
+  artistName?: string;
+  /** Clipped comment text. */
+  body?: string;
   read: boolean;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
   deletedAt: Timestamp | null; // Soft delete
 }
 

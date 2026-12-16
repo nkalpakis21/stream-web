@@ -12,8 +12,10 @@ import type { NotificationDocument } from '@/types/firestore';
 import { getUnreadNotifications } from '@/lib/services/notifications';
 import { NotificationsDropdown } from './NotificationsDropdown';
 import { WalletConnectSection } from './WalletConnectSection';
+import { InboxUnreadDot } from './InboxUnreadDot';
+import { showChatNavDot, showInboxDot } from '@/lib/dm/safety';
 
-export function UserMenu() {
+export function UserMenu({ dmUnread = 0 }: { dmUnread?: number }) {
   const { user, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -108,7 +110,7 @@ export function UserMenu() {
           background: 'var(--surface-2)',
           border: '1px solid var(--line)',
         }}
-        aria-label="User menu"
+        aria-label={showInboxDot(dmUnread, unreadCount) ? 'User menu, unread' : 'User menu'}
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
@@ -139,24 +141,7 @@ export function UserMenu() {
               </span>
             )}
           </span>
-          {unreadCount > 0 ? (
-            <span
-              className="absolute z-10 flex items-center justify-center font-semibold"
-              style={{
-                top: -4,
-                right: -4,
-                width: 18,
-                height: 18,
-                borderRadius: 999,
-                background: 'var(--accent)',
-                color: 'var(--accent-ink)',
-                fontSize: 10,
-                lineHeight: '18px',
-              }}
-            >
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          ) : null}
+          <InboxUnreadDot unread={showInboxDot(dmUnread, unreadCount)} corner />
         </span>
         <span
           className="max-w-[7.5rem] truncate font-medium"
@@ -213,6 +198,7 @@ export function UserMenu() {
               <Link
                 href="/chat"
                 onClick={() => setIsOpen(false)}
+                aria-label={showChatNavDot(dmUnread) ? 'Chat, unread' : undefined}
                 className={`flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors duration-200 ${
                   pathname?.startsWith('/chat')
                     ? 'text-foreground bg-muted/40'
@@ -223,6 +209,9 @@ export function UserMenu() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
                 Chat
+                <span className="ml-auto">
+                  <InboxUnreadDot unread={showChatNavDot(dmUnread)} />
+                </span>
               </Link>
               <Link
                 href="/me"

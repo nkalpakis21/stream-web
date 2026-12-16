@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { X, Search, UserPlus, Loader2, Check, Users } from 'lucide-react';
-import { getAvatarGradient, getInitials } from '@/lib/utils/avatar';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { AIArtistDocument } from '@/types/firestore';
 import Image from 'next/image';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
@@ -184,8 +184,6 @@ export function NewChatModal({ isOpen, onClose, onStartChat }: NewChatModalProps
               {selectedArtistIds.map(artistId => {
                 const artistDoc = [...followedArtists, ...artists].find(a => a.id === artistId);
                 const artistName = artistDoc?.name || 'Artist';
-                const avatarBg = getAvatarGradient(artistName);
-                const initials = getInitials(artistName);
 
                 return (
                   <div
@@ -203,14 +201,7 @@ export function NewChatModal({ isOpen, onClose, onStartChat }: NewChatModalProps
                         />
                       </div>
                     ) : (
-                      <div 
-                        className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background: avatarBg }}
-                      >
-                        <span className="text-white font-semibold text-xs">
-                          {initials}
-                        </span>
-                      </div>
+                      <DmAvatar name={artistName} size={20} />
                     )}
                     <span className="truncate max-w-[120px]">{artistName}</span>
                     <button
@@ -276,8 +267,6 @@ export function NewChatModal({ isOpen, onClose, onStartChat }: NewChatModalProps
               )}
               {displayArtists.map((artist) => {
                 const artistName = artist.name;
-                const avatarBg = getAvatarGradient(artistName);
-                const initials = getInitials(artistName);
                 const selected = isArtistSelected(artist.id);
 
                 return (
@@ -303,14 +292,7 @@ export function NewChatModal({ isOpen, onClose, onStartChat }: NewChatModalProps
                         />
                       </div>
                     ) : (
-                      <div 
-                        className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background: avatarBg }}
-                      >
-                        <span className="text-white font-semibold text-sm">
-                          {initials}
-                        </span>
-                      </div>
+                      <DmAvatar name={artistName} size={40} />
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{artistName}</div>

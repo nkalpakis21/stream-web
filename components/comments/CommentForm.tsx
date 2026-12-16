@@ -4,6 +4,7 @@ import { useState, FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { createComment } from '@/lib/services/comments';
+import { reportCommentNotice } from '@/lib/notifications/reportAction';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { Send, X } from 'lucide-react';
 import { AuthGateCard } from '@/components/auth/AuthGateCard';
@@ -64,6 +65,7 @@ export function CommentForm({
         updatedAt: comment.updatedAt.toMillis(),
         deletedAt: comment.deletedAt ? comment.deletedAt.toMillis() : null,
       });
+      void reportCommentNotice(user, comment.id);
 
       if (onCancel) {
         onCancel();

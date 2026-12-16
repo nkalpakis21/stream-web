@@ -2,6 +2,10 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useBlocks } from '@/components/providers/BlocksProvider';
+import { listedDirectThreads, chatRowLabel } from '@/lib/dm/safety';
+import { useUnreadThreadIds } from '@/hooks/useUnreadDmCount';
+import { InboxUnreadDot } from '@/components/navigation/InboxUnreadDot';
 import { collection, query, where, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { COLLECTIONS } from '@/lib/firebase/collections';
@@ -9,10 +13,10 @@ import { getUserConversations } from '@/lib/services/conversations';
 import { useUsersDisplayNames } from '@/hooks/useUserDisplayName';
 import { fetchArtistCardDisplays } from '@/lib/artists/fetchCardDisplay';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
-import { ArtistFace } from '@/components/artists/ArtistFace';
+import { DmAvatar } from '@/components/chat/DmAvatar';
 import type { ConversationDocument } from '@/types/firestore';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageCircle, Users, Plus } from 'lucide-react';
+import { MessageCircle, Plus } from 'lucide-react';
 
 interface ChatListProps {
   selectedConversationId: string | null;
@@ -29,17 +33,24 @@ type SerializedConversationDocument = Omit<ConversationDocument, 'createdAt' | '
 
 export function ChatList({ selectedConversationId, onSelectConversation, onNewChat }: ChatListProps) {
   const { user } = useAuth();
+  const { blockedUids } = useBlocks();
+  const unreadIds = useUnreadThreadIds();
   const [conversations, setConversations] = useState<SerializedConversationDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [artists, setArtists] = useState<Map<string, ArtistCardDisplay>>(new Map());
 
+  const listed = useMemo(
+    () => listedDirectThreads(conversations, user?.uid ?? '', blockedUids),
+    [blockedUids, conversations, user]
+  );
+
   // Get all artist IDs from conversations
   const artistIds = useMemo(() => {
-    return conversations
+    return listed
       .filter(conv => conv.artistId)
       .map(conv => conv.artistId!)
       .filter((id, index, self) => self.indexOf(id) === index); // Unique
-  }, [conversations]);
+  }, [listed]);
 
   // Fetch artists for conversations
   useEffect(() => {
@@ -62,10 +73,10 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
 
   // Get all participant IDs from direct conversations without artistId for fallback
   const directConversationParticipantIds = useMemo(() => {
-    return conversations
+    return listed
       .filter(conv => conv.type === 'direct' && !conv.artistId)
       .flatMap(conv => conv.participants.filter(id => id !== user?.uid));
-  }, [conversations, user]);
+  }, [listed, user]);
 
   const { displayNames } = useUsersDisplayNames(directConversationParticipantIds);
 
@@ -165,7 +176,7 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
         </button>
       </div>
       
-      {conversations.length === 0 ? (
+      {listed.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
           <MessageCircle className="w-12 h-12 mx-auto mb-4 opacity-50" />
           <p className="mb-4">No conversations yet</p>
@@ -179,46 +190,30 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
         </div>
       ) : (
       <div className="flex-1 overflow-y-auto">
-        {conversations.map(conv => {
+        {listed.map(conv => {
           // For artist conversations, show artist name
           let displayName: string;
           let avatarElement: React.ReactNode;
           
           if (conv.artistId && artists.has(conv.artistId)) {
-            const artist = artists.get(conv.artistId)!;
-            displayName = artist.name;
-            avatarElement = (
-              <ArtistFace
-                name={artist.name}
-                sources={artist.photoUrl ? [artist.photoUrl] : []}
-                size="row"
-              />
-            );
+            displayName = artists.get(conv.artistId)!.name;
           } else if (conv.type === 'direct') {
-            // Fallback to user display name for old conversations
             const otherParticipants = conv.participants.filter(id => id !== user?.uid);
-            displayName = otherParticipants[0] 
-              ? (displayNames.get(otherParticipants[0]) || `User ${otherParticipants[0].substring(0, 8)}...`) 
+            displayName = otherParticipants[0]
+              ? (displayNames.get(otherParticipants[0]) || `User ${otherParticipants[0].substring(0, 8)}...`)
               : 'Unknown User';
-            avatarElement = (
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                <MessageCircle className="w-5 h-5 text-accent" />
-              </div>
-            );
           } else {
-            // For group chats, use custom title or default
             displayName = conv.title || `Group (${conv.participants.length})`;
-            avatarElement = (
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                <Users className="w-5 h-5 text-accent" />
-              </div>
-            );
           }
+          avatarElement = <DmAvatar name={displayName} size={40} />;
+
+          const unread = unreadIds.has(conv.id);
 
           return (
             <button
               key={conv.id}
               onClick={() => onSelectConversation(conv.id)}
+              aria-label={unread ? chatRowLabel(displayName, true) : undefined}
               className={`w-full p-4 text-left border-b border-border hover:bg-muted/50 transition-colors ${
                 selectedConversationId === conv.id ? 'bg-muted' : ''
               }`}
@@ -227,7 +222,10 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
                 {avatarElement}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="font-medium text-sm truncate">{displayName}</h3>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <h3 className={`${unread ? 'font-semibold' : 'font-medium'} text-sm truncate`}>{displayName}</h3>
+                      <InboxUnreadDot unread={unread} />
+                    </span>
                     {conv.lastMessageAt && (
                       <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">
                         {formatDistanceToNow(new Date(conv.lastMessageAt), { addSuffix: true })}
