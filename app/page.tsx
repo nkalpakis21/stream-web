@@ -7,9 +7,9 @@ import type { SongDocument } from '@/types/firestore';
 import { isCoverModerationEnabled, resolveVisibleCover } from '@/lib/covers/moderation';
 
 const HEAT_LIMIT = 10;
-const DROPPED_LIMIT = 4;
-const SONGS_LIMIT = 12;
-const SONGS_FETCH = SONGS_LIMIT + 1;
+const DROPPED_LIMIT = 12;
+const SONGS_LIMIT = 24;
+const SONGS_FETCH = SONGS_LIMIT;
 
 export const revalidate = 120;
 
