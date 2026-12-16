@@ -3,7 +3,6 @@ import { HttpError } from '@/lib/api/requireAuth';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { isAdminUid } from '@/lib/server/adminUids';
-import { listenerName } from '@/lib/notifications/copy';
 import { isSafeId } from '@/lib/server/notificationModel';
 import {
   decideLike,
@@ -13,6 +12,11 @@ import {
   hiddenAuthorIds,
   type LiveChatMessage,
 } from '@/lib/liveChat/decide';
+import {
+  cleanSenderField,
+  formatLiveChatHandle,
+  liveChatSenderLabel,
+} from '@/lib/liveChat/shared';
 
 const NOTE_MAX = 500;
 
@@ -48,6 +52,8 @@ function messageFrom(
     id,
     authorId: textField(data.authorId),
     authorName: textField(data.authorName) || 'Listener',
+    senderName: cleanSenderField(data.senderName),
+    senderHandle: formatLiveChatHandle(cleanSenderField(data.senderHandle)),
     authorPhotoUrl: httpsUrl(data.authorPhotoUrl),
     text: textField(data.text),
     createdAtMs: millisOf(data.createdAt),
@@ -70,10 +76,21 @@ function uidList(value: unknown): string[] {
   return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
 }
 
-async function authorFace(uid: string): Promise<{ name: string; photoURL: string | null }> {
+async function authorFace(uid: string): Promise<{
+  name: string;
+  senderName: string | null;
+  senderHandle: string | null;
+  photoURL: string | null;
+}> {
   const snap = await getAdminDb().collection(COLLECTIONS.users).doc(uid).get();
+  const senderName = cleanSenderField(snap.get('displayName'));
+  const senderHandle = formatLiveChatHandle(
+    cleanSenderField(snap.get('username') ?? snap.get('handle'))
+  );
   return {
-    name: listenerName(textField(snap.get('displayName'))),
+    name: liveChatSenderLabel({ displayName: senderName, handle: senderHandle }),
+    senderName,
+    senderHandle,
     photoURL: httpsUrl(snap.get('photoURL')),
   };
 }
@@ -111,6 +128,8 @@ export async function sendLiveChatMessage(
     const record = {
       authorId: uid,
       authorName: face.name,
+      senderName: face.senderName,
+      senderHandle: face.senderHandle,
       authorPhotoUrl: face.photoURL,
       text: decision.text,
       createdAt: FieldValue.serverTimestamp(),
@@ -292,6 +311,8 @@ export function clientMessage(message: LiveChatMessage) {
     id: message.id,
     authorId: message.authorId,
     authorName: message.authorName,
+    senderName: message.senderName,
+    senderHandle: message.senderHandle,
     authorPhotoUrl: message.authorPhotoUrl,
     text: message.text,
     createdAtMs: message.createdAtMs,

@@ -187,9 +187,9 @@ describe('private artist song cards', () => {
     assert.match(home, />Just dropped</);
     assert.match(home, />All songs</);
     assert.match(home, /Every playable song on Streamstar/);
-    assert.match(home, /Load more/);
-    assert.match(home, /See all/);
     assert.match(home, /1\.2K/);
+    assert.equal(home.includes('See all'), false);
+    assert.equal(home.includes('Load more'), false);
     assert.equal(home.includes('href="/artists/private-artist"'), false);
     assert.match(home, /href="\/artists\/public-artist"/);
     assert.equal(home.includes('1.25'), false);

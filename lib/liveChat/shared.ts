@@ -11,10 +11,16 @@ export const LIVE_CHAT_SEND_ERROR = 'could_not_send';
 export const LIVE_CHAT_FAIL_COPY = "Couldn't send. Tap to retry.";
 export const LIVE_CHAT_EMPTY_COPY = 'Be the first to say something';
 
+export const LIVE_CHAT_GENERIC_NAME = 'A Streamstar listener';
+
 export type LiveChatMessage = {
   id: string;
   authorId: string;
   authorName: string;
+  /** Profile display name snapshotted at send. Null when the profile has none. */
+  senderName: string | null;
+  /** Profile @handle snapshotted at send. Null when the profile has none. */
+  senderHandle: string | null;
   authorPhotoUrl: string | null;
   text: string;
   createdAtMs: number;
@@ -96,6 +102,51 @@ export function messageVisible(
 ): boolean {
   if (message.hidden) return false;
   return !hiddenAuthors.has(message.authorId);
+}
+
+export function cleanSenderField(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replace(/\s+/g, ' ').trim();
+  return trimmed || null;
+}
+
+export function formatLiveChatHandle(value: string | null): string | null {
+  if (!value) return null;
+  const bare = value.replace(/^@+/, '').trim();
+  if (!bare) return null;
+  return `@${bare}`;
+}
+
+/** Display name, then @handle, then the generic listener label. */
+export function liveChatSenderLabel(input: {
+  displayName?: string | null;
+  handle?: string | null;
+}): string {
+  const name = cleanSenderField(input.displayName);
+  if (name && name !== LIVE_CHAT_GENERIC_NAME && name !== 'Listener') return name;
+  const handle = formatLiveChatHandle(cleanSenderField(input.handle));
+  if (handle) return handle;
+  return LIVE_CHAT_GENERIC_NAME;
+}
+
+export function isGenericLiveChatName(value: string | null | undefined): boolean {
+  const name = cleanSenderField(value);
+  return !name || name === LIVE_CHAT_GENERIC_NAME || name === 'Listener';
+}
+
+export function resolvedLiveChatName(
+  message: { authorName?: string | null; senderName?: string | null; senderHandle?: string | null },
+  profile?: { displayName?: string | null; handle?: string | null } | null
+): string {
+  const snapped = liveChatSenderLabel({
+    displayName: message.senderName || (isGenericLiveChatName(message.authorName) ? null : message.authorName),
+    handle: message.senderHandle,
+  });
+  if (!isGenericLiveChatName(snapped)) return snapped;
+  if (profile) {
+    return liveChatSenderLabel({ displayName: profile.displayName, handle: profile.handle });
+  }
+  return snapped;
 }
 
 export function rankTopSongs(plays: readonly { songId?: string | null }[], limit = 5): string[] {

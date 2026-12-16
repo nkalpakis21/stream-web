@@ -6,11 +6,13 @@ import { useBlocksOptional } from '@/components/providers/BlocksProvider';
 import { authHref } from '@/lib/auth/returnTo';
 import {
   LIVE_CHAT_PROD_PROJECT,
+  isGenericLiveChatName,
   liveChatEnabled,
   liveChatFallbackOn,
   messageVisible,
   presenceAllowed,
   replyInsert,
+  resolvedLiveChatName,
 } from '@/lib/liveChat/shared';
 function reportChat(
   event: 'live_chat_opened' | 'live_chat_sent' | 'live_chat_send_failed' | 'live_chat_reported'
@@ -24,6 +26,8 @@ export type LiveChatRow = {
   id: string;
   authorId: string;
   authorName: string;
+  senderName?: string | null;
+  senderHandle?: string | null;
   authorPhotoUrl: string | null;
   text: string;
   createdAtMs: number;
@@ -35,6 +39,8 @@ export type LiveChatRow = {
 type ChatDoc = {
   authorId?: string;
   authorName?: string;
+  senderName?: string | null;
+  senderHandle?: string | null;
   authorPhotoUrl?: string | null;
   text?: string;
   createdAt?: { toMillis?: () => number };
@@ -49,6 +55,8 @@ function rowFrom(id: string, data: ChatDoc): LiveChatRow {
     id,
     authorId: data.authorId ?? '',
     authorName: data.authorName || 'Listener',
+    senderName: typeof data.senderName === 'string' ? data.senderName : null,
+    senderHandle: typeof data.senderHandle === 'string' ? data.senderHandle : null,
     authorPhotoUrl: data.authorPhotoUrl ?? null,
     text: data.text ?? '',
     createdAtMs: data.createdAt?.toMillis?.() ?? Date.now(),
@@ -67,6 +75,7 @@ export function useLiveChat() {
   }, []);
   const [enabled, setEnabled] = useState(() => liveChatFallbackOn());
   const [messages, setMessages] = useState<LiveChatRow[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, { displayName: string | null; handle: string | null }>>({});
   const [loading, setLoading] = useState(true);
   const [viewers, setViewers] = useState(0);
   const [hiddenAuthors, setHiddenAuthors] = useState<string[]>([]);
@@ -213,9 +222,54 @@ export function useLiveChat() {
   }, [blocks?.blockedUids, hiddenAuthors]);
 
   const visible = useMemo(
-    () => messages.filter(message => messageVisible({ authorId: message.authorId, hidden: false }, hidden)),
-    [hidden, messages]
+    () =>
+      messages
+        .filter(message => messageVisible({ authorId: message.authorId, hidden: false }, hidden))
+        .map(message => ({
+          ...message,
+          authorName: resolvedLiveChatName(message, profiles[message.authorId]),
+        })),
+    [hidden, messages, profiles]
   );
+
+  useEffect(() => {
+    const missing = [
+      ...new Set(
+        messages
+          .filter(message => message.authorId && isGenericLiveChatName(resolvedLiveChatName(message)) && !profiles[message.authorId])
+          .map(message => message.authorId)
+      ),
+    ].slice(0, 40);
+    if (missing.length === 0) return undefined;
+    let cancelled = false;
+    void import('firebase/firestore').then(async firestore => {
+      const { db } = await import('@/lib/firebase/config');
+      if (cancelled) return;
+      const found = await Promise.all(
+        missing.map(async uid => {
+          try {
+            const snap = await firestore.getDoc(firestore.doc(db, 'users', uid));
+            const data = snap.data() as { displayName?: unknown; username?: unknown; handle?: unknown } | undefined;
+            const displayName = typeof data?.displayName === 'string' ? data.displayName : null;
+            const rawHandle = typeof data?.username === 'string' ? data.username : data?.handle;
+            const handle = typeof rawHandle === 'string' ? rawHandle : null;
+            return [uid, { displayName, handle }] as const;
+          } catch {
+            return [uid, { displayName: null, handle: null }] as const;
+          }
+        })
+      );
+      if (cancelled) return;
+      setProfiles(current => {
+        const next = { ...current };
+        for (const [uid, profile] of found) next[uid] = profile;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [messages, profiles]);
 
   const send = useCallback(async () => {
     const text = draft;
