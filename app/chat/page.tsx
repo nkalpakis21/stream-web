@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
 import { ChatList } from '@/components/chat/ChatList';
 import { ChatView } from '@/components/chat/ChatView';
 import { NewChatModal } from '@/components/chat/NewChatModal';
@@ -10,6 +12,9 @@ import { useToast, ToastContainer } from '@/components/ui/toast';
 import { AuthGateCard } from '@/components/auth/AuthGateCard';
 import { ChatPageSkeleton } from '@/components/chat/ChatPageSkeleton';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
+import { chatListPaneClass, chatThreadPaneClass } from '@/lib/dm/chatLayout';
+import { useChatKeyboardInset } from '@/hooks/useChatKeyboardInset';
+import '@/components/chat/chat-layout.css';
 
 function ChatPageContent() {
   const { user, loading: authLoading } = useAuth();
@@ -127,6 +132,9 @@ function ChatPageContent() {
     router.push(`/chat?conversationId=${conversationId}`, { scroll: false });
   };
 
+  const threadOpen = selectedConversationId !== null;
+  useChatKeyboardInset(Boolean(user) && threadOpen);
+
   if (authLoading) {
     return <ChatPageSkeleton />;
   }
@@ -152,26 +160,53 @@ function ChatPageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <div className="mb-8">
+    <div className={threadOpen ? 'chat-thread-frame bg-background' : 'min-h-screen bg-background'}>
+      <main
+        className={`mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-12 ${
+          threadOpen ? 'flex min-h-0 flex-1 flex-col lg:block' : ''
+        }`}
+      >
+        <div className={threadOpen ? 'mb-4 hidden shrink-0 lg:mb-8 lg:block' : 'mb-8'}>
           <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-2">Chat</h1>
           <p className="text-lg text-muted-foreground">
             Direct messages and group chats
           </p>
         </div>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-300px)] min-h-[600px]">
-          <div className="lg:col-span-1 border border-border rounded-xl bg-card overflow-hidden">
+
+        <div
+          className={`grid grid-cols-1 gap-6 lg:h-[calc(100vh-300px)] lg:min-h-[600px] lg:grid-cols-3 ${
+            threadOpen ? 'min-h-0 flex-1' : 'h-[calc(100vh-300px)]'
+          }`}
+        >
+          <div
+            data-chat-pane="list"
+            className={`${chatListPaneClass(threadOpen)} lg:col-span-1 min-h-0 flex-col border border-border rounded-xl bg-card overflow-hidden`}
+          >
             <ChatList
               selectedConversationId={selectedConversationId}
               onSelectConversation={handleSelectConversation}
               onNewChat={() => setShowNewChatModal(true)}
             />
           </div>
-          
-          <div className="lg:col-span-2 border border-border rounded-xl bg-card overflow-hidden">
-            <ChatView conversationId={selectedConversationId} />
+
+          <div
+            data-chat-pane="thread"
+            className={`${chatThreadPaneClass(threadOpen)} lg:col-span-2 min-h-0 flex-col border border-border rounded-xl bg-card overflow-hidden`}
+          >
+            {threadOpen ? (
+              <Link
+                href="/chat"
+                data-chat-back=""
+                className="flex lg:hidden shrink-0 items-center gap-1 border-b border-border px-3 text-sm font-medium"
+                style={{ minHeight: 44 }}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                Back
+              </Link>
+            ) : null}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <ChatView conversationId={selectedConversationId} />
+            </div>
           </div>
         </div>
       </main>

@@ -7,6 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { UserMenu } from '@/components/navigation/UserMenu';
 import { DmUnreadBadge } from '@/components/navigation/DmUnreadBadge';
 import { useUnreadDmCount } from '@/hooks/useUnreadDmCount';
+import { showChatNavDot } from '@/lib/dm/safety';
 import { Logo } from '@/components/branding/Logo';
 import { CreateEntrySheet } from '@/components/create/CreateEntrySheet';
 import { authHref } from '@/lib/auth/returnTo';
@@ -58,7 +59,11 @@ export function SiteHeader() {
   return (
     <header
       className="sticky top-0 z-50"
-      style={{ background: 'var(--bg)', borderBottom: '1px solid var(--line)' }}
+      style={{
+        background: 'var(--bg)',
+        borderBottom: '1px solid var(--line)',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+      }}
     >
       <div
         className="mx-auto flex max-w-7xl items-center gap-3 px-3 sm:gap-4 sm:px-6"
@@ -99,7 +104,7 @@ export function SiteHeader() {
             <>
               <Link
                 href="/chat"
-                aria-label={dmUnread > 0 ? 'Chat, unread' : undefined}
+                aria-label={showChatNavDot(dmUnread) ? 'Chat, unread' : undefined}
                 className="relative inline-flex items-center gap-1 px-2.5 font-medium"
                 style={{
                   minHeight: 44,
