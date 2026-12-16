@@ -100,6 +100,19 @@ describe('trackFunnelEvent', () => {
     assert.equal(isClientFunnelEvent('comment_posted'), true);
     assert.equal(isClientFunnelEvent('comment_reported'), true);
     assert.equal(isClientFunnelEvent('comment_deleted'), false);
+    for (const event of [
+      'dm_thread_opened',
+      'dm_message_sent',
+      'dm_send_failed',
+      'dm_push_opened',
+      'live_chat_opened',
+      'live_chat_sent',
+      'live_chat_send_failed',
+      'live_chat_reported',
+    ]) {
+      assert.equal(isFunnelEvent(event), true, event);
+      assert.equal(isClientFunnelEvent(event), true, event);
+    }
   });
 
   it('writes each event once per user and keeps only id props', async () => {

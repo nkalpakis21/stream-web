@@ -44,6 +44,9 @@ const bodySchema = z
     method: z.string().trim().min(1).max(32).optional(),
     /** create_submitted only. */
     face: z.string().trim().min(1).max(32).optional(),
+    /** DM events. Optional. A bad id is dropped by sanitizeFunnelProps. */
+    conversationId: idSchema.optional(),
+    messageId: idSchema.optional(),
   })
   .strict();
 
@@ -159,7 +162,11 @@ function anonymousActor(visitorId: string): string {
 /**
  * POST /api/funnel
  * Signed-in client events: play, song_shared, comment_posted,
- * comment_reported, create_started, face_set, and create_submitted.
+ * comment_reported, create_started, face_set, create_submitted,
+ * dm_thread_opened, dm_message_sent, dm_send_failed, dm_push_opened,
+ * live_chat_opened, live_chat_sent, live_chat_send_failed, and
+ * live_chat_reported. DM and live-chat events have no required props.
+ * Optional conversationId and messageId are stored when they are safe ids.
  * face_set requires method upload or generate.
  * comment_posted requires songId and stores only that id.
  * comment_reported stores songId, or artistId when there is no song id.
@@ -268,6 +275,8 @@ export async function POST(request: NextRequest) {
             : {
                 songId: parsed.data.songId,
                 artistId: parsed.data.artistId,
+                conversationId: parsed.data.conversationId,
+                messageId: parsed.data.messageId,
                 ...(event === 'face_set' ? { method: parsed.data.method } : {}),
                 ...(event === 'create_submitted' ? { face: parsed.data.face } : {}),
               }

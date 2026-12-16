@@ -183,3 +183,8 @@ export function useBlocks(): BlocksContextValue {
   if (!context) throw new Error('useBlocks must be used within BlocksProvider');
   return context;
 }
+
+/** Home live chat renders in tests that do not mount BlocksProvider. */
+export function useBlocksOptional(): BlocksContextValue | null {
+  return useContext(BlocksContext) ?? null;
+}

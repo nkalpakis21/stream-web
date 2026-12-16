@@ -4,11 +4,12 @@
  * Client Firebase Analytics records page views and CTA clicks. It cannot see
  * the MusicGPT webhook. First-time milestones use doc id `${uid}_${event}`
  * and create-if-absent. `play`, `song_shared`, `comment_posted`, `comment_reported`,
- * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
- * `voice_picked`, `push_opt_in`, `push_open`, and the beat-first events are a new auto-id doc each time.
+ * the DM events, the live-chat events, `x_post`, `create_options_used`,
+ * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`,
+ * `push_opt_in`, `push_open`, and the beat-first events are a new auto-id doc each time.
  * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
  * `voice_picked`, `push_opt_in`, `push_open`, and the beat-first events
- * are server-only. `platform` is
+ * are server-only. DM and live-chat events are client-reportable. `platform` is
  * `web`, `ios`, or `unknown` (`lib/funnel/platform.ts`).
  * Anonymous share-page plays are auto-id docs with `uid: null`, `visitorId`,
  * and `source: 'share_page'`. Signed-in plays from that page set the same source.
@@ -56,11 +57,20 @@ export const REPEAT_FUNNEL_EVENTS = [
   'voice_picked',
   'push_opt_in',
   'push_open',
+  'dm_thread_opened',
+  'dm_message_sent',
+  'dm_send_failed',
+  'dm_push_opened',
+  'live_chat_opened',
+  'live_chat_sent',
+  'live_chat_send_failed',
+  'live_chat_reported',
 ] as const;
 
 /**
- * Repeat events the browser may report. `comment_posted` and `comment_reported`
- * require a song id and store only that. `x_post`, `create_options_used`,
+ * Repeat events a signed-in client may report. `comment_posted` and
+ * `comment_reported` require a song id and store only that. DM and live-chat
+ * events take no required props. `x_post`, `create_options_used`,
  * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, `push_opt_in`,
  * `push_open`, and the beat-first events stay server-only.
  */
@@ -69,6 +79,14 @@ const CLIENT_REPEAT_EVENTS = [
   'song_shared',
   'comment_posted',
   'comment_reported',
+  'dm_thread_opened',
+  'dm_message_sent',
+  'dm_send_failed',
+  'dm_push_opened',
+  'live_chat_opened',
+  'live_chat_sent',
+  'live_chat_send_failed',
+  'live_chat_reported',
 ] as const;
 
 export const FUNNEL_EVENTS = [...FIRST_FUNNEL_EVENTS, ...REPEAT_FUNNEL_EVENTS] as const;
@@ -114,7 +132,7 @@ export const ARTIST_CREATED_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-const PROP_KEYS = ['artistId', 'songId', 'taskId'] as const;
+const PROP_KEYS = ['artistId', 'songId', 'taskId', 'conversationId', 'messageId'] as const;
 const CREATE_OPTION_TAGS = ['instrumental', 'voice', 'lyrics', 'feel', 'energy'] as const;
 const OPTIONS_PROP =
   /^(instrumental|voice|lyrics|feel|energy)(,(instrumental|voice|lyrics|feel|energy))*$/;

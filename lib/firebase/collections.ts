@@ -94,6 +94,20 @@ export const COLLECTIONS = {
    * (firestore.indexes.json field override).
    */
   lyricsDraftQuota: 'lyricsDraftQuota',
+  /**
+   * Home live chat. Clients may read messages that are not hidden.
+   * Sends, reports, likes, and removals go through /api/chat/*.
+   * Admin SDK only for writes. Distinct from DM `messages`.
+   */
+  liveChatMessages: 'liveChatMessages',
+  /**
+   * Per-user send stamps for the hidden 30/minute cap. Admin SDK only.
+   */
+  liveChatRate: 'liveChatRate',
+  /**
+   * home/pinned is the TOP THIS WEEK carousel. Public read. Cron write only.
+   */
+  home: 'home',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];

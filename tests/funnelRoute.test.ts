@@ -212,12 +212,36 @@ describe('POST /api/funnel', () => {
     assert.equal(memory.list()[2]?.data.event, 'comment_posted');
     assert.equal(memory.list()[2]?.id.startsWith('auto-'), true);
 
+    for (const event of [
+      'dm_thread_opened',
+      'dm_message_sent',
+      'dm_send_failed',
+      'dm_push_opened',
+      'live_chat_opened',
+      'live_chat_sent',
+      'live_chat_send_failed',
+      'live_chat_reported',
+    ]) {
+      const accepted = await POST(
+        postFunnel(
+          { event, conversationId: 'thread_1', messageId: 'msg_1' },
+          'Bearer token',
+          'ios'
+        )
+      );
+      assert.equal(accepted.status, 200, event);
+    }
+    const dmRows = memory.list().slice(4);
+    assert.equal(dmRows.length, 8);
+    assert.equal(dmRows.every(row => row.data.platform === 'ios'), true);
+    assert.deepEqual(dmRows[0]?.data.props, { conversationId: 'thread_1', messageId: 'msg_1' });
+
     const unknown = await POST(
       postFunnel({ event: 'comment_deleted', songId: 'song-1' }, 'Bearer token')
     );
     assert.equal(unknown.status, 400);
     assert.equal((await unknown.json()).error, 'Invalid funnel event');
-    assert.equal(memory.list().length, 4);
+    assert.equal(memory.list().length, 12);
   });
 
   it('stores unknown when the platform header is missing or invalid', async () => {
