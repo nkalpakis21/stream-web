@@ -6,7 +6,8 @@
 }
 
 .artist-header-actions > .artist-follow,
-.artist-header-actions > .artist-message {
+.artist-header-actions > .artist-message,
+.artist-header-actions > .artist-follow-pending {
   flex: 1 1 0;
   min-width: 0;
 }
@@ -46,11 +47,18 @@
   color: var(--ink);
 }
 
-.artist-follow-btn.artist-follow-pending {
-  background: #1C1C28;
+.artist-follow-pending {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
   border: 1px solid #2A2A38;
+  border-radius: 12px;
+  background: #1C1C28;
   color: transparent;
-  cursor: default;
 }
 
 .artist-follow-btn[aria-disabled='true'] {
@@ -61,7 +69,7 @@
   opacity: 0.45;
 }
 
-.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled):not(.artist-follow-pending) {
+.artist-follow-btn:hover:not([data-following='true']):not([aria-disabled='true']):not(:disabled) {
   background: #F5F4F8;
 }
 

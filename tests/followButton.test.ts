@@ -115,7 +115,12 @@ describe('follow button state', () => {
     assert.match(messageSource, /followAuthSlot\(\{ authLoading/);
     assert.match(messageSource, /slot === 'loading'/);
     assert.match(messageSource, /slot === 'hidden'/);
-    assert.match(messageSource, /Loading message status/);
+    const messageLoading = messageSource.slice(
+      messageSource.indexOf("if (slot === 'loading')"),
+      messageSource.indexOf("if (slot === 'signed-out')")
+    );
+    assert.match(messageLoading, /<div className="artist-follow-pending" data-message-pending="" aria-hidden="true" \/>/);
+    assert.doesNotMatch(messageLoading, /role=|aria-busy|aria-label|tabIndex|tabindex|<button|<a[\s>]/);
     assert.doesNotMatch(messageSource, /isOwnArtist/);
     assert.match(buttonSource, /showToast\(FOLLOW_ERROR, 'error'\)/);
     assert.doesNotMatch(buttonSource, /Following artist|Unfollowed artist|error\.message/);
@@ -315,7 +320,7 @@ describe('follow button view', () => {
     assert.match(css, /\.artist-header-actions\s*\{[^}]*display:\s*flex/);
     assert.match(
       css,
-      /\.artist-header-actions > \.artist-follow,\s*\.artist-header-actions > \.artist-message\s*\{[^}]*flex:\s*1 1 0/
+      /\.artist-header-actions > \.artist-follow,\s*\.artist-header-actions > \.artist-message,\s*\.artist-header-actions > \.artist-follow-pending\s*\{[^}]*flex:\s*1 1 0/
     );
     assert.match(css, /\.artist-header-actions > \.artist-message\s*\{[^}]*height:\s*44px/);
 
@@ -340,6 +345,7 @@ describe('follow button view', () => {
     assert.doesNotMatch(writing, /disabled=""/);
     assert.match(css, /\.artist-follow-btn\[data-follow-button\]\[aria-busy='true'\]\s*\{[^}]*opacity:\s*0\.45/);
     assert.match(css, /\.artist-follow-btn:hover:not\(\[data-following='true'\]\)[\s\S]*background:\s*#F5F4F8/i);
+    assert.doesNotMatch(css, /:not\(\.artist-follow-pending\)/);
     assert.match(css, /\.artist-follow-btn\[data-following='true'\]:hover[\s\S]*background:\s*#2A2A38/i);
     assert.doesNotMatch(css, /#C8F542|--heat/);
 
@@ -349,24 +355,27 @@ describe('follow button view', () => {
     assert.match(signedOut, />Follow</);
     assert.equal(followSignInHref('artist-1'), '/signin?next=%2Fartists%2Fartist-1');
 
+    function assertHiddenSkeleton(html: string) {
+      assert.match(html, /aria-hidden="true"/);
+      assert.match(html, /class="artist-follow-pending"/);
+      assert.doesNotMatch(html, /role=/);
+      assert.doesNotMatch(html, /aria-busy/);
+      assert.doesNotMatch(html, /aria-label/);
+      assert.doesNotMatch(html, /tabindex/i);
+      assert.doesNotMatch(html, /<button/);
+      assert.doesNotMatch(html, /<a[\s>]/);
+    }
     const pending = view({ slot: 'loading' });
-    assert.match(pending, /role="status"/);
+    assertHiddenSkeleton(pending);
     assert.match(pending, /data-follow-pending=""/);
-    assert.match(pending, /aria-busy="true"/);
-    assert.match(pending, /aria-label="Loading follow status"/);
-    assert.doesNotMatch(pending, /<button/);
-    assert.doesNotMatch(pending, /disabled=""/);
-    assert.match(pending, /artist-follow-pending/);
     assert.match(pending, /class="artist-follow"/);
-    assert.doesNotMatch(pending, />Follow</);
-    assert.doesNotMatch(pending, />Following</);
-    assert.doesNotMatch(pending, /Sign in to follow/);
     const unknown = view({ slot: 'ready', following: null });
-    assert.match(unknown, /role="status"/);
-    assert.match(unknown, /aria-label="Loading follow status"/);
+    assertHiddenSkeleton(unknown);
     assert.doesNotMatch(unknown, />Follow</);
-    assert.doesNotMatch(unknown, /aria-label="Follow Nova"/);
-    const pendingCss = slice('.artist-follow-btn.artist-follow-pending', '.artist-follow-btn[aria-disabled');
+    const pendingCss = slice('.artist-follow-pending {', '.artist-follow-btn[aria-disabled');
+    assert.match(pendingCss, /width:\s*100%/);
+    assert.match(pendingCss, /height:\s*44px/);
+    assert.match(pendingCss, /border-radius:\s*12px/);
     assert.match(pendingCss, /background:\s*#1C1C28/i);
     assert.match(pendingCss, /border:\s*1px solid #2A2A38/i);
     assert.match(css, /\.artist-follow-btn\s*\{[^}]*height:\s*44px/);

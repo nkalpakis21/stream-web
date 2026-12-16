@@ -98,13 +98,7 @@ export function FollowButtonView({
   return (
     <div className={`artist-follow ${className}`.trim()}>
       {face === 'loading' ? (
-        <div
-          className="artist-follow-btn artist-follow-pending"
-          role="status"
-          data-follow-pending=""
-          aria-busy="true"
-          aria-label="Loading follow status"
-        />
+        <div className="artist-follow-pending" data-follow-pending="" aria-hidden="true" />
       ) : face === 'ready' ? (
         <button
           ref={followRef}
