@@ -21,12 +21,14 @@ html.listen {
   --accent-cta: var(--accent);
   --down: #FF4D6A;
   --radius: 12px;
-  /* STR-58 — song covers only. 28px cap; 22% keeps ~40px thumbs as soft squares. Chrome stays --radius 12px. */
-  --radius-cover: min(28px, 22%);
+  /* Song covers. Chrome stays --radius 12px. */
+  --radius-cover: 12px;
   --header-h: 56px;
   --player-h: 80px;
   --player-m: 56px;
   --tab-h: 56px;
+  /* Open /chat thread ends above the tab bar and the mini player. */
+  --chat-chrome: calc(var(--tab-h) + var(--player-m) + env(safe-area-inset-bottom, 0px));
 
   --font-display: var(--font-playfair);
 
@@ -51,7 +53,7 @@ html.listen body {
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Playfair for H1 40/48 and section titles 28/34 only */
+/* Playfair for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
 html.listen main h1,
 html.listen .listen-h1 {
   font-family: var(--font-playfair), Georgia, serif;
@@ -66,6 +68,18 @@ html.listen .listen-h1 {
   html.listen main h1,
   html.listen .listen-h1 {
     font-size: 48px;
+  }
+}
+
+/* Unavailable song page only. Other listen-h1 headings stay 40/48. */
+html.listen .listen-h1.song-unavailable-title {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+@media (min-width: 768px) {
+  html.listen .listen-h1.song-unavailable-title {
+    font-size: 32px;
   }
 }
 
@@ -94,6 +108,7 @@ html.listen .listen-title {
 @media (min-width: 768px) {
   html.listen {
     --header-h: 64px;
+    --chat-chrome: var(--player-h);
   }
 
   html.listen:has(.listen-player) .listen-chrome {
@@ -351,7 +366,7 @@ html.listen .lyrics-listen {
     --input: 20 5.9% 90%;
     --ring: 250 32% 93%;
     --radius: 12px;
-    --radius-cover: min(28px, 22%);
+    --radius-cover: 12px;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;

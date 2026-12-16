@@ -19,10 +19,7 @@ import {
   adminMarkSongGenerationFailed,
   adminSetPrimarySongVersion,
 } from '@/lib/server/songsAdmin';
-import {
-  adminCreateArtistNewSongNotification,
-  adminCreateSongReadyNotification,
-} from '@/lib/server/notificationsAdmin';
+import { adminCreateSongReadyNotification } from '@/lib/server/notificationsAdmin';
 import {
   findAuthorizedMusicGptGeneration,
   getMusicGptTaskBinding,
@@ -293,15 +290,6 @@ async function recordPartialTakeFailure(
       });
     } catch (error) {
       console.error('[MusicGPT Webhook] Failed to create song-ready notification:', error);
-    }
-    try {
-      await adminCreateArtistNewSongNotification({
-        artistId: song.artistId,
-        songId: song.id,
-        generationId: generation.id,
-      });
-    } catch (error) {
-      console.error('[MusicGPT Webhook] Failed to create follower notifications:', error);
     }
     await tryPostSongLive(song.id, 'generation-completed');
     await revalidateHomepage();
@@ -972,16 +960,6 @@ export async function processMusicGptWebhook(
       });
     } catch (error) {
       console.error('[MusicGPT Webhook] Failed to create song-ready notification:', error);
-    }
-
-    try {
-      await adminCreateArtistNewSongNotification({
-        artistId: song.artistId,
-        songId: song.id,
-        generationId: generation.id,
-      });
-    } catch (error) {
-      console.error('[MusicGPT Webhook] Failed to create follower notifications:', error);
     }
 
     await tryPostSongLive(song.id, 'generation-completed');

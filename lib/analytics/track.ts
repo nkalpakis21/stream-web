@@ -8,6 +8,7 @@ export const ANALYTICS_EVENTS = {
   CTA_CREATE_HEADER: 'cta_create_header',
   CREATE_SHEET_SONG: 'create_sheet_song',
   CREATE_SHEET_ARTIST: 'create_sheet_artist',
+  FOLLOW: 'follow',
 } as const;
 
 export function trackEvent(

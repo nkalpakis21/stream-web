@@ -10,6 +10,13 @@ import { audioUrlForPlayback } from '@/lib/songs/audioAvailability';
 import { advanceToPlayable } from '@/lib/player/skipQueue';
 import { bindPlayerPause, startPlayerAudio } from '@/lib/player/boundAudio';
 import { isSongPagePath } from '@/lib/songs/paths';
+import {
+  armAfterToggle,
+  blockedAfter,
+  createAudiblePlayCounter,
+  shouldArmPlay,
+  trackPlay,
+} from '@/lib/utils/playTracking';
 import type { CoverFields } from '@/lib/covers/resolve';
 
 export interface PlayerTrack extends CoverFields {
@@ -68,8 +75,49 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const queueRef = useRef<PlayerTrack[]>([]);
   const indexRef = useRef(0);
   const playRequest = useRef(0);
+  const pathnameRef = useRef(pathname);
+  const nowPlayingRef = useRef<NowPlaying | null>(null);
+  const isPlayingRef = useRef(false);
+  const endedRef = useRef(false);
+  const blockedRef = useRef(false);
+  const playCounter = useRef(createAudiblePlayCounter());
+  pathnameRef.current = pathname;
+  nowPlayingRef.current = nowPlaying;
+  isPlayingRef.current = isPlaying;
+
+  const armPlay = useCallback((songId: string | undefined, audioUrl: string, force = false) => {
+    const current = nowPlayingRef.current;
+    if (
+      !shouldArmPlay({
+        songId,
+        audioUrl,
+        force,
+        isPlaying: isPlayingRef.current,
+        currentSongId: current?.songId,
+        currentAudioUrl: current?.audioUrl,
+      })
+    ) {
+      return;
+    }
+    playCounter.current.arm(songId, audioUrl, force);
+  }, []);
+
+  const onAudioPlaying = useCallback((elementSrc: string) => {
+    const heard = playCounter.current.playing(elementSrc);
+    if (!heard) return;
+    blockedRef.current = blockedAfter('credit');
+    void trackPlay(heard.songId, { skipFunnel: isSongPagePath(pathnameRef.current || '') });
+  }, []);
+
+  const onAutoplayBlocked = useCallback(() => {
+    playCounter.current.block();
+    blockedRef.current = blockedAfter('blocked');
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+  }, []);
 
   const land = useCallback(async (start: number, direction: 1 | -1, ifNone: 'pause' | 'clear') => {
+    blockedRef.current = blockedAfter('start');
     const list = queueRef.current;
     const request = ++playRequest.current;
     const landed = await advanceToPlayable(list, start, direction, resolveAudio);
@@ -81,11 +129,14 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     }
     indexRef.current = landed.index;
     setIndex(landed.index);
-    setNowPlaying({ ...list[landed.index], audioUrl: landed.audioUrl });
+    const track = list[landed.index];
+    setNowPlaying({ ...track, audioUrl: landed.audioUrl });
     setIsPlaying(true);
-  }, []);
+    armPlay(track?.songId, landed.audioUrl);
+  }, [armPlay]);
 
   const play = useCallback((song: NowPlaying, nextQueue?: PlayerTrack[]) => {
+    blockedRef.current = blockedAfter('start');
     const list = nextQueue && nextQueue.length > 0 ? nextQueue : [song];
     const found = list.findIndex(item => sameTrack(item, song));
     const start = found >= 0 ? found : 0;
@@ -100,11 +151,14 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     if (url && !studio) {
       setNowPlaying({ ...seeded[start], audioUrl: url });
       setIsPlaying(true);
-      startPlayerAudio(url);
+      void startPlayerAudio(url).catch(() => {
+        onAutoplayBlocked();
+      });
+      armPlay(seeded[start]?.songId, url);
       return;
     }
     void land(start, 1, 'clear');
-  }, [land, studio]);
+  }, [land, studio, armPlay, onAutoplayBlocked]);
 
   const pause = useCallback(() => {
     setIsPlaying(false);
@@ -116,13 +170,29 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   }, [pause]);
 
   const togglePlayPause = useCallback(() => {
-    setIsPlaying(prev => !prev);
-  }, []);
+    const next = !isPlayingRef.current;
+    const current = nowPlayingRef.current;
+    const decision = armAfterToggle({
+      nextPlaying: next,
+      ended: endedRef.current,
+      blocked: blockedRef.current,
+      songId: current?.songId,
+      audioUrl: current?.audioUrl,
+    });
+    endedRef.current = decision.ended;
+    blockedRef.current = decision.blocked;
+    if (decision.arm) armPlay(decision.arm.songId, decision.arm.audioUrl, decision.arm.force);
+    isPlayingRef.current = next;
+    setIsPlaying(next);
+  }, [armPlay]);
 
   const close = useCallback(() => {
     playRequest.current += 1;
     queueRef.current = [];
     indexRef.current = 0;
+    endedRef.current = false;
+    blockedRef.current = false;
+    playCounter.current.reset();
     setNowPlaying(null);
     setIsPlaying(false);
     setQueue([]);
@@ -139,13 +209,16 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
 
   const skipEnded = useCallback(() => {
     if (indexRef.current + 1 < queueRef.current.length) {
+      endedRef.current = false;
       void land(indexRef.current + 1, 1, 'pause');
       return;
     }
+    endedRef.current = true;
     setIsPlaying(false);
   }, [land]);
 
   const skipFailed = useCallback(() => {
+    playCounter.current.fail();
     void land(indexRef.current + 1, 1, 'clear');
   }, [land]);
 
@@ -180,6 +253,8 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
             onPlayPause={togglePlayPause}
             onClose={close}
             onPlaybackError={skipFailed}
+            onPlaying={onAudioPlaying}
+            onAutoplayBlocked={onAutoplayBlocked}
           />
         ) : null
       ) : (
@@ -193,7 +268,9 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
           onNext={playNext}
           onEnded={skipEnded}
           onPlaybackError={skipFailed}
-          showCoin={!isSongPagePath(pathname)}
+          onPlaying={onAudioPlaying}
+          onAutoplayBlocked={onAutoplayBlocked}
+          showCoin={!isSongPagePath(pathname) && pathname !== '/'}
         />
       )}
     </SongPlayerContext.Provider>

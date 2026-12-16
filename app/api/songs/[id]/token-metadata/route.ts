@@ -7,8 +7,9 @@
 
 import { NextRequest } from 'next/server';
 import { noStoreJson } from '@/lib/http/noStore';
-import { adminGetSong } from '@/lib/server/songsAdmin';
+import { adminGetSong, adminGetSongVersions } from '@/lib/server/songsAdmin';
 import { verifiedViewerIdFromRequest } from '@/lib/server/viewer';
+import { shareGateForAudience } from '@/lib/songs/shareCard';
 import { songIsVisible } from '@/lib/songs/visibility';
 import { getArtistCardContext } from '@/lib/server/artistDisplay';
 import { coverIsPublic, isCoverModerationEnabled } from '@/lib/covers/moderation';
@@ -32,6 +33,13 @@ export async function GET(
 
     if (!songIsVisible(song, viewerId)) {
       return noStoreJson({ error: 'Song not found' }, 404);
+    }
+    const owner = typeof viewerId === 'string' && viewerId.length > 0 && song.ownerId === viewerId;
+    if (!owner) {
+      const versions = await adminGetSongVersions(song.id || songId);
+      if (shareGateForAudience(song, viewerId, versions) !== 'public') {
+        return noStoreJson({ error: 'Song not found' }, 404);
+      }
     }
 
     const { displays } = await getArtistCardContext([song.artistId]);

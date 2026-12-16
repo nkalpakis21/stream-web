@@ -14,8 +14,13 @@ import {
   where,
   orderBy,
   limit,
+  startAfter,
   Timestamp,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
+  type DocumentData,
   serverTimestamp,
+  updateDoc,
   writeBatch,
   runTransaction,
 } from 'firebase/firestore';
@@ -33,8 +38,8 @@ import type {
   AIArtistDocument,
 } from '@/types/firestore';
 import { getArtist } from './artists';
-import { getNotificationsBySong } from './notifications';
 import { isListedOnPublicShelf, type CatalogSongRef } from '@/lib/songs/catalogAudio';
+import { SHELF_BATCH_GUARD } from '@/lib/songs/shelfPage';
 import {
   commitIdempotentSongCreate,
   isSongCreateIdempotencyKey,
@@ -342,69 +347,61 @@ export async function getUserSongs(
  * @param options.excludeDeleted - If true, exclude deleted songs in Firestore query (default: true)
  *                                 If false, fetch all songs and filter deleted in memory
  */
+async function readPublicCreatedWindow(
+  size: number,
+  after: QueryDocumentSnapshot<DocumentData> | null,
+  excludeDeleted: boolean
+): Promise<{ songs: SongDocument[]; last: QueryDocumentSnapshot<DocumentData> | null; full: boolean }> {
+  const run = async (withDeleted: boolean) => {
+    const constraints = [
+      where('isPublic', '==', true),
+      ...(withDeleted ? [where('deletedAt', '==', null)] : []),
+      orderBy('createdAt', 'desc'),
+      ...(after ? [startAfter(after)] : []),
+      limit(size),
+    ] as const;
+    const snapshot = await getDocs(query(collection(db, COLLECTIONS.songs), ...constraints));
+    const songs = snapshot.docs
+      .map(docSnap => docSnap.data() as SongDocument)
+      .filter(song => withDeleted || !song.deletedAt);
+    return {
+      songs,
+      last: snapshot.docs[snapshot.docs.length - 1] ?? null,
+      full: snapshot.size >= size,
+    };
+  };
+  if (!excludeDeleted) return run(false);
+  try {
+    return await run(true);
+  } catch (error: any) {
+    if (error?.code === 'failed-precondition' || error?.message?.includes('index')) {
+      console.warn('[getPublicSongs] Composite index missing, falling back to memory filtering. Create index: (isPublic, deletedAt, createdAt)');
+      return run(false);
+    }
+    throw error;
+  }
+}
+
 export async function getPublicSongs(
   limitCount: number = 20,
   options: { excludeDeleted?: boolean } = {}
 ): Promise<SongDocument[]> {
   const { excludeDeleted = true } = options;
   const fetchCount = publicShelfFetchCount(limitCount);
-
-  if (excludeDeleted) {
-    // Query excludes deleted songs at the database level
-    // Firestore's == null matches documents where deletedAt is null or doesn't exist
-    // This requires a composite index: (isPublic, deletedAt, createdAt)
-    // Playable audio is applied after the read so older docs with no audioReady
-    // field still match. Shells and expired files do not fill the page.
-    try {
-      const q = query(
-        collection(db, COLLECTIONS.songs),
-        where('isPublic', '==', true),
-        where('deletedAt', '==', null),
-        orderBy('createdAt', 'desc'),
-        limit(fetchCount)
-      );
-      const snapshot = await getDocs(q);
-      return takePlayablePublic(
-        snapshot.docs.map(doc => doc.data() as SongDocument),
-        limitCount
-      );
-    } catch (error: any) {
-      // If composite index doesn't exist, fall back to filtering in memory
-      if (error?.code === 'failed-precondition' || error?.message?.includes('index')) {
-        console.warn('[getPublicSongs] Composite index missing, falling back to memory filtering. Create index: (isPublic, deletedAt, createdAt)');
-        // Fall back to query without deletedAt filter
-        const q = query(
-          collection(db, COLLECTIONS.songs),
-          where('isPublic', '==', true),
-          orderBy('createdAt', 'desc'),
-          limit(fetchCount)
-        );
-        const snapshot = await getDocs(q);
-        return takePlayablePublic(
-          snapshot.docs
-            .map(doc => doc.data() as SongDocument)
-            .filter(song => !song.deletedAt),
-          limitCount
-        );
-      }
-      throw error;
+  const songs: SongDocument[] = [];
+  let after: QueryDocumentSnapshot<DocumentData> | null = null;
+  for (let round = 0; round < SHELF_BATCH_GUARD && songs.length < limitCount; round += 1) {
+    const batch = await readPublicCreatedWindow(fetchCount, after, excludeDeleted);
+    if (batch.songs.length === 0) break;
+    const blocked = await unplayablePublicSongIds(batch.songs);
+    for (const song of batch.songs) {
+      if (!blocked.has(song.id)) songs.push(song);
+      if (songs.length === limitCount) return songs;
     }
-  } else {
-    // Legacy behavior: fetch all and filter in memory (for backward compatibility)
-    const q = query(
-      collection(db, COLLECTIONS.songs),
-      where('isPublic', '==', true),
-      orderBy('createdAt', 'desc'),
-      limit(fetchCount)
-    );
-    const snapshot = await getDocs(q);
-    return takePlayablePublic(
-      snapshot.docs
-        .map(doc => doc.data() as SongDocument)
-        .filter(song => !song.deletedAt),
-      limitCount
-    );
+    after = batch.last;
+    if (!batch.full) break;
   }
+  return songs.slice(0, limitCount);
 }
 
 /**
@@ -451,24 +448,48 @@ async function takePlayablePublic(
  * A failed version read keeps any other song.
  * Expired audio and confirmed silence are skipped. Order is not used here.
  */
+const VERSION_READ_CONCURRENCY = 5;
+
+async function mapWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<void>
+): Promise<void> {
+  if (items.length === 0) return;
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      await run(items[index]);
+    }
+  });
+  await Promise.all(workers);
+}
+
 export async function unplayablePublicSongIds<T extends ShelfSong>(
   songs: readonly T[]
 ): Promise<Set<string>> {
   const blocked = new Set<string>();
-  await Promise.all(
-    songs.map(async song => {
-      if (song.deletedAt || song.isPublic !== true || song.audioReady === false) {
-        blocked.add(song.id);
-        return;
-      }
-      try {
-        const versions = await getSongVersions(song.id);
-        if (!isListedOnPublicShelf(song, versions)) blocked.add(song.id);
-      } catch (error) {
-        console.warn('[unplayablePublicSongIds] version lookup failed', song.id, error);
-      }
-    })
-  );
+  const needsVersions: T[] = [];
+  for (const song of songs) {
+    if (song.deletedAt || song.isPublic !== true || song.audioReady === false) {
+      blocked.add(song.id);
+      continue;
+    }
+    // audioReady true is already playable. Only an unset flag needs a version read.
+    if (song.audioReady === true) continue;
+    needsVersions.push(song);
+  }
+  await mapWithConcurrency(needsVersions, VERSION_READ_CONCURRENCY, async song => {
+    try {
+      const versions = await getSongVersions(song.id);
+      if (!isListedOnPublicShelf(song, versions)) blocked.add(song.id);
+    } catch (error) {
+      // A failed read is unknown, not "no audio". Keep the song.
+      console.warn('[unplayablePublicSongIds] version lookup failed', song.id, error);
+    }
+  });
   return blocked;
 }
 
@@ -496,20 +517,45 @@ export async function getTopSongs(
 ): Promise<SongDocument[]> {
   const fetchCount = Math.min(Math.max(limitCount * 5, limitCount), 100);
   try {
-    // Query directly by playCount using the composite index
-    const q = query(
-      collection(db, COLLECTIONS.songs),
-      where('isPublic', '==', true),
-      where('deletedAt', '==', null),
-      orderBy('playCount', 'desc'),
-      limit(fetchCount)
-    );
-    const snapshot = await getDocs(q);
-    
-    const ranked = snapshot.docs
-      .map(doc => doc.data() as SongDocument)
-      .filter(song => !song.deletedAt); // Double-check filter for safety
-    return (await omitExpiredAudioSongs(ranked)).slice(0, limitCount);
+    const songs: SongDocument[] = [];
+    let after: QueryDocumentSnapshot<DocumentData> | null = null;
+    for (let round = 0; round < SHELF_BATCH_GUARD && songs.length < limitCount; round += 1) {
+      let snapshot: QuerySnapshot<DocumentData>;
+      if (after) {
+        snapshot = await getDocs(
+          query(
+            collection(db, COLLECTIONS.songs),
+            where('isPublic', '==', true),
+            where('deletedAt', '==', null),
+            orderBy('playCount', 'desc'),
+            startAfter(after),
+            limit(fetchCount)
+          )
+        );
+      } else {
+        snapshot = await getDocs(
+          query(
+            collection(db, COLLECTIONS.songs),
+            where('isPublic', '==', true),
+            where('deletedAt', '==', null),
+            orderBy('playCount', 'desc'),
+            limit(fetchCount)
+          )
+        );
+      }
+      if (snapshot.empty) break;
+      const ranked = snapshot.docs
+        .map(docSnap => docSnap.data() as SongDocument)
+        .filter(song => !song.deletedAt);
+      const blocked = await unplayablePublicSongIds(ranked);
+      for (const song of ranked) {
+        if (!blocked.has(song.id)) songs.push(song);
+        if (songs.length === limitCount) return songs;
+      }
+      after = snapshot.docs[snapshot.docs.length - 1] ?? null;
+      if (snapshot.size < fetchCount) break;
+    }
+    return songs.slice(0, limitCount);
   } catch (error: any) {
     // Fallback if composite index doesn't exist yet
     if (error?.code === 'failed-precondition' || error?.message?.includes('index')) {
@@ -737,17 +783,17 @@ export async function getArtistNamesForSongs(
 }
 
 /**
- * Delete a song and all related notifications (soft delete)
- * 
- * Only deletes:
- * - Song document itself
- * - All notifications referencing this song
- * 
+ * Soft-delete a song the caller owns.
+ *
+ * Does not touch notifications. A client can read a notice only as its
+ * recipient and can only set `read` to true, so this path cannot clear
+ * other people's song-ready notices.
+ *
  * Does NOT delete:
  * - Song Versions (only accessed through parent, effectively hidden)
  * - Generations (only accessed through parent, effectively hidden)
  * - Collaborations (historical records, handle gracefully in UI)
- * 
+ *
  * @param songId - The song ID to delete
  * @param userId - The user ID requesting deletion (must be owner)
  * @returns Promise<void>
@@ -769,35 +815,10 @@ export async function deleteSong(
     throw new Error('Song is already deleted');
   }
 
-  const now = Timestamp.now();
-  
-  // Get all notifications for this song
-  const notifications = await getNotificationsBySong(songId);
-  
-  // Use batch for atomicity (max 500 operations per batch)
-  const batch = writeBatch(db);
-  let operationCount = 0;
-  
-  // Soft delete notifications
-  notifications.forEach(notif => {
-    if (operationCount >= 500) {
-      throw new Error('Too many operations for single batch');
-    }
-    const notifRef = doc(db, COLLECTIONS.notifications, notif.id);
-    batch.update(notifRef, { deletedAt: now });
-    operationCount++;
-  });
-  
-  // Soft delete the song
-  const songRef = doc(db, getSongPath(songId));
-  batch.update(songRef, {
-    deletedAt: now,
+  await updateDoc(doc(db, getSongPath(songId)), {
+    deletedAt: Timestamp.now(),
     updatedAt: serverTimestamp(),
   });
-  operationCount++;
-  
-  // Commit all deletions atomically
-  await batch.commit();
 }
 
 

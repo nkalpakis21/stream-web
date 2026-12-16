@@ -131,6 +131,12 @@ export async function POST(request: NextRequest) {
     }
 
     const comment = await adminCreateComment(targetType, targetId, authorId, content, parentCommentId);
+    try {
+      const { notifyComment } = await import('@/lib/server/activityNotify');
+      await notifyComment(authorId, comment.id);
+    } catch (error) {
+      console.error('[notifications] comment', error instanceof Error ? error.message : 'failed');
+    }
 
     const serialized = commentClientPayload({
       id: comment.id,

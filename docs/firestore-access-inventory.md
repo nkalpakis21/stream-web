@@ -126,8 +126,8 @@ The file also records the song and artist composites the existing public and own
 - `generations`: `songVersionId ASC`, `createdAt DESC` (`getSongVersionGenerations` in `lib/services/generations.ts`. Nothing calls it. Rules still deny the query.)
 - `conversations`: `participants CONTAINS`, `updatedAt DESC` (`getUserConversations`, `ChatList`)
 - `messages`: `conversationId ASC`, `deletedAt ASC`, `createdAt DESC` (`getMessages`, `ChatView`, `adminGetMessages`)
-- `notifications`: `songId ASC`, `createdAt DESC` (`getNotificationsBySong`)
-- `follows`: `artistId ASC`, `createdAt DESC` (`adminGetFollowers` in `lib/server/notificationsAdmin.ts`, and the same shape in `getFollowers`)
+- `notifications`: `songId ASC`, `createdAt DESC` (leftover from `getNotificationsBySong`. The client no longer runs it. A songId-only list is denied.)
+- `follows`: `artistId ASC`, `createdAt DESC` (`getFollowers`)
 
 TTL field overrides, collection group, field `expireAt`: `coinUploads` and `playRateLimits`. Same policies as #96 and #98.
 

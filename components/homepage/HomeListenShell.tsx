@@ -1,20 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { PlayableArt } from '@/components/songs/PlayableArt';
-import { CoinBadge } from '@/components/songs/CoinBadge';
-import { ArtistFace } from '@/components/artists/ArtistFace';
-import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
-import { EmptyAction } from '@/components/states/EmptyAction';
-import { FeaturedCoinMeta, HeatTape } from '@/components/homepage/HeatTape';
-import { LoggedInEmptyCreateBanner, LoggedOutCreateBand } from '@/components/homepage/HomeCreateBands';
-import { CoverMedia } from '@/components/media/CoverMedia';
-import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
+import { LoggedInEmptyCreateBanner, LoggedOutCreateBand } from '@/components/homepage/HomeCreateBands';
+import { EmptyAction } from '@/components/states/EmptyAction';
+import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
+import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
+import { resolveCoverPoster, type CoverFields } from '@/lib/covers/resolve';
+import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
+import { useLiveChat } from '@/components/liveChat/useLiveChat';
+import { LiveChatSlot } from '@/components/liveChat/LiveChatView';
+import { PinnedWeek } from '@/components/homepage/PinnedWeek';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
-import { playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
-import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
+import './home-h.css';
 
 export interface ListenTrack {
   id: string;
@@ -25,226 +25,246 @@ export interface ListenTrack {
   artistLinkable: boolean;
   cover: CoverFields;
   emptyInitials?: string | null;
-  playCount: number;
-  ticker: string | null;
-  coinIcon: string | null;
-  coin: ArtistCoinQuote | null;
-}
-
-interface FeaturedTrack {
-  songId: string;
-  title: string;
-  artistName: string;
-  artistId: string;
-  artistPhotoUrl: string | null;
-  artistLinkable: boolean;
-  cover: CoverFields;
-  emptyInitials?: string | null;
-  audioUrl: string;
-  ticker: string | null;
-  coinIcon: string | null;
-  coin: ArtistCoinQuote | null;
+  playCount?: number | null;
+  /** Kept for the coins flag. Home H does not render price, 24h, or mcap. */
+  ticker?: string | null;
+  coinIcon?: string | null;
+  coin?: ArtistCoinQuote | null;
 }
 
 interface HomeListenShellProps {
-  featured: FeaturedTrack | null;
   heat: ListenTrack[];
-  live: ListenTrack[];
+  dropped: ListenTrack[];
+  songs: ListenTrack[];
+  songsHasMore?: boolean;
 }
 
 function NowPlayingBadge({ songId }: { songId: string }) {
   const { nowPlaying, isPlaying } = useSongPlayer();
-  const live = Boolean(isPlaying && nowPlaying?.songId === songId);
-  if (!live) return null;
+  if (!isPlaying || nowPlaying?.songId !== songId) return null;
+  return <span className="hh-now">Now playing</span>;
+}
 
+function CoverFace({ track, label }: { track: ListenTrack; label: string }) {
+  const poster = resolveCoverPoster(track.cover);
   return (
-    <span className="absolute left-3 top-3 z-20 rounded-xl bg-black/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
-      Now playing
-    </span>
+    <Link
+      href={`/songs/${track.id}`}
+      className="hh-cover"
+      aria-label={label}
+      style={poster ? { backgroundImage: `url("${poster}")` } : undefined}
+    >
+      {poster ? null : <span className="hh-empty">{track.emptyInitials || ''}</span>}
+      <NowPlayingBadge songId={track.id} />
+    </Link>
   );
 }
 
-function FeaturedPlay({ featured }: { featured: FeaturedTrack }) {
-  const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
-  const current = nowPlaying?.songId === featured.songId;
-  const showPause = Boolean(current && isPlaying);
+function ArtistLine({ track }: { track: ListenTrack }) {
+  return (
+    <p className="hh-artist">
+      <MaybeArtistLink
+        artistId={track.artistId}
+        linkable={track.artistLinkable}
+        className="hh-name"
+        dataEntity="artist"
+      >
+        {track.artistName}
+      </MaybeArtistLink>
+      <ArtistLinePlayCount count={track.playCount} />
+    </p>
+  );
+}
 
-  const onPlay = () => {
-    if (current) {
-      togglePlayPause();
-      return;
-    }
-    play({
-      songId: featured.songId,
-      songTitle: featured.title,
-      artistName: featured.artistName,
-      artistId: featured.artistId,
-      ...playerCoverPayload(featured.cover),
-      audioUrl: featured.audioUrl,
-    });
+function HeatTile({ track }: { track: ListenTrack }) {
+  return (
+    <article className="hh-tile">
+      <CoverFace track={track} label={track.title} />
+      <Link href={`/songs/${track.id}`} className="hh-title" data-entity="track">
+        {track.title}
+      </Link>
+      <ArtistLine track={track} />
+    </article>
+  );
+}
+
+function SongRowCard({ track }: { track: ListenTrack }) {
+  return (
+    <article className="hh-row">
+      <CoverFace track={track} label={track.title} />
+      <div className="hh-copy">
+        <Link href={`/songs/${track.id}`} className="hh-title" data-entity="track">
+          {track.title}
+        </Link>
+        <ArtistLine track={track} />
+      </div>
+    </article>
+  );
+}
+
+function SectionHead({
+  title,
+  href,
+  action,
+  subtitle,
+}: {
+  title: string;
+  href?: string;
+  action?: string;
+  subtitle?: string;
+}) {
+  return (
+    <div className="hh-head">
+      <div>
+        <h2>{title}</h2>
+        {subtitle ? <p className="hh-sub">{subtitle}</p> : null}
+      </div>
+      {href && action ? (
+        <Link href={href} className="hh-see">
+          {action}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function mapPublicSongs(body: {
+  songs?: Array<{
+    id: string;
+    title: string;
+    artistId: string;
+    artistName?: string | null;
+    playCount?: number | null;
+    albumCoverPath?: string | null;
+    albumCoverThumbnail?: string | null;
+    coverPosterUrl?: string | null;
+    coverVideoUrl?: string | null;
+    coverMotionStatus?: CoverFields['coverMotionStatus'];
+  }>;
+  artists?: Record<string, { name?: string; photoUrl?: string | null; isPublic?: boolean }>;
+}): ListenTrack[] {
+  const artists = body.artists ?? {};
+  return (body.songs ?? []).map(song => {
+    const artist = artists[song.artistId];
+    return {
+      id: song.id,
+      title: song.title,
+      artistName: artist?.name || song.artistName || 'Artist',
+      artistId: song.artistId,
+      artistPhotoUrl: artist?.photoUrl ?? null,
+      artistLinkable: artist?.isPublic === true,
+      cover: {
+        albumCoverPath: song.albumCoverPath ?? null,
+        albumCoverThumbnail: song.albumCoverThumbnail ?? null,
+        coverPosterUrl: song.coverPosterUrl ?? null,
+        coverVideoUrl: song.coverVideoUrl ?? null,
+        coverMotionStatus: song.coverMotionStatus ?? null,
+      },
+      playCount: song.playCount ?? 0,
+      coin: null,
+    };
+  });
+}
+
+function AllSongs({ initial, hasMore }: { initial: ListenTrack[]; hasMore: boolean }) {
+  const [rows, setRows] = useState(initial);
+  const [more, setMore] = useState(hasMore);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const load = () => {
+    const next = rows.length + 12;
+    setLoading(true);
+    setFailed(false);
+    void fetch(`/api/songs/public?limit=${next}`)
+      .then(async response => {
+        if (!response.ok) throw new Error('load');
+        const body = (await response.json()) as Parameters<typeof mapPublicSongs>[0];
+        const mapped = mapPublicSongs(body);
+        setRows(mapped.length > 0 ? mapped : rows);
+        setMore(mapped.length >= next);
+      })
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
   };
 
   return (
-    <button type="button" onClick={onPlay} className="listen-btn-primary">
-      {showPause ? 'Pause' : 'Play'}
-    </button>
+    <section>
+      <SectionHead
+        title="All songs"
+        subtitle="Every playable song on Streamstar"
+        href="/discover?sort=new"
+        action="Newest"
+      />
+      {rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border py-12">
+          <EmptyAction message="No songs yet." href="/discover" label="Discover" />
+        </div>
+      ) : (
+        <div className="hh-rows">
+          {rows.map(track => (
+            <SongRowCard key={track.id} track={track} />
+          ))}
+        </div>
+      )}
+      {more ? (
+        <button type="button" className="hh-more" onClick={load} disabled={loading}>
+          {loading ? 'Loading…' : failed ? 'Try again' : 'Load more'}
+        </button>
+      ) : null}
+      <p className="hh-end">Every playable song, newest first.</p>
+    </section>
   );
 }
 
-export function HomeListenShell({ featured, heat, live }: HomeListenShellProps) {
+export function HomeListenShell({ heat, dropped, songs, songsHasMore = false }: HomeListenShellProps) {
   const { user, loading: authLoading } = useAuth();
   const { hasArtists, loading: artistsLoading } = useOwnedArtistCount();
   const showLoggedOutBand = !authLoading && !user;
   const showEmptyManagerBanner = !authLoading && Boolean(user) && !artistsLoading && !hasArtists;
+  const chat = useLiveChat();
+  const covers = [...heat, ...dropped, ...songs]
+    .map(track => resolveCoverPoster(track.cover))
+    .filter((url): url is string => Boolean(url));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
       {showLoggedOutBand ? <LoggedOutCreateBand /> : null}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(400px,0.9fr)]">
-        <section
-          id="listen-featured"
-          className="scroll-mt-[calc(var(--header-h,56px)+12px)] rounded-xl border border-white/10 bg-card/60 p-4 sm:p-6"
-        >
-          {featured ? (
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="relative w-full max-w-[360px] sm:w-[320px] sm:max-w-none">
-                <PlayableArt
-                  songId={featured.songId}
-                  title={featured.title}
-                  artistName={featured.artistName}
-                  artistId={featured.artistId}
-                  cover={featured.cover}
-                  emptyInitials={featured.emptyInitials}
-                  playback="always"
-                  audioUrl={featured.audioUrl}
-                />
-                <NowPlayingBadge songId={featured.songId} />
+      <div className="grid items-start gap-6 min-[1024px]:grid-cols-[minmax(0,1fr)_320px] min-[1280px]:grid-cols-[minmax(0,1fr)_360px]">
+        <LiveChatSlot chat={chat} covers={covers} />
+        <div className="hh min-w-0 min-[1024px]:col-start-1 min-[1024px]:row-start-1">
+          <PinnedWeek />
+          <section>
+            <SectionHead title="Heat" href="/discover?sort=heat" action="See all" />
+            {heat.length === 0 ? (
+              <EmptyAction message="No songs yet." href="/discover" label="Discover" />
+            ) : (
+              <div className="hh-heat">
+                {heat.map(track => (
+                  <HeatTile key={track.id} track={track} />
+                ))}
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium uppercase tracking-wide text-primary">Listen</p>
-                <h1 className="listen-h1 mt-1 text-foreground" data-entity="track">
-                  {featured.title}
-                </h1>
-                <div className="mt-1 flex min-w-0 items-center gap-2">
-                  <ArtistFace
-                    name={featured.artistName}
-                    sources={artistFaceSources(featured.artistPhotoUrl, songCoverCandidates(featured.cover))}
-                    size="card"
-                  />
-                  <MaybeArtistLink
-                    artistId={featured.artistId}
-                    linkable={featured.artistLinkable}
-                    className="min-w-0 truncate text-accent hover:text-ink"
-                    dataEntity="artist"
-                  >
-                    {featured.artistName}
-                  </MaybeArtistLink>
-                  <CoinBadge ticker={featured.ticker} iconSrc={featured.coinIcon} />
-                </div>
-                <FeaturedCoinMeta
-                  artistId={featured.artistId}
-                  quote={featured.coin}
-                  linkable={featured.artistLinkable}
-                />
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <FeaturedPlay featured={featured} />
-                  <Link href="/discover" className="listen-btn-ghost">
-                    Discover
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="py-10 text-center">
-              <h1 className="listen-h1">Nothing playing yet</h1>
-              <p className="mt-2 text-muted-foreground">Real tracks from Streamstar will land here.</p>
-              <Link href="/discover" className="listen-btn-primary mt-6">
-                Discover
-              </Link>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
 
-        <div>
-          <div className="mb-3 flex items-end justify-between gap-4">
-            <span className="sr-only">Heat</span>
-            <Link
-              href="/discover?sort=heat"
-              className="ml-auto min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground"
-            >
-              View all
-            </Link>
-          </div>
-          <HeatTape
-            tracks={heat.map(track => ({
-              id: track.id,
-              title: track.title,
-              artistName: track.artistName,
-              artistId: track.artistId,
-              artistPhotoUrl: track.artistPhotoUrl,
-              artistLinkable: track.artistLinkable,
-              cover: track.cover,
-              emptyInitials: track.emptyInitials,
-              coin: track.coin,
-            }))}
-          />
+          {showEmptyManagerBanner ? <LoggedInEmptyCreateBanner /> : null}
+
+          <section>
+            <SectionHead title="Just dropped" href="/discover?sort=new" action="See all" />
+            {dropped.length === 0 ? (
+              <EmptyAction message="No songs yet." href="/discover" label="Discover" />
+            ) : (
+              <div className="hh-rows">
+                {dropped.map(track => (
+                  <SongRowCard key={track.id} track={track} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <AllSongs initial={songs} hasMore={songsHasMore} />
         </div>
       </div>
-
-      {showEmptyManagerBanner ? <LoggedInEmptyCreateBanner /> : null}
-
-      <section className="mt-10">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="listen-title text-foreground">New</h2>
-            <p className="text-sm text-muted-foreground">Tracks on Streamstar right now.</p>
-          </div>
-          <Link
-            href="/discover?sort=new"
-            className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground"
-          >
-            View all
-          </Link>
-        </div>
-        {live.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border py-12">
-            <EmptyAction message="No songs yet." href="/discover" label="Discover" />
-          </div>
-        ) : (
-          <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 md:grid-cols-4 lg:grid-cols-6">
-            {live.map((track, index) => (
-              <Link
-                key={track.id}
-                href={`/songs/${track.id}`}
-                className="w-[44vw] min-h-11 flex-shrink-0 sm:w-auto"
-                style={index === live.length - 1 ? undefined : undefined}
-              >
-                <div className="relative aspect-square overflow-hidden rounded-cover">
-                  <CoverMedia
-                    cover={track.cover}
-                    title={track.title}
-                    playback="visibility"
-                    sizes="200px"
-                    emptyInitials={track.emptyInitials}
-                  />
-                </div>
-                <p className="mt-2 truncate text-sm font-medium" data-entity="track">{track.title}</p>
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <ArtistFace
-                    name={track.artistName}
-                    sources={artistFaceSources(track.artistPhotoUrl, songCoverCandidates(track.cover))}
-                    size="card"
-                  />
-                  <p className="min-w-0 truncate text-xs text-muted-foreground" data-entity="artist">
-                    {track.artistName}
-                  </p>
-                  <CoinBadge ticker={track.ticker} iconSrc={track.coinIcon} />
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

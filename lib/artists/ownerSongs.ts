@@ -1,10 +1,14 @@
 /**
  * Artist-page song visibility.
- * Fans and signed-out viewers only receive public songs.
+ * Fans and signed-out viewers only receive public songs that can play.
  * The verified owner receives every non-deleted song they own, public and private,
- * in the same newest-first order. Private rows are tagged only on that owner view.
+ * including in-progress and failed shells, in the same newest-first order.
+ * Private rows are tagged only on that owner view.
  * Expired audio stays in that order for the owner and is omitted for everyone else.
  */
+
+import type { AudioVersionRef } from '@/lib/songs/audioAvailability';
+import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 
 export interface ArtistSongVisibility {
   id?: string;
@@ -58,7 +62,8 @@ export function selectArtistPageSongs<T extends ArtistSongVisibility>(
   viewerId: string | null | undefined,
   ownerId: string,
   artistId?: string,
-  isAudioExpired?: (song: T) => boolean
+  isAudioExpired?: (song: T) => boolean,
+  versionsFor?: (song: T) => readonly AudioVersionRef[] | null
 ): T[] {
   const ownerView = isArtistOwner(viewerId, ownerId);
   const visible = songs
@@ -68,7 +73,9 @@ export function selectArtistPageSongs<T extends ArtistSongVisibility>(
       if (typeof song.ownerId === 'string' && song.ownerId !== ownerId) return false;
       if (ownerView) return song.ownerId === ownerId;
       if (song.audioReady === false) return false;
-      return song.isPublic === true;
+      if (song.isPublic !== true) return false;
+      if (!versionsFor) return true;
+      return isPubliclyPlayable(song, versionsFor(song));
     })
     .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt));
   if (!isAudioExpired || ownerView) return visible;

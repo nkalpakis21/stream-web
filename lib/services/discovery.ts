@@ -22,7 +22,12 @@ import { COLLECTIONS } from '@/lib/firebase/collections';
 import type { SongDocument, AIArtistDocument, DiscoveryQuery } from '@/types/firestore';
 import { searchArtistsByName } from '@/lib/services/artists';
 import { getArtistSongs, omitExpiredAudioSongs, unplayablePublicSongIds } from '@/lib/services/songs';
-import { takePlayablePage } from '@/lib/songs/audioAvailability';
+import {
+  SHELF_BATCH_GUARD,
+  decodeShelfCursor,
+  encodeShelfCursor,
+  walkShelfBatches,
+} from '@/lib/songs/shelfPage';
 
 /**
  * Search songs by prompt (free-text search)
@@ -135,6 +140,7 @@ async function fetchPublicSongBatch(
   cursor: string | null
 ): Promise<SongDocument[]> {
   const size = Math.max(1, batchSize);
+  const cursorId = decodeShelfCursor(cursor)?.id ?? (cursor && !cursor.includes('\n') ? cursor : null);
   try {
     let q = query(
       collection(db, COLLECTIONS.songs),
@@ -144,9 +150,9 @@ async function fetchPublicSongBatch(
       limit(size)
     );
 
-    if (cursor) {
+    if (cursorId) {
       try {
-        const cursorDoc = await getDoc(doc(db, COLLECTIONS.songs, cursor));
+        const cursorDoc = await getDoc(doc(db, COLLECTIONS.songs, cursorId));
         if (cursorDoc.exists()) {
           q = query(
             collection(db, COLLECTIONS.songs),
@@ -174,9 +180,9 @@ async function fetchPublicSongBatch(
         limit(size)
       );
 
-      if (cursor) {
+      if (cursorId) {
         try {
-          const cursorDoc = await getDoc(doc(db, COLLECTIONS.songs, cursor));
+          const cursorDoc = await getDoc(doc(db, COLLECTIONS.songs, cursorId));
           if (cursorDoc.exists()) {
             q = query(
               collection(db, COLLECTIONS.songs),
@@ -221,7 +227,7 @@ export async function getPaginatedPublicSongs(
   let cursorNow: string | null = cursor;
   let hasMore = false;
 
-  for (let round = 0; round < 4 && collected.length < limitCount; round += 1) {
+  for (let round = 0; round < SHELF_BATCH_GUARD && collected.length < limitCount; round += 1) {
     const docs = await fetchPublicSongBatch(window + 1, cursorNow);
     if (docs.length === 0) {
       hasMore = false;
@@ -231,16 +237,21 @@ export async function getPaginatedPublicSongs(
     const full = docs.length > window;
     const batch = full ? docs.slice(0, window) : docs;
     const blocked = await unplayablePublicSongIds(batch);
-    const page = takePlayablePage(
-      batch,
-      song => blocked.has(song.id),
+    const page = walkShelfBatches(
+      [batch.map(song => ({ ...song, createdAtMs: song.createdAt?.toMillis?.() ?? 0 }))],
       limitCount - collected.length,
-      full
+      song => !blocked.has(song.id)
     );
     collected.push(...page.songs);
-    hasMore = page.hasMore;
-    cursorNow = page.nextCursor;
-    if (!page.hasMore || collected.length >= limitCount || !cursorNow) break;
+    const last = batch[batch.length - 1];
+    const filled = collected.length >= limitCount;
+    cursorNow = filled
+      ? page.nextCursor
+      : last
+        ? encodeShelfCursor({ id: last.id, createdAtMs: last.createdAt?.toMillis?.() ?? 0 })
+        : null;
+    hasMore = filled ? page.hasMore || full : full;
+    if (!hasMore || filled || !cursorNow) break;
   }
 
   return {

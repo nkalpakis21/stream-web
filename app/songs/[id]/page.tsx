@@ -10,7 +10,8 @@ import {
   adminGetSongVersions,
 } from '@/lib/server/songsAdmin';
 import { verifiedViewerIdFromPage } from '@/lib/server/viewer';
-import { rejectHiddenSong } from '@/lib/songs/visibility';
+import { SongUnavailable } from '@/components/songs/SongUnavailable';
+import { fanSongPageKind, songUnavailableCopy } from '@/lib/songs/unavailable';
 import { ClearOwnerRecovery } from '@/components/states/ClearOwnerRecovery';
 import { toPlain, type Plain } from '@/lib/serialize/toPlain';
 import { VersionCards } from '@/components/songs/VersionCards';
@@ -32,7 +33,7 @@ import type { VoiceGenerationRef, VoiceVersionRef } from '@/lib/songs/voiceChang
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
 import { beatFeelFromOptions, unfinishedBeat } from '@/lib/songs/beatFirst';
 import { loadSongShareFacts } from '@/lib/server/songShareFacts';
-import { metadataFromShareFacts, sharePageGate } from '@/lib/songs/shareCard';
+import { metadataFromShareFacts } from '@/lib/songs/shareCard';
 import { SongTakesPanel } from '@/components/songs/SongTakesPanel';
 import {
   buildTakeSlots,
@@ -163,6 +164,7 @@ async function SongPageBody({
           }
           durationSeconds={song.duration ?? null}
           shareUrl={shareUrl}
+          playCount={song.playCount}
           versions={heardVersions.map(version => ({
             id: version.id,
             audioURL: version.audioURL,
@@ -276,12 +278,11 @@ export default async function SongPage({ params }: SongPageProps) {
     verifiedViewerIdFromPage(),
     adminGetSong(params.id),
   ]);
-  rejectHiddenSong(song, viewerId);
-  if (sharePageGate(song, viewerId) === 'not-found') notFound();
+  if (!song) notFound();
 
   const allVersions = await adminGetSongVersions(song.id);
-  if (!primaryVersion(song, allVersions)) {
-    notFound();
+  if (fanSongPageKind(song, viewerId, allVersions) === 'unavailable') {
+    return <SongUnavailable message={songUnavailableCopy(song, Date.now(), allVersions)} />;
   }
 
   return (

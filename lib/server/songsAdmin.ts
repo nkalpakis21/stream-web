@@ -51,13 +51,18 @@ export async function adminListOwnerArtistSongs(
   return selectArtistPageSongs(docs, ownerId, ownerId, artistId).slice(0, limitCount);
 }
 
-/** Versions for many songs. Used to tell expired audio from playable audio. */
+/**
+ * Versions for many songs. A missing key was not requested.
+ * `[]` means the read succeeded and the song has no versions.
+ * `null` means that song's read failed. Callers must keep the song.
+ */
 export async function adminListVersionsForSongs(
   songIds: readonly string[]
-): Promise<Map<string, SongVersionDocument[]>> {
+): Promise<Map<string, SongVersionDocument[] | null>> {
   const ids = [...new Set(songIds.filter(id => typeof id === 'string' && id.length > 0))];
-  const map = new Map<string, SongVersionDocument[]>();
+  const map = new Map<string, SongVersionDocument[] | null>();
   if (ids.length === 0) return map;
+  for (const id of ids) map.set(id, []);
   const versions = getAdminDb().collection(COLLECTIONS.songVersions);
   try {
     for (let i = 0; i < ids.length; i += 30) {
@@ -66,21 +71,33 @@ export async function adminListVersionsForSongs(
       for (const doc of snap.docs) {
         const data = doc.data() as SongVersionDocument;
         const songId = typeof data.songId === 'string' ? data.songId : '';
-        if (!songId) continue;
+        if (!songId || !map.has(songId)) continue;
         const list = map.get(songId) ?? [];
-        list.push(data.id ? data : { ...data, id: doc.id });
-        map.set(songId, list);
+        if (list) {
+          list.push(data.id ? data : { ...data, id: doc.id });
+          map.set(songId, list);
+        }
       }
     }
     return map;
   } catch (error) {
     console.warn('[adminListVersionsForSongs] batch read failed, reading per song', error);
-    const filled = new Map<string, SongVersionDocument[]>();
-    await Promise.all(
-      ids.map(async songId => {
-        filled.set(songId, await adminGetSongVersions(songId));
-      })
-    );
+    const filled = new Map<string, SongVersionDocument[] | null>();
+    let next = 0;
+    const workers = Array.from({ length: Math.min(5, ids.length) }, async () => {
+      while (next < ids.length) {
+        const index = next;
+        next += 1;
+        const songId = ids[index];
+        try {
+          filled.set(songId, await adminGetSongVersions(songId));
+        } catch (readError) {
+          console.warn('[adminListVersionsForSongs] version lookup failed', songId, readError);
+          filled.set(songId, null);
+        }
+      }
+    });
+    await Promise.all(workers);
     return filled;
   }
 }

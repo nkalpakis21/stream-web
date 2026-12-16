@@ -69,6 +69,32 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
     }
 
+    function blocksDoc(uid) {
+      return /databases/$(database)/documents/blocks/$(uid);
+    }
+
+    // A missing blocks doc, or a doc with no blockedUids field, is not a
+    // block. Direct chats have one other participant (the list minus the
+    // sender). Larger threads are unchanged: rules cannot walk an arbitrary
+    // participant list.
+    function otherDmParticipant(participants) {
+      return participants[0] == request.auth.uid ? participants[1] : participants[0];
+    }
+
+    function uidBlocked(ownerUid, otherUid) {
+      return exists(blocksDoc(ownerUid))
+        && otherUid in get(blocksDoc(ownerUid)).data.get('blockedUids', []);
+    }
+
+    function dmPairBlocked(conversationId) {
+      let participants = get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      return participants.size() == 2
+        && (
+          uidBlocked(request.auth.uid, otherDmParticipant(participants))
+          || uidBlocked(otherDmParticipant(participants), request.auth.uid)
+        );
+    }
+
     // Follow-up: the next mobile build drops pumpFun from the client create
     // and lets the confirm route own it. Until then, TF 15 writes the coin
     // at create, so a user can attach an arbitrary mint to their own new artist.
@@ -461,6 +487,8 @@ service cloud.firestore {
       // delete uses Admin recursiveDelete, which does.
       allow delete: if isOwner(uid);
 
+      // notificationPrefs and pushCaps live in this subcollection.
+      // The owner can read them. Clients cannot write them. Admin SDK does.
       match /private/{docId} {
         allow read: if isOwner(uid);
         allow write: if false;
@@ -647,22 +675,14 @@ service cloud.firestore {
     }
 
     match /notifications/{notificationId} {
-      allow read: if signedIn() && (
-        resource.data.userId == request.auth.uid
-        || isSongOwner(resource.data.songId)
-      );
-      // Recipients mark read. The song owner soft-deletes notifications for that song.
-      // Creating notifications is server-owned (generation complete).
-      allow update: if signedIn() && (
-        (
-          resource.data.userId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
-          && request.resource.data.read == true
-        ) || (
-          isSongOwner(resource.data.songId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt'])
-        )
-      );
+      // userId is the recipient. A song owner who is not that recipient cannot
+      // read the notice (that listed follower uids).
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      // Clients may only mark their own notice read. Admin SDK creates them.
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
       allow create, delete: if false;
     }
 
@@ -713,7 +733,8 @@ service cloud.firestore {
         && request.resource.data.content.size() > 0
         && request.resource.data.content.size() <= 5000
         && request.auth.uid in request.resource.data.readBy
-        && isConversationParticipant(request.resource.data.conversationId);
+        && isConversationParticipant(request.resource.data.conversationId)
+        && !dmPairBlocked(request.resource.data.conversationId);
       allow update: if isConversationParticipant(resource.data.conversationId) && (
         (
           request.auth.uid == resource.data.senderId
@@ -946,10 +967,72 @@ service cloud.firestore {
         );
     }
 
+    function reportIdOk(value) {
+      return value is string && value.size() > 0;
+    }
+
+    function messageDoc(messageId) {
+      return get(/databases/$(database)/documents/messages/$(messageId)).data;
+    }
+
+    // Fixed key set. Reporter must be in the thread, and the message must
+    // belong to that conversation. No note or songId.
+    function dmMessageReport() {
+      let data = request.resource.data;
+      return signedIn()
+        && data.keys().hasOnly([
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'messageId',
+          'threadId',
+          'targetOwnerId',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasAll([
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'messageId',
+          'threadId',
+          'targetOwnerId',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && data.reporterUid == request.auth.uid
+        && data.targetType == 'dm_message'
+        && reportIdOk(data.targetId)
+        && reportIdOk(data.messageId)
+        && reportIdOk(data.threadId)
+        && reportIdOk(data.targetOwnerId)
+        && data.targetId == data.messageId
+        && data.reason in [
+          'sexual',
+          'hate_harassment',
+          'violence_self_harm',
+          'child_safety',
+          'copyright_impersonation',
+          'spam_scam',
+          'other'
+        ]
+        && data.status == 'open'
+        && data.createdAt == request.time
+        && isConversationParticipant(data.threadId)
+        && exists(/databases/$(database)/documents/messages/$(data.messageId))
+        && messageDoc(data.messageId).conversationId == data.threadId
+        && data.targetOwnerId == messageDoc(data.messageId).senderId;
+    }
+
     // Clients may file a report. They cannot read or change one. Admin reads.
-    // songId is required on a comment report and forbidden on song or artist.
+    // song, artist, and comment keep their existing shape. songId is required
+    // on a comment report and forbidden on song or artist. dm_message is
+    // create-only with the same read, update, and delete denial.
     match /reports/{reportId} {
-      allow create: if signedIn()
+      allow create: if (
+        signedIn()
         && request.resource.data.keys().hasOnly([
           'reporterUid',
           'targetType',
@@ -993,7 +1076,8 @@ service cloud.firestore {
             request.resource.data.targetType != 'comment'
             && !('songId' in request.resource.data)
           )
-        );
+        )
+      ) || dmMessageReport();
       allow read, update, delete: if false;
     }
 
@@ -1013,6 +1097,45 @@ service cloud.firestore {
       match /{document=**} {
         allow read, write: if false;
       }
+    }
+
+    // Push opt-in and open metrics. POST /api/notifications/events writes
+    // these with the Admin SDK. Clients cannot read or write them.
+    match /notification_events/{eventId} {
+      allow read, write: if false;
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Home live chat. Clients read visible messages only.
+    // Sends, reports, likes, hides, and the rate doc are Admin SDK writes.
+    // likes/{uid} is readable by that user so a client can confirm its own heart.
+    match /liveChatMessages/{messageId} {
+      allow read: if resource.data.hidden == false;
+      allow create, update, delete: if false;
+
+      match /likes/{likeUid} {
+        allow read: if isOwner(likeUid);
+        allow write: if false;
+      }
+
+      match /reports/{reportUid} {
+        allow read, write: if false;
+      }
+    }
+
+    match /liveChatRate/{uid} {
+      allow read, write: if false;
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Daily cron writes the TOP THIS WEEK carousel. Public read.
+    match /home/pinned {
+      allow read: if true;
+      allow write: if false;
     }
 
     match /{document=**} {

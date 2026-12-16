@@ -4,11 +4,12 @@
  * Client Firebase Analytics records page views and CTA clicks. It cannot see
  * the MusicGPT webhook. First-time milestones use doc id `${uid}_${event}`
  * and create-if-absent. `play`, `song_shared`, `comment_posted`, `comment_reported`,
+ * the DM events, the live-chat events, `x_post`, `create_options_used`,
+ * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`,
+ * `push_opt_in`, `push_open`, and the beat-first events are a new auto-id doc each time.
  * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
- * `voice_picked`, and the beat-first events are a new auto-id doc each time.
- * `x_post`, `create_options_used`, `take_picked`, `voice_change`, `artist_picked`,
- * `voice_picked`, and the beat-first events
- * are server-only. `platform` is
+ * `voice_picked`, `push_opt_in`, `push_open`, and the beat-first events
+ * are server-only. DM and live-chat events are client-reportable. `platform` is
  * `web`, `ios`, or `unknown` (`lib/funnel/platform.ts`).
  * Anonymous share-page plays are auto-id docs with `uid: null`, `visitorId`,
  * and `source: 'share_page'`. Signed-in plays from that page set the same source.
@@ -54,18 +55,38 @@ export const REPEAT_FUNNEL_EVENTS = [
   'voice_change',
   'artist_picked',
   'voice_picked',
+  'push_opt_in',
+  'push_open',
+  'dm_thread_opened',
+  'dm_message_sent',
+  'dm_send_failed',
+  'dm_push_opened',
+  'live_chat_opened',
+  'live_chat_sent',
+  'live_chat_send_failed',
+  'live_chat_reported',
 ] as const;
 
 /**
- * Repeat events the browser may report. `comment_posted` and `comment_reported`
- * require a song id and store only that. `x_post`, `create_options_used`,
- * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, and the beat-first events stay server-only.
+ * Repeat events a signed-in client may report. `comment_posted` and
+ * `comment_reported` require a song id and store only that. DM and live-chat
+ * events take no required props. `x_post`, `create_options_used`,
+ * `take_picked`, `voice_change`, `artist_picked`, `voice_picked`, `push_opt_in`,
+ * `push_open`, and the beat-first events stay server-only.
  */
 const CLIENT_REPEAT_EVENTS = [
   'play',
   'song_shared',
   'comment_posted',
   'comment_reported',
+  'dm_thread_opened',
+  'dm_message_sent',
+  'dm_send_failed',
+  'dm_push_opened',
+  'live_chat_opened',
+  'live_chat_sent',
+  'live_chat_send_failed',
+  'live_chat_reported',
 ] as const;
 
 export const FUNNEL_EVENTS = [...FIRST_FUNNEL_EVENTS, ...REPEAT_FUNNEL_EVENTS] as const;
@@ -111,7 +132,7 @@ export const ARTIST_CREATED_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-const PROP_KEYS = ['artistId', 'songId', 'taskId'] as const;
+const PROP_KEYS = ['artistId', 'songId', 'taskId', 'conversationId', 'messageId'] as const;
 const CREATE_OPTION_TAGS = ['instrumental', 'voice', 'lyrics', 'feel', 'energy'] as const;
 const OPTIONS_PROP =
   /^(instrumental|voice|lyrics|feel|energy)(,(instrumental|voice|lyrics|feel|energy))*$/;
@@ -274,6 +295,19 @@ export function sanitizeFunnelProps(
   ) {
     out.msFromFirstBeat = props.msFromFirstBeat;
   }
+  if (typeof props.granted === 'boolean') out.granted = props.granted;
+  if (
+    props.type === 'dm' ||
+    props.type === 'follow' ||
+    props.type === 'like' ||
+    props.type === 'comment' ||
+    props.type === 'song_ready'
+  ) {
+    out.type = props.type;
+  }
+  if (typeof props.notificationId === 'string' && PROP_VALUE.test(props.notificationId.trim())) {
+    out.notificationId = props.notificationId.trim();
+  }
   return out;
 }
 
@@ -303,19 +337,34 @@ export function clientCreateFunnelError(
   return null;
 }
 
+function trimmedId(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /**
- * comment_posted and comment_reported require a song id.
- * They carry no other prop. The route drops anything else.
+ * comment_posted requires a song id.
+ * comment_reported requires a song id or an artist id. A song id wins when
+ * both are present, so an iOS song report that also sends artistId stays a
+ * song report. The route drops every other prop.
  */
 export function clientCommentFunnelError(
   event: string,
-  input: { songId?: unknown }
+  input: { songId?: unknown; artistId?: unknown }
 ): string | null {
   if (event !== 'comment_posted' && event !== 'comment_reported') return null;
-  if (typeof input.songId !== 'string' || input.songId.trim().length === 0) {
-    return 'Invalid funnel event';
-  }
-  return null;
+  if (trimmedId(input.songId)) return null;
+  if (event === 'comment_reported' && trimmedId(input.artistId)) return null;
+  return 'Invalid funnel event';
+}
+
+/** Props stored for a comment event. Song id wins over artist id. */
+export function commentEventProps(input: {
+  songId?: string | null;
+  artistId?: string | null;
+}): { songId: string } | { artistId: string } {
+  const songId = trimmedId(input.songId);
+  if (songId) return { songId };
+  return { artistId: trimmedId(input.artistId) };
 }
 
 export function shouldRecordSignedUp(creationTimeMs: number, nowMs: number): boolean {

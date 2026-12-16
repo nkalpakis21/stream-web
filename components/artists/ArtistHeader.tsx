@@ -44,9 +44,17 @@ export function ArtistHeader({
         </div>
       ) : null}
       <FollowersList artistId={artist.id} count={followerCount} />
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <FollowButton artistId={artist.id} ownerId={artist.ownerId} />
-        <MessageArtistButton artistId={artist.id} ownerId={artist.ownerId} />
+      <div className="artist-header-actions">
+        <FollowButton
+          artistId={artist.id}
+          ownerId={artist.ownerId}
+          artistName={artist.name}
+        />
+        <MessageArtistButton
+          artistId={artist.id}
+          ownerId={artist.ownerId}
+          className="artist-message"
+        />
       </div>
       {bio ? (
         <p className="mt-6 text-base leading-relaxed text-[color:var(--ink)]/80 max-w-2xl">

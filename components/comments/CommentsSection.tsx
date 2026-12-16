@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { CommentThread } from './CommentThread';
 import { CommentForm } from './CommentForm';
+import { CommentSafetyProvider, useCommentSafety } from './CommentSafety';
 import { getCommentCount, getComments } from '@/lib/services/comments';
 import type { CommentDeleteOutcome } from '@/lib/comments/live';
 import type { CommentDocument } from '@/types/firestore';
@@ -13,6 +14,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { authHref } from '@/lib/auth/returnTo';
 import { EmptyAction } from '@/components/states/EmptyAction';
+import { DELETED_ONLY_COMMENT, commentListEmptyCopy } from '@/lib/comments/emptyCopy';
 import { CommentSkeletonList } from '@/components/comments/CommentSkeleton';
 
 interface CommentsSectionProps {
@@ -28,13 +30,23 @@ type SerializedCommentDocument = Omit<CommentDocument, 'createdAt' | 'updatedAt'
 };
 
 export function CommentsSection({ targetType, targetId }: CommentsSectionProps) {
+  return (
+    <CommentSafetyProvider targetType={targetType} targetId={targetId}>
+      <CommentsSectionBody targetType={targetType} targetId={targetId} />
+    </CommentSafetyProvider>
+  );
+}
+
+function CommentsSectionBody({ targetType, targetId }: CommentsSectionProps) {
   const { user } = useAuth();
+  const safety = useCommentSafety();
   const pathname = usePathname();
   const [comments, setComments] = useState<SerializedCommentDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(0);
+  const [removedTheOnlyLiveComment, setRemovedTheOnlyLiveComment] = useState(false);
 
   const loadComments = useCallback(async (cursorParam: string | null = null) => {
     try {
@@ -80,12 +92,18 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
   }, [loadComments]);
 
   const handleCommentAdded = (newComment: SerializedCommentDocument) => {
+    setRemovedTheOnlyLiveComment(false);
     setComments(prev => [newComment, ...prev]);
     void refreshCount();
   };
 
   const handleCommentDeleted = (commentId: string, outcome: CommentDeleteOutcome) => {
     setComments(prev => {
+      const liveBefore = prev.filter(comment => !comment.deleted).length;
+      const removing = prev.find(comment => comment.id === commentId);
+      const removedOnly =
+        outcome !== 'tombstone' && liveBefore === 1 && removing != null && !removing.deleted;
+      setRemovedTheOnlyLiveComment(removedOnly);
       if (outcome === 'tombstone') {
         return prev.map(comment =>
           comment.id === commentId
@@ -102,11 +120,19 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
     setComments(prev => prev.map(c => c.id === updatedComment.id ? updatedComment : c));
   };
 
+  const visibleComments = comments.filter(comment => safety.isTopLevelVisible(comment));
+  const emptyCopy = commentListEmptyCopy({
+    liveVisible: visibleComments.length,
+    removedTheOnlyLiveComment,
+  });
+
   return (
-    <div className="mt-12 border-t border-border pt-8">
+    <div className="mt-12 border-t border-border pt-8" data-comments-section="">
       <div className="flex items-center gap-2 mb-6">
         <MessageSquare className="w-5 h-5 text-muted-foreground" />
-        <h2 className="text-2xl font-bold">Comments</h2>
+        <h2 id="comments-heading" tabIndex={-1} className="text-2xl font-bold">
+          Comments
+        </h2>
         {liveCount > 0 && (
           <span className="text-sm text-muted-foreground">({liveCount})</span>
         )}
@@ -140,6 +166,8 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
 
       {loading && comments.length === 0 ? (
         <CommentSkeletonList />
+      ) : emptyCopy === DELETED_ONLY_COMMENT ? (
+        <p className="py-8 text-sm text-muted-foreground">{DELETED_ONLY_COMMENT}</p>
       ) : comments.length === 0 ? (
         user ? (
           <div className="py-8">
@@ -149,9 +177,25 @@ export function CommentsSection({ targetType, targetId }: CommentsSectionProps) 
             />
           </div>
         ) : null
+      ) : visibleComments.length === 0 ? (
+        hasMore ? (
+          <button
+            onClick={() => loadComments(cursor)}
+            className="w-full py-3 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Load more comments...
+          </button>
+        ) : user ? (
+          <div className="py-8">
+            <EmptyAction
+              label="Write a comment"
+              onClick={() => document.getElementById('comment-composer')?.focus()}
+            />
+          </div>
+        ) : null
       ) : (
         <div className="space-y-6">
-          {comments.map(comment => (
+          {visibleComments.map(comment => (
             <CommentThread
               key={comment.id}
               comment={comment}

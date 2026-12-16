@@ -1,6 +1,6 @@
 /**
  * Browser reports for events the server cannot see on its own.
- * play and song_shared go to POST /api/funnel and are stored every time.
+ * play, song_shared, and comment_reported go to POST /api/funnel and are stored every time.
  * Artist create and look-lock go to POST /api/artists/[id]/funnel, which
  * re-reads the artist and chooses the first-time event. Neither call changes the UI.
  *
@@ -11,7 +11,12 @@ import { readOrCreateVisitorId } from '@/lib/analytics/visitorId';
 import { auth } from '@/lib/firebase/config';
 import { webPlatformHeaders } from '@/lib/funnel/platform';
 
-export type ClientFunnelEvent = 'play' | 'song_shared';
+export type ClientFunnelEvent = 'play' | 'song_shared' | 'comment_reported';
+export type LiveChatFunnelEvent =
+  | 'live_chat_opened'
+  | 'live_chat_sent'
+  | 'live_chat_send_failed'
+  | 'live_chat_reported';
 export type FunnelPlaySource = 'share_page';
 
 function logFailure(event: string, error: unknown): void {
@@ -24,6 +29,7 @@ export function reportClientFunnelEvent(
 ): void {
   try {
     const user = auth.currentUser;
+    if (event === 'comment_reported' && !props?.songId?.trim() && !props?.artistId?.trim()) return;
     const sharePlay = event === 'play' && props?.source === 'share_page' && Boolean(props.songId);
     if (!user) {
       if (!sharePlay || !props?.songId) return;
@@ -58,6 +64,32 @@ export function reportClientFunnelEvent(
             ...(props?.artistId ? { artistId: props.artistId } : {}),
             ...(sharePlay ? { source: 'share_page' as const } : {}),
           }),
+        });
+      } catch (error) {
+        logFailure(event, error);
+      }
+    })();
+  } catch (error) {
+    logFailure(event, error);
+  }
+}
+
+/** Signed-in live chat events. No props. A missing session is dropped. */
+export function reportLiveChatFunnel(event: LiveChatFunnelEvent): void {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        await fetch('/api/funnel', {
+          method: 'POST',
+          keepalive: true,
+          headers: webPlatformHeaders({
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify({ event }),
         });
       } catch (error) {
         logFailure(event, error);
