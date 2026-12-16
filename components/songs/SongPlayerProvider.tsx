@@ -10,7 +10,13 @@ import { audioUrlForPlayback } from '@/lib/songs/audioAvailability';
 import { advanceToPlayable } from '@/lib/player/skipQueue';
 import { bindPlayerPause, startPlayerAudio } from '@/lib/player/boundAudio';
 import { isSongPagePath } from '@/lib/songs/paths';
-import { armAfterToggle, createAudiblePlayCounter, shouldArmPlay, trackPlay } from '@/lib/utils/playTracking';
+import {
+  armAfterToggle,
+  blockedAfter,
+  createAudiblePlayCounter,
+  shouldArmPlay,
+  trackPlay,
+} from '@/lib/utils/playTracking';
 import type { CoverFields } from '@/lib/covers/resolve';
 
 export interface PlayerTrack extends CoverFields {
@@ -99,17 +105,19 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const onAudioPlaying = useCallback((elementSrc: string) => {
     const heard = playCounter.current.playing(elementSrc);
     if (!heard) return;
+    blockedRef.current = blockedAfter('credit');
     void trackPlay(heard.songId, { skipFunnel: isSongPagePath(pathnameRef.current || '') });
   }, []);
 
   const onAutoplayBlocked = useCallback(() => {
     playCounter.current.block();
-    blockedRef.current = true;
+    blockedRef.current = blockedAfter('blocked');
     isPlayingRef.current = false;
     setIsPlaying(false);
   }, []);
 
   const land = useCallback(async (start: number, direction: 1 | -1, ifNone: 'pause' | 'clear') => {
+    blockedRef.current = blockedAfter('start');
     const list = queueRef.current;
     const request = ++playRequest.current;
     const landed = await advanceToPlayable(list, start, direction, resolveAudio);
@@ -128,6 +136,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   }, [armPlay]);
 
   const play = useCallback((song: NowPlaying, nextQueue?: PlayerTrack[]) => {
+    blockedRef.current = blockedAfter('start');
     const list = nextQueue && nextQueue.length > 0 ? nextQueue : [song];
     const found = list.findIndex(item => sameTrack(item, song));
     const start = found >= 0 ? found : 0;

@@ -6,6 +6,9 @@
  */
 
 import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
+import { audioSrcMatches } from '@/lib/player/playAttempt';
+
+export { audioSrcMatches, resolveAudioUrl } from '@/lib/player/playAttempt';
 
 export interface PlayIncrementBody {
   playCount: 'increment';
@@ -44,19 +47,6 @@ export function createPlayCountGate(windowMs = 500) {
   };
 }
 
-/** The element's current src is the armed file, not a previous track. */
-export function audioSrcMatches(elementSrc: string, armedUrl: string): boolean {
-  const left = elementSrc.trim();
-  const right = armedUrl.trim();
-  if (!left || !right) return false;
-  if (left === right) return true;
-  try {
-    return new URL(left).href === new URL(right).href;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * What `togglePlayPause` should arm. A blocked autoplay stays blocked across
  * a pause, then the manual play arms the current song again.
@@ -83,13 +73,21 @@ export function armAfterToggle(input: {
     return {
       ended: false,
       blocked: false,
-      arm: { songId, audioUrl: input.audioUrl, force: input.ended },
+      arm: { songId, audioUrl: input.audioUrl, force: true },
     };
   }
   return { ended: false, blocked: false, arm: null };
 }
 
-/** A version chip for the track that is already playing is not a new start. */
+/**
+ * A blocked autoplay must not stick to the next song.
+ * `start` is play() or land(). `credit` is a counted playing event.
+ */
+export function blockedAfter(event: 'start' | 'credit' | 'blocked'): boolean {
+  return event === 'blocked';
+}
+
+/** Same loaded file, playing or paused, is not a new play. Ended replay uses force. */
 export function shouldArmPlay(input: {
   songId: string | undefined;
   audioUrl: string;
@@ -101,9 +99,23 @@ export function shouldArmPlay(input: {
   const id = input.songId?.trim();
   if (!id || !input.audioUrl) return false;
   if (input.force) return true;
+  const sameLoaded =
+    input.currentSongId === id && input.currentAudioUrl === input.audioUrl;
+  if (sameLoaded) return false;
+  return true;
+}
+
+/** The song-page chip for the version that is already playing does nothing. */
+export function shouldStartVersion(input: {
+  isPlaying: boolean;
+  currentSongId?: string;
+  currentAudioUrl?: string;
+  songId: string;
+  audioUrl: string;
+}): boolean {
   return !(
     input.isPlaying &&
-    input.currentSongId === id &&
+    input.currentSongId === input.songId &&
     input.currentAudioUrl === input.audioUrl
   );
 }

@@ -11,9 +11,12 @@ import {
   createPlayCountGate,
   playIncrementBody,
   shouldArmPlay,
+  shouldStartVersion,
 } from '../lib/utils/playTracking';
 import { ArtistLinePlayCount, PlayCount } from '../components/songs/PlayCount';
 import { HeatTape } from '../components/homepage/HeatTape';
+import { DiscoverSongCard } from '../components/discover/DiscoverSongCard';
+import { SongCard } from '../components/songs/SongCard';
 import { SongPlayerStaticProvider } from '../components/songs/SongPlayerProvider';
 
 describe('formatPlayCount', () => {
@@ -127,11 +130,44 @@ describe('play count request', () => {
       true
     );
   });
+
+  it('does not arm a resume of the loaded paused song, and still arms a replay after it ended', () => {
+    const url = 'https://cdn.example/song.mp3';
+    const paused = {
+      songId: 'song-1',
+      audioUrl: url,
+      isPlaying: false,
+      currentSongId: 'song-1',
+      currentAudioUrl: url,
+    };
+    assert.equal(shouldArmPlay(paused), false);
+    const counter = createAudiblePlayCounter();
+    if (shouldArmPlay(paused)) counter.arm(paused.songId, paused.audioUrl);
+    assert.equal(counter.playing(url, 3_000), null);
+
+    assert.equal(shouldArmPlay({ ...paused, force: true }), true);
+    counter.arm(paused.songId, paused.audioUrl, true);
+    assert.deepEqual(counter.playing(url, 4_000), { songId: 'song-1', audioUrl: url });
+  });
+
+  it('does not restart the version chip that is already playing', () => {
+    const url = 'https://cdn.example/version-a.mp3';
+    const current = {
+      isPlaying: true,
+      currentSongId: 'song-1',
+      currentAudioUrl: url,
+      songId: 'song-1',
+      audioUrl: url,
+    };
+    assert.equal(shouldStartVersion(current), false);
+    assert.equal(shouldStartVersion({ ...current, isPlaying: false }), true);
+    assert.equal(shouldStartVersion({ ...current, audioUrl: 'https://cdn.example/version-b.mp3' }), true);
+  });
 });
 
 describe('play count mark', () => {
   it('renders the triangle and short number, and hides zero', () => {
-    const shown = renderToStaticMarkup(createElement(PlayCount, { count: 1200, align: 'end' }));
+    const shown = renderToStaticMarkup(createElement(PlayCount, { count: 1200 }));
     assert.match(shown, /class="sr-only"/);
     assert.match(shown, /sr-only">1,200 plays</);
     assert.match(shown, /aria-hidden="true"/);
@@ -175,7 +211,7 @@ describe('play count mark', () => {
     assert.equal(/#c8f542|lime/i.test(css), false);
     assert.equal(/border-radius/.test(css), false);
     assert.match(css, /\.play-count-artist[\s\S]*flex-shrink:\s*0/);
-    assert.match(css, /\.song-listing-count[\s\S]*margin-left:\s*auto/);
+    assert.equal(css.includes('song-listing-count'), false);
   });
 });
 
@@ -261,5 +297,85 @@ describe('play entry points', () => {
     assert.equal(listen.includes('formatPlayCount'), false);
     assert.equal(studio.includes('PlayCount'), false);
     assert.equal(studio.includes('formatPlayCount'), false);
+  });
+});
+
+function listingSong(playCount: number) {
+  return {
+    id: 'song-1',
+    ownerId: 'owner',
+    artistId: 'artist-1',
+    artistVersionId: 'ver',
+    title: 'Night Bus',
+    isPublic: true,
+    createdAt: { toMillis: () => 0 },
+    updatedAt: { toMillis: () => 0 },
+    deletedAt: null,
+    currentVersionId: 'ver',
+    parentSongId: null,
+    collaborationType: null,
+    albumCoverPath: null,
+    albumCoverThumbnail: null,
+    coverPosterUrl: null,
+    coverVideoUrl: null,
+    coverMotionStatus: null,
+    playCount,
+  };
+}
+
+function renderCard(element: ReturnType<typeof createElement>): string {
+  return renderToStaticMarkup(createElement(SongPlayerStaticProvider, null, element));
+}
+
+describe('song card play counts', () => {
+  const longName = 'Kettle and the Very Long Orchestra Name';
+
+  it('shows the count beside the artist name on Discover', () => {
+    const html = renderCard(
+      createElement(DiscoverSongCard, {
+        song: listingSong(1200) as never,
+        artistName: longName,
+      })
+    );
+    assert.match(html, /min-w-0 shrink truncate/);
+    assert.match(html, new RegExp(longName));
+    assert.match(html, /play-count-sep/);
+    assert.match(html, /1\.2K/);
+  });
+
+  it('shows the Discover count with no separator when the artist name is missing', () => {
+    const html = renderCard(
+      createElement(DiscoverSongCard, {
+        song: listingSong(842) as never,
+      })
+    );
+    assert.match(html, /842/);
+    assert.match(html, /sr-only">842 plays</);
+    assert.equal(html.includes('play-count-sep'), false);
+  });
+
+  it('shows the count beside the artist name on a song card', () => {
+    const html = renderCard(
+      createElement(SongCard, {
+        song: listingSong(1200) as never,
+        artistName: longName,
+      })
+    );
+    assert.match(html, /min-w-0 shrink truncate/);
+    assert.match(html, new RegExp(longName));
+    assert.match(html, /play-count-sep/);
+    assert.match(html, /1\.2K/);
+  });
+
+  it('shows the song card count with no separator when the artist name is missing', () => {
+    const html = renderCard(
+      createElement(SongCard, {
+        song: listingSong(842) as never,
+      })
+    );
+    assert.match(html, /842/);
+    assert.match(html, /sr-only">842 plays</);
+    assert.equal(html.includes('play-count-sep'), false);
+    assert.equal(html.includes('·'), false);
   });
 });

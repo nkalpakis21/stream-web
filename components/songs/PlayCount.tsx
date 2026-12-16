@@ -19,12 +19,9 @@ function PlayGlyph() {
 export function PlayCount({
   count,
   variant = 'mark',
-  align,
 }: {
   count?: number | null;
   variant?: 'mark' | 'sentence';
-  /** Listing rows pin the count to the trailing edge. */
-  align?: 'end';
 }) {
   const text = formatPlayCount(count);
   const sentence = typeof count === 'number' ? playCountSentence(count) : null;
@@ -45,21 +42,29 @@ export function PlayCount({
     );
   }
   return (
-    <span className={align === 'end' ? 'play-count song-listing-count' : 'play-count'}>
+    <span className="play-count">
       <span className="sr-only">{spoken}</span>
       {visible}
     </span>
   );
 }
 
-/** Artist line: "Name · ▶ 1.2K". The group never shrinks. */
-export function ArtistLinePlayCount({ count }: { count?: number | null }) {
+/** Artist line: "Name · ▶ 1.2K". Omit the dot when there is no name. */
+export function ArtistLinePlayCount({
+  count,
+  separator = true,
+}: {
+  count?: number | null;
+  separator?: boolean;
+}) {
   if (formatPlayCount(count) == null) return null;
   return (
     <span className="play-count-artist">
-      <span className="play-count-sep" aria-hidden>
-        ·
-      </span>
+      {separator ? (
+        <span className="play-count-sep" aria-hidden>
+          ·
+        </span>
+      ) : null}
       <PlayCount count={count} />
     </span>
   );

@@ -1,3 +1,28 @@
+/** Resolve a player URL, including a stub path, against the page. */
+export function resolveAudioUrl(value: string, baseHref?: string): string {
+  const raw = value.trim();
+  if (!raw) return '';
+  const base =
+    baseHref ??
+    (typeof window !== 'undefined' && window.location?.href
+      ? window.location.href
+      : 'http://localhost/');
+  try {
+    return new URL(raw, base).href;
+  } catch {
+    return raw;
+  }
+}
+
+/** The element's current src is the armed file, not a previous track. */
+export function audioSrcMatches(elementSrc: string, armedUrl: string, baseHref?: string): boolean {
+  const left = elementSrc.trim();
+  const right = armedUrl.trim();
+  if (!left || !right) return false;
+  if (left === right) return true;
+  return resolveAudioUrl(left, baseHref) === resolveAudioUrl(right, baseHref);
+}
+
 /** play() rejected because a newer load replaced this one. That is not a block. */
 export function isPlayAbortError(error: unknown): boolean {
   return Boolean(error) && typeof error === 'object' && (error as { name?: string }).name === 'AbortError';

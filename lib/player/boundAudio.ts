@@ -3,7 +3,7 @@
  * in the same turn. Waiting on a network read drops the user gesture.
  */
 
-import { isPlayAbortError } from '@/lib/player/playAttempt';
+import { audioSrcMatches, isPlayAbortError } from '@/lib/player/playAttempt';
 
 let boundAudio: HTMLAudioElement | null = null;
 let boundPause: (() => void) | null = null;
@@ -26,7 +26,8 @@ export function startPlayerAudio(url: string): Promise<void> {
   const audio = boundAudio;
   if (!audio || !url) return Promise.resolve();
   try {
-    if (audio.getAttribute('src') !== url) audio.src = url;
+    const current = audio.getAttribute('src') || '';
+    if (!audioSrcMatches(current, url)) audio.src = url;
     const pending = audio.play();
     if (pending && typeof pending.then === 'function') {
       return pending.then(

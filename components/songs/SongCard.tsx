@@ -32,6 +32,7 @@ import {
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
 import type { ComponentType } from 'react';
 import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
+import { formatPlayCount } from '@/lib/format/playCount';
 import { PrivateSongTag } from '@/components/songs/PrivateSongTag';
 import { UnavailableAudioRow } from '@/components/songs/UnavailableAudioRow';
 import { SWITCH_TAKE_LABEL, seedHasTwoTakes } from '@/lib/songs/takes';
@@ -112,6 +113,7 @@ export function SongCard({
   const isCompact = size === 'compact';
   const showTicker = Boolean(ticker?.trim());
   const name = artist?.name || artistName;
+  const showPlayCount = formatPlayCount(shown.playCount) != null;
   const linkable = artist?.isPublic === true;
   const photoUrl = artist?.photoUrl ?? null;
   const showPrivate = songShowsPrivateTag(shown, ownerCatalog);
@@ -214,7 +216,7 @@ export function SongCard({
           {showPrivate ? <PrivateSongTag /> : null}
         </div>
         {beatReady ? <BeatReadyTag songId={shown.id} /> : null}
-        {name || showTicker ? (
+        {name || showTicker || showPlayCount ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             {name ? (
               <>
@@ -232,9 +234,9 @@ export function SongCard({
                 >
                   {name}
                 </MaybeArtistLink>
-                <ArtistLinePlayCount count={shown.playCount} />
               </>
             ) : null}
+            <ArtistLinePlayCount count={shown.playCount} separator={Boolean(name)} />
             <CoinBadge ticker={ticker} iconSrc={coinIcon} />
           </div>
         ) : null}
