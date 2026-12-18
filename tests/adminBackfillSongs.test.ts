@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
 import {
   BACKFILL_PAUSE_MS,
@@ -322,7 +322,7 @@ describe('admin backfill songs', () => {
       assert.equal(result.songs[0]?.taskId, 'task-backfill');
       assert.equal(prepares.length, 1);
       assert.equal(prepares[0]?.fields.publicOnReady, true);
-      assert.equal(String(prepares[0]?.fields.deletedAt), String(FieldValue.delete()));
+      assert.equal(prepares[0]?.fields.deletedAt, null);
       assert.equal(music.length, 1);
       assert.equal(music[0]?.prompt.includes('a rainy chorus'), true);
       assert.match(music[0]?.webhook_url ?? '', /\/api\/webhooks\/musicgpt\?token=/);

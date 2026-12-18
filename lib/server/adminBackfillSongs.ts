@@ -164,10 +164,14 @@ export function songHasAudio(song: { audioReady?: unknown; audioURL?: unknown })
   return typeof song.audioURL === 'string' && song.audioURL.trim().length > 0;
 }
 
-/** Clears the soft-delete and the failed flag before MusicGPT accepts the new job. */
+/**
+ * Clears the soft-delete and the failed flag before MusicGPT accepts the new job.
+ * deletedAt must be null, not removed: public and Discover queries match
+ * where('deletedAt', '==', null) and skip documents that lack the field.
+ */
 export function songRestoreFields(publishPublicly: boolean): Record<string, unknown> {
   return {
-    deletedAt: FieldValue.delete(),
+    deletedAt: null,
     publicOnReady: publishPublicly,
     generationStatus: FieldValue.delete(),
     updatedAt: FieldValue.serverTimestamp(),
