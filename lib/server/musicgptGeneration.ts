@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Timestamp } from 'firebase-admin/firestore';
 import {
   buildMusicGPTStyleFromArtistContext,
   createMusicGPTSong,
@@ -14,6 +15,8 @@ import {
 import type { AIGenerationRequest } from '@/lib/ai/types';
 import { errorResponse, HttpError, requireUser } from '@/lib/api/requireAuth';
 import { adminGetArtist } from '@/lib/server/artistsAdmin';
+import { getAdminDb } from '@/lib/firebase/admin';
+import { COLLECTIONS } from '@/lib/firebase/collections';
 import {
   adminGetSong,
   adminMarkSongGenerationFailed,
@@ -26,7 +29,7 @@ import {
   musicGptTaskLogId,
   saveMusicGptTaskBinding,
 } from '@/lib/server/musicgptTaskBinding';
-import type { AIArtistDocument, SongDocument } from '@/types/firestore';
+import type { AIArtistDocument, GenerationDocument, SongDocument } from '@/types/firestore';
 import {
   musicGptGenerationCallback,
   musicGptWebhookUrlForLog,
@@ -49,6 +52,9 @@ export type MusicGptGenerationDeps = {
   saveCreateOptions?: typeof adminSaveSongCreateOptions;
   getArtist?: (artistId: string) => Promise<AIArtistDocument | null>;
   saveVoiceSlug?: (songId: string, voiceSlug: string) => Promise<void>;
+  /** Server generations doc. Tests inject this. Production uses the Admin SDK. */
+  writeGeneration?: (input: ServerGenerationWrite) => Promise<void>;
+  noteAccepted?: (songId: string) => Promise<void>;
 };
 
 let depsForTests: MusicGptGenerationDeps | null = null;
@@ -83,72 +89,111 @@ export function readOptionalSongId(
  * Start a MusicGPT generation and record musicgptTasks/{taskId} before the
  * task id is returned to the client.
  */
-export async function postMusicGptGeneration(request: NextRequest): Promise<NextResponse> {
+export type ServerGenerationWrite = {
+  ownerId: string;
+  songId: string;
+  artistVersionId: string;
+  prompt: string;
+  taskId: string;
+  conversionIds: string[];
+  metadata: Record<string, unknown>;
+};
+
+/**
+ * The interactive route leaves this document to the client.
+ * A server backfill has no client, and the webhook only updates a generation
+ * whose providerTaskId matches the MusicGPT task.
+ */
+export async function writeServerMusicGptGeneration(input: ServerGenerationWrite): Promise<void> {
+  const ref = getAdminDb().collection(COLLECTIONS.generations).doc();
+  const generation: GenerationDocument = {
+    id: ref.id,
+    ownerId: input.ownerId,
+    songId: input.songId,
+    artistVersionId: input.artistVersionId,
+    songVersionId: null,
+    prompt: { structured: {}, freeText: input.prompt },
+    parameters: { quality: 'medium' },
+    provider: 'musicgpt',
+    status: 'pending',
+    providerTaskId: input.taskId,
+    providerConversionIds: input.conversionIds,
+    providerProcessedConversions: [],
+    output: { audioURL: null, stems: null, metadata: input.metadata },
+    error: null,
+    createdAt: Timestamp.now() as unknown as GenerationDocument['createdAt'],
+    completedAt: null,
+    contentHash: null,
+  };
+  await ref.set(generation);
+}
+
+export type OwnedMusicGptInput = {
+  /** Song owner. The interactive route passes the verified Firebase uid. */
+  ownerId: string;
+  prompt?: string;
+  lyrics?: string;
+  artistContext?: AIGenerationRequest['artistContext'];
+  artistId?: string;
+  /** Already checked against the artist the caller is allowed to use. */
+  artistVoiceSlug?: string | null;
+  songId: string | null;
+  songTitle?: string;
+  createOptionsRaw?: unknown;
+  platform: 'web' | 'ios' | 'unknown';
+  recordGeneration?: boolean;
+  artistVersionId?: string | null;
+};
+
+export type OwnedMusicGptResult =
+  | { ok: true; stillGenerating: true }
+  | { ok: true; taskId: string; conversionIds: string[]; raw: unknown }
+  | { ok: false; status: number; error: string };
+
+function ownedMusicGptResponse(result: OwnedMusicGptResult): NextResponse {
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+  if (!('taskId' in result)) {
+    return NextResponse.json({ stillGenerating: true });
+  }
+  return NextResponse.json({
+    taskId: result.taskId,
+    conversionIds: result.conversionIds,
+    raw: result.raw,
+  });
+}
+
+/**
+ * MusicGPT create used by the public route and the admin backfill.
+ * The backfill skips only the Firebase ID token check and passes song.ownerId.
+ * Prompt, style, voice, webhook URL, task binding, and the accept mark live here.
+ */
+export async function startOwnedMusicGptGeneration(
+  input: OwnedMusicGptInput,
+  deps: MusicGptGenerationDeps = generationDeps()
+): Promise<OwnedMusicGptResult> {
   let failureSong: { id: string; prompt: string; lyrics?: string } | null = null;
   try {
-    // Fail before auth or MusicGPT. A generation with no callback hangs, and
-    // the request Host is not a safe base for a URL that carries the token.
     const callback = musicGptGenerationCallback();
     if (!callback.ok) {
-      return NextResponse.json({ error: callback.error }, { status: callback.status });
+      return { ok: false, status: callback.status, error: callback.error };
     }
 
-    const deps = generationDeps();
-    const userId = await requireUser(request, { verifyToken: deps.verifyToken });
-    const body = await request.json();
-    const { prompt, lyrics, artistContext, artistId, songId: songIdRaw, createOptions: createOptionsRaw } =
-      body as {
-        prompt?: string;
-        lyrics?: string;
-        artistContext?: AIGenerationRequest['artistContext'];
-        artistId?: string;
-        songId?: unknown;
-        createOptions?: unknown;
-      };
+    const prompt = typeof input.prompt === 'string' ? input.prompt : '';
     const resolved = resolveCreateRequest({
-      musicStyle: buildMusicGPTStyleFromArtistContext(artistContext).music_style,
-      options: parseCreateOptions(createOptionsRaw),
-      lyrics: typeof lyrics === 'string' ? lyrics : undefined,
-      defaults: artistDefaults(styleInputFromArtistContext(artistContext)),
+      musicStyle: buildMusicGPTStyleFromArtistContext(input.artistContext).music_style,
+      options: parseCreateOptions(input.createOptionsRaw),
+      lyrics: input.lyrics,
+      defaults: artistDefaults(styleInputFromArtistContext(input.artistContext)),
     });
-
-    let artistVoiceSlug: string | null = null;
-    if (typeof artistId === 'string' && artistId.trim()) {
-      const artist = await (deps.getArtist ?? adminGetArtist)(artistId.trim());
-      if (!artist) {
-        return NextResponse.json({ error: 'Artist not found' }, { status: 404 });
-      }
-      if (artist.ownerId !== userId) {
-        return NextResponse.json(
-          { error: 'Only the owner can generate for this artist' },
-          { status: 403 }
-        );
-      }
-      artistVoiceSlug = isVoiceSlug(artist.voiceSlug) ? artist.voiceSlug : null;
-    }
-
-    const songIdResult = readOptionalSongId(songIdRaw);
-    if (!songIdResult.ok) {
-      return NextResponse.json({ error: songIdResult.error }, { status: 400 });
-    }
-    let songId = songIdResult.songId;
-    let songTitle: string | undefined;
-    if (songId) {
-      const song = await (deps.getSong ?? adminGetSong)(songId);
-      if (!song) {
-        return NextResponse.json({ error: 'Song not found' }, { status: 404 });
-      }
-      if (song.ownerId !== userId) {
-        return NextResponse.json(
-          { error: 'Only the owner can generate for this song' },
-          { status: 403 }
-        );
-      }
-      songTitle = song.title;
-    }
+    const songId = input.songId;
+    const songTitle = input.songTitle;
+    const artistVoiceSlug = input.artistVoiceSlug ?? null;
+    const userId = input.ownerId;
 
     if (!prompt) {
-      return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
+      return { ok: false, status: 400, error: 'Prompt is required' };
     }
     assertNoObjectionableContent(prompt, resolved.lyrics, songTitle);
     if (VOICE_FEATURE_CREDIT !== 0) {
@@ -165,7 +210,7 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
         if (message === 'Voice is not ready' || message === 'Locked prompt is missing' || message === 'Unknown voice') {
-          return NextResponse.json({ error: "Couldn't use that voice." }, { status: 409 });
+          return { ok: false, status: 409, error: "Couldn't use that voice." };
         }
         throw error;
       }
@@ -191,7 +236,7 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         if (!message.includes('Firebase Admin') && !message.includes('not initialized')) throw error;
       }
       if (gate === 'still_generating') {
-        return NextResponse.json({ stillGenerating: true });
+        return { ok: true, stillGenerating: true };
       }
       const current = await (deps.getSong ?? adminGetSong)(songId);
       const createdAtMs =
@@ -232,7 +277,6 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
       webhook_url: webhookUrl,
     });
 
-    // Extract task_id and conversion_ids from MusicGPT response
     const taskId =
       (response.task_id as string | undefined) ||
       (response.taskId as string | undefined) ||
@@ -248,8 +292,9 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
 
     const apiVersion = musicGptApiVersion();
     const creditEstimate = readMusicGptCreditEstimate(response);
-    const platform = platformFromRequest(request);
-    const trimmedArtistId = typeof artistId === 'string' ? artistId.trim() : '';
+    const platform = input.platform;
+    const trimmedArtistId = typeof input.artistId === 'string' ? input.artistId.trim() : '';
+    const raw = redactForLog(response, musicGptWebhookSecret());
 
     try {
       await (deps.saveTaskBinding ?? saveMusicGptTaskBinding)({
@@ -267,9 +312,25 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
       throw bindingError;
     }
 
+    if (input.recordGeneration && songId) {
+      const metadata =
+        raw && typeof raw === 'object' && !Array.isArray(raw)
+          ? { ...(raw as Record<string, unknown>), conversionIds }
+          : { conversionIds };
+      await (deps.writeGeneration ?? writeServerMusicGptGeneration)({
+        ownerId: userId,
+        songId,
+        artistVersionId: input.artistVersionId ?? '',
+        prompt,
+        taskId,
+        conversionIds,
+        metadata,
+      });
+    }
+
     if (songId) {
       try {
-        await adminNoteSongGenerationAccepted(songId);
+        await (deps.noteAccepted ?? adminNoteSongGenerationAccepted)(songId);
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
         if (!message.includes('Firebase Admin') && !message.includes('not initialized')) {
@@ -342,11 +403,7 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
       );
     }
 
-    return NextResponse.json({
-      taskId,
-      conversionIds,
-      raw: redactForLog(response, musicGptWebhookSecret()),
-    });
+    return { ok: true, taskId, conversionIds, raw };
   } catch (error) {
     if (!(error instanceof HttpError) && failureSong) {
       try {
@@ -361,7 +418,9 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         }
       }
     }
-    if (error instanceof HttpError) return errorResponse(error);
+    if (error instanceof HttpError) {
+      return { ok: false, status: error.status, error: error.message };
+    }
     const secret = musicGptWebhookSecret();
     const errorMessage = redactSecrets(
       error instanceof Error ? error.message : 'MusicGPT request failed',
@@ -375,11 +434,91 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
           ? redactSecrets(error.stack, secret)
           : undefined,
     });
-    return NextResponse.json(
+    return { ok: false, status: 500, error: errorMessage };
+  }
+}
+
+export async function postMusicGptGeneration(request: NextRequest): Promise<NextResponse> {
+  try {
+    // Fail before auth or MusicGPT. A generation with no callback hangs, and
+    // the request Host is not a safe base for a URL that carries the token.
+    const callback = musicGptGenerationCallback();
+    if (!callback.ok) {
+      return NextResponse.json({ error: callback.error }, { status: callback.status });
+    }
+
+    const deps = generationDeps();
+    const userId = await requireUser(request, { verifyToken: deps.verifyToken });
+    const body = await request.json();
+    const { prompt, lyrics, artistContext, artistId, songId: songIdRaw, createOptions: createOptionsRaw } =
+      body as {
+        prompt?: string;
+        lyrics?: string;
+        artistContext?: AIGenerationRequest['artistContext'];
+        artistId?: string;
+        songId?: unknown;
+        createOptions?: unknown;
+      };
+
+    let artistVoiceSlug: string | null = null;
+    if (typeof artistId === 'string' && artistId.trim()) {
+      const artist = await (deps.getArtist ?? adminGetArtist)(artistId.trim());
+      if (!artist) {
+        return NextResponse.json({ error: 'Artist not found' }, { status: 404 });
+      }
+      if (artist.ownerId !== userId) {
+        return NextResponse.json(
+          { error: 'Only the owner can generate for this artist' },
+          { status: 403 }
+        );
+      }
+      artistVoiceSlug = isVoiceSlug(artist.voiceSlug) ? artist.voiceSlug : null;
+    }
+
+    const songIdResult = readOptionalSongId(songIdRaw);
+    if (!songIdResult.ok) {
+      return NextResponse.json({ error: songIdResult.error }, { status: 400 });
+    }
+    const songId = songIdResult.songId;
+    let songTitle: string | undefined;
+    if (songId) {
+      const song = await (deps.getSong ?? adminGetSong)(songId);
+      if (!song) {
+        return NextResponse.json({ error: 'Song not found' }, { status: 404 });
+      }
+      if (song.ownerId !== userId) {
+        return NextResponse.json(
+          { error: 'Only the owner can generate for this song' },
+          { status: 403 }
+        );
+      }
+      songTitle = song.title;
+    }
+
+    const result = await startOwnedMusicGptGeneration(
       {
-        error: errorMessage,
+        ownerId: userId,
+        prompt,
+        lyrics: typeof lyrics === 'string' ? lyrics : undefined,
+        artistContext,
+        artistId: typeof artistId === 'string' ? artistId : undefined,
+        artistVoiceSlug,
+        songId,
+        songTitle,
+        createOptionsRaw,
+        platform: platformFromRequest(request),
       },
-      { status: 500 }
+      deps
     );
+    return ownedMusicGptResponse(result);
+  } catch (error) {
+    if (error instanceof HttpError) return errorResponse(error);
+    const secret = musicGptWebhookSecret();
+    const errorMessage = redactSecrets(
+      error instanceof Error ? error.message : 'MusicGPT request failed',
+      secret
+    );
+    console.error('[MusicGPT API Route] Error:', redactForLog(error, secret));
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
