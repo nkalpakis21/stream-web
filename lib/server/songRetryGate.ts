@@ -25,7 +25,8 @@ function docStatus(generation: GenerationDocument | undefined): GenerationRunSta
  * Before a paid MusicGPT create for an existing song.
  * Pending, processing, and completed tasks are left alone.
  * A confirmed failure can be resubmitted on the same song.
- * No task at all can be resubmitted only after the 60-minute hard cap.
+ * No generation doc and no generationAttemptAt is a first submit: always start.
+ * An accept with no generation doc yet waits out the 60-minute hard cap.
  */
 export async function gateSongGenerationRetry(
   songId: string,
@@ -49,11 +50,15 @@ export async function gateSongGenerationRetry(
 
   const createdAtMs =
     song.createdAt && typeof song.createdAt.toMillis === 'function' ? song.createdAt.toMillis() : 0;
+  const attempt = song.generationAttemptAt;
+  const acceptedAtMs =
+    attempt && typeof attempt.toMillis === 'function' ? attempt.toMillis() : null;
 
   return decideSongRetry({
     nowMs: deps.nowMs ?? Date.now(),
     createdAtMs,
     generationStatus: docStatus(latest),
     providerStatus: taskId ? providerStatus : null,
+    acceptedAtMs,
   });
 }

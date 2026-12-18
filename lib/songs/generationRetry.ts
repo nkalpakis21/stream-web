@@ -1,8 +1,12 @@
 /**
  * Retry of a shell that is still waiting on MusicGPT.
  * A pending or processing task must not start a second paid job.
- * Resubmit only when the task is confirmed failed, or there is no task
- * and the song is older than GENERATION_RETRY_HARD_CAP_MS.
+ * A song with no generation doc and no accepted attempt is a first submit
+ * and always proceeds. MusicGPT writes generationAttemptAt only after it
+ * accepts a job, so that field is what separates "never started" from
+ * "accepted, generation doc not here yet".
+ * Resubmit a confirmed failure immediately. Resubmit a missing task only
+ * after GENERATION_RETRY_HARD_CAP_MS from that accept time.
  */
 
 export const GENERATION_RETRY_HARD_CAP_MS = 60 * 60 * 1000;
@@ -44,11 +48,17 @@ export function readMusicGptRunStatus(
 
 export function decideSongRetry(input: {
   nowMs: number;
+  /** Song create time. The missing-task cap uses acceptedAtMs, not this. */
   createdAtMs: number;
   /** Our generation doc. `missing` when this song has no generation yet. */
   generationStatus: GenerationRunStatus;
   /** MusicGPT byId. Null when we could not ask, or the task id is absent. */
   providerStatus: GenerationRunStatus | null;
+  /**
+   * song.generationAttemptAt. Null when MusicGPT has never accepted a job
+   * for this song. A young song with no generation doc is then a first submit.
+   */
+  acceptedAtMs?: number | null;
 }): SongRetryDecision {
   const provider = input.providerStatus;
   const status =
@@ -58,6 +68,8 @@ export function decideSongRetry(input: {
     return 'still_generating';
   }
   if (status === 'failed') return 'resubmit';
-  if (input.nowMs - input.createdAtMs >= GENERATION_RETRY_HARD_CAP_MS) return 'resubmit';
+  const acceptedAt = input.acceptedAtMs;
+  if (acceptedAt == null || !Number.isFinite(acceptedAt)) return 'resubmit';
+  if (input.nowMs - acceptedAt >= GENERATION_RETRY_HARD_CAP_MS) return 'resubmit';
   return 'still_generating';
 }

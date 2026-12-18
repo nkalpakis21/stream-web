@@ -13,7 +13,7 @@ import {
 } from '../lib/songs/generationRetry';
 import type { GenerationDocument, SongDocument } from '../types/firestore';
 
-function shell(createdAtMs: number): SongDocument {
+function shell(createdAtMs: number, extra: Partial<SongDocument> = {}): SongDocument {
   const createdAt = Timestamp.fromMillis(createdAtMs);
   return {
     id: 'song-1',
@@ -31,6 +31,7 @@ function shell(createdAtMs: number): SongDocument {
     collaborationType: null,
     albumCoverPath: null,
     albumCoverThumbnail: null,
+    ...extra,
   };
 }
 
@@ -79,7 +80,7 @@ describe('song retry gate', () => {
     );
   });
 
-  it('resubmits a confirmed failure, and a missing task only after 60 minutes', () => {
+  it('resubmits a confirmed failure, a first submit, and a missing task after 60 minutes', () => {
     assert.equal(
       decideSongRetry({
         nowMs: now,
@@ -92,18 +93,30 @@ describe('song retry gate', () => {
     assert.equal(
       decideSongRetry({
         nowMs: now,
-        createdAtMs: now - GENERATION_RETRY_HARD_CAP_MS + 1,
+        createdAtMs: now - 5_000,
         generationStatus: 'missing',
         providerStatus: null,
+        acceptedAtMs: null,
+      }),
+      'resubmit'
+    );
+    assert.equal(
+      decideSongRetry({
+        nowMs: now,
+        createdAtMs: now - 5_000,
+        generationStatus: 'missing',
+        providerStatus: null,
+        acceptedAtMs: now - GENERATION_RETRY_HARD_CAP_MS + 1,
       }),
       'still_generating'
     );
     assert.equal(
       decideSongRetry({
         nowMs: now,
-        createdAtMs: now - GENERATION_RETRY_HARD_CAP_MS,
+        createdAtMs: now - 5_000,
         generationStatus: 'missing',
         providerStatus: null,
+        acceptedAtMs: now - GENERATION_RETRY_HARD_CAP_MS,
       }),
       'resubmit'
     );
@@ -123,6 +136,33 @@ describe('song retry gate', () => {
     });
     assert.equal(decision, 'still_generating');
     assert.equal(statusReads, 1);
+  });
+
+  it('starts a brand-new song that has never been accepted', async () => {
+    let statusReads = 0;
+    const decision = await gateSongGenerationRetry('song-1', {
+      nowMs: now,
+      getSong: async () => shell(now - 5_000),
+      listGenerations: async () => [],
+      readProviderStatus: async () => {
+        statusReads += 1;
+        return 'pending';
+      },
+    });
+    assert.equal(decision, 'resubmit');
+    assert.equal(statusReads, 0);
+  });
+
+  it('holds an accepted song whose generation doc has not landed yet', async () => {
+    const decision = await gateSongGenerationRetry('song-1', {
+      nowMs: now,
+      getSong: async () =>
+        shell(now - 5_000, {
+          generationAttemptAt: Timestamp.fromMillis(now - 60_000) as SongDocument['generationAttemptAt'],
+        }),
+      listGenerations: async () => [],
+    });
+    assert.equal(decision, 'still_generating');
   });
 });
 
@@ -168,6 +208,83 @@ describe('POST /api/generations/musicgpt retry gate', () => {
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.stillGenerating, true);
+    assert.equal(musicCalls, 0);
+  });
+
+  function request(body: Record<string, unknown>) {
+    return new NextRequest('https://configured.example/api/generations/musicgpt', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer good-token',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('starts MusicGPT for a brand-new song that has no generation doc', async () => {
+    setEnv('WEBHOOK_BASE_URL', 'https://configured.example');
+    setEnv('MUSICGPT_WEBHOOK_SECRET', 'webhook-secret');
+    let musicCalls = 0;
+    const fresh = shell(Date.now() - 5_000);
+    setMusicGptGenerationDepsForTests({
+      verifyToken: async () => ({ uid: 'owner' }),
+      getSong: async () => fresh,
+      gateRetry: (songId) =>
+        gateSongGenerationRetry(songId, {
+          nowMs: Date.now(),
+          getSong: async () => fresh,
+          listGenerations: async () => [],
+        }),
+      createMusic: async () => {
+        musicCalls += 1;
+        return { task_id: 'task-first', conversion_id_1: 'c1' };
+      },
+      saveTaskBinding: async () => undefined,
+    });
+    const response = await postMusicGptGeneration(
+      request({ prompt: 'a rainy chorus', songId: 'song-1' })
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.taskId, 'task-first');
+    assert.equal(body.stillGenerating, undefined);
+    assert.equal(musicCalls, 1);
+  });
+
+  it('does not call MusicGPT while a pending generation is active', async () => {
+    setEnv('WEBHOOK_BASE_URL', 'https://configured.example');
+    setEnv('MUSICGPT_WEBHOOK_SECRET', 'webhook-secret');
+    let musicCalls = 0;
+    const live = shell(Date.now() - 20 * 60 * 1000);
+    setMusicGptGenerationDepsForTests({
+      verifyToken: async () => ({ uid: 'owner' }),
+      getSong: async () => live,
+      gateRetry: (songId) =>
+        gateSongGenerationRetry(songId, {
+          nowMs: Date.now(),
+          getSong: async () => live,
+          listGenerations: async () => [generation('processing', 'task-live')],
+          readProviderStatus: async (taskId) => {
+            assert.equal(taskId, 'task-live');
+            return 'processing';
+          },
+        }),
+      createMusic: async () => {
+        musicCalls += 1;
+        throw new Error('should not start a second paid generation');
+      },
+      saveTaskBinding: async () => {
+        throw new Error('binding should not be written');
+      },
+    });
+    const response = await postMusicGptGeneration(
+      request({ prompt: 'a rainy chorus', songId: 'song-1' })
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.stillGenerating, true);
+    assert.equal(body.taskId, undefined);
     assert.equal(musicCalls, 0);
   });
 });
