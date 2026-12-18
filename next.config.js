@@ -59,6 +59,11 @@ const nextConfig = {
       'v3.fal.media',
     ],
     remotePatterns: [
+      { protocol: 'https', hostname: 'firebasestorage.googleapis.com' },
+      { protocol: 'https', hostname: 'storage.googleapis.com' },
+      { protocol: 'https', hostname: 'lalals.s3.amazonaws.com' },
+      { protocol: 'https', hostname: 'lalals.s3.us-east-1.amazonaws.com' },
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
       { protocol: 'https', hostname: 'fal.media' },
       { protocol: 'https', hostname: '*.fal.media' },
     ],

@@ -38,7 +38,8 @@ import type {
   AIArtistDocument,
 } from '@/types/firestore';
 import { getArtist } from './artists';
-import { isListedOnPublicShelf, type CatalogSongRef } from '@/lib/songs/catalogAudio';
+import { type CatalogSongRef } from '@/lib/songs/catalogAudio';
+import { blockSilentSongs, shelfVersionIds } from '@/lib/services/shelfVersionsPlan';
 import { SHELF_BATCH_GUARD } from '@/lib/songs/shelfPage';
 import {
   commitIdempotentSongCreate,
@@ -448,49 +449,46 @@ async function takePlayablePublic(
  * A failed version read keeps any other song.
  * Expired audio and confirmed silence are skipped. Order is not used here.
  */
-const VERSION_READ_CONCURRENCY = 5;
+/** Firestore `in` queries accept at most 30 values. No composite index. */
+export const SHELF_VERSION_IN_LIMIT = 30;
 
-async function mapWithConcurrency<T>(
-  items: readonly T[],
-  limit: number,
-  run: (item: T) => Promise<void>
-): Promise<void> {
-  if (items.length === 0) return;
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      await run(items[index]);
+export async function loadShelfVersionsBySong(
+  songIds: readonly string[]
+): Promise<Map<string, SongVersionDocument[] | null>> {
+  const map = new Map<string, SongVersionDocument[] | null>();
+  const ids = [...new Set(songIds.filter(id => id.length > 0))];
+  for (const id of ids) map.set(id, []);
+  for (let i = 0; i < ids.length; i += SHELF_VERSION_IN_LIMIT) {
+    const chunk = ids.slice(i, i + SHELF_VERSION_IN_LIMIT);
+    try {
+      const snapshot = await getDocs(
+        query(collection(db, COLLECTIONS.songVersions), where('songId', 'in', chunk))
+      );
+      for (const docSnap of snapshot.docs) {
+        const data = docSnap.data() as SongVersionDocument;
+        const list = data.songId ? map.get(data.songId) : undefined;
+        if (!list) continue;
+        list.push(data);
+      }
+    } catch (error) {
+      // A failed read is unknown, not "no audio". Keep those songs.
+      console.warn('[unplayablePublicSongIds] version lookup failed', error);
+      for (const id of chunk) map.set(id, null);
     }
-  });
-  await Promise.all(workers);
+  }
+  return map;
 }
 
 export async function unplayablePublicSongIds<T extends ShelfSong>(
-  songs: readonly T[]
+  songs: readonly T[],
+  loadVersions: (
+    ids: readonly string[]
+  ) => Promise<Map<string, SongVersionDocument[] | null>> = loadShelfVersionsBySong
 ): Promise<Set<string>> {
-  const blocked = new Set<string>();
-  const needsVersions: T[] = [];
-  for (const song of songs) {
-    if (song.deletedAt || song.isPublic !== true || song.audioReady === false) {
-      blocked.add(song.id);
-      continue;
-    }
-    // audioReady true is already playable. Only an unset flag needs a version read.
-    if (song.audioReady === true) continue;
-    needsVersions.push(song);
-  }
-  await mapWithConcurrency(needsVersions, VERSION_READ_CONCURRENCY, async song => {
-    try {
-      const versions = await getSongVersions(song.id);
-      if (!isListedOnPublicShelf(song, versions)) blocked.add(song.id);
-    } catch (error) {
-      // A failed read is unknown, not "no audio". Keep the song.
-      console.warn('[unplayablePublicSongIds] version lookup failed', song.id, error);
-    }
-  });
-  return blocked;
+  const plan = shelfVersionIds(songs);
+  if (plan.needsVersions.length === 0) return plan.blocked;
+  const versions = await loadVersions(plan.needsVersions);
+  return blockSilentSongs(plan.needsVersions, plan.blocked, versions);
 }
 
 /**
