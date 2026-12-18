@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 import { LoggedInEmptyCreateBanner, LoggedOutCreateBand } from '@/components/homepage/HomeCreateBands';
@@ -8,6 +9,7 @@ import { EmptyAction } from '@/components/states/EmptyAction';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
 import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { resolveCoverPoster, type CoverFields } from '@/lib/covers/resolve';
+import { isOptimizableCoverUrl } from '@/lib/covers/optimizableImage';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useLiveChat } from '@/components/liveChat/useLiveChat';
 import { LiveChatSlot } from '@/components/liveChat/LiveChatView';
@@ -46,10 +48,21 @@ function NowPlayingBadge({ songId }: { songId: string }) {
 
 function CoverFace({ track, label }: { track: ListenTrack; label: string }) {
   const poster = resolveCoverPoster(track.cover);
+  const optimized = poster != null && isOptimizableCoverUrl(poster);
   return (
     <Link href={`/songs/${track.id}`} className="hh-cover" aria-label={label}>
-      {poster ? (
-        <span className="hh-img" style={{ backgroundImage: `url("${poster}")` }} />
+      {poster && optimized ? (
+        <Image
+          src={poster}
+          alt=""
+          width={384}
+          height={384}
+          quality={75}
+          sizes="384px"
+          className="hh-photo"
+        />
+      ) : poster ? (
+        <span className="hh-img" style={{ backgroundImage: `url("${poster.replace(/"/g, '%22')}")` }} />
       ) : (
         <span className="hh-empty">{track.emptyInitials || ''}</span>
       )}
