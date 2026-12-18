@@ -29,7 +29,8 @@ import { BeatFirstScreen } from '@/components/songs/BeatFirstScreen';
 import { adminGetArtist } from '@/lib/server/artistsAdmin';
 import { savedArtistVoice } from '@/lib/server/voiceChange';
 import { publicStreamstarVoices } from '@/lib/voices/streamstarVoices';
-import type { VoiceGenerationRef, VoiceVersionRef } from '@/lib/songs/voiceChange';
+import type { VoiceVersionRef } from '@/lib/songs/voiceChange';
+import { ownerGenerationClientRef } from '@/lib/songs/songPageProps';
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
 import { beatFeelFromOptions, unfinishedBeat } from '@/lib/songs/beatFirst';
 import { loadSongShareFacts } from '@/lib/server/songShareFacts';
@@ -222,28 +223,7 @@ async function SongPageBody({
                 : []
             }
             generations={
-              ownerView
-                ? generations.map(
-                    (generation): VoiceGenerationRef => ({
-                      id: generation.id,
-                      status: generation.status,
-                      createdAtMs:
-                        generation.createdAt && typeof generation.createdAt.toMillis === 'function'
-                          ? generation.createdAt.toMillis()
-                          : null,
-                      providerConversionIds: generation.providerConversionIds,
-                      providerFailedConversions: generation.providerFailedConversions ?? null,
-                      parameters: generation.parameters
-                        ? {
-                            job: generation.parameters.job,
-                            purpose: generation.parameters.purpose,
-                            sourceVersionId: generation.parameters.sourceVersionId,
-                          }
-                        : null,
-                      output: { metadata: (generation.output?.metadata as Record<string, unknown> | null) ?? null },
-                    })
-                  )
-                : []
+              ownerView ? generations.map((generation) => ownerGenerationClientRef(generation)) : []
             }
           />
           <p className="text-xs sm:text-sm text-muted-foreground mt-2 sm:mt-3">
