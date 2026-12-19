@@ -1,5 +1,5 @@
 /**
- * Fal-hosted Flux image generation (artist looks + song cover posters)
+ * Fal-hosted still-image generation (artist looks + song cover posters)
  * and Luma Ray image-to-video (song cover loops).
  *
  * Env: FAL_KEY — Fal.ai API key. Server-side only; never expose to the client.
@@ -9,16 +9,22 @@
  *
  * Cover pipeline (COVER_PIPELINE=fal) also uses FAL_KEY. Optional overrides:
  * FAL_FLUX_COVER_MODEL, FAL_FLUX_COVER_I2I_MODEL, FAL_LUMA_COVER_MODEL.
+ * Unset image models default to Google Nano Banana 3. A Flux model id keeps
+ * the Flux request shape.
  *
- * Hosted Flux / Luma via Fal only — no model training, no in-house GPUs.
+ * Hosted image / Luma via Fal only — no model training, no in-house GPUs.
  */
 
 import { fal } from '@fal-ai/client';
 import { getFalFluxCoverModel, getFalLumaCoverModel } from '@/lib/covers/config';
-import { buildArtistLookPrompt, type ArtistLookPromptInput } from './artistLook';
+import { COVER_POSTER_SYSTEM_PROMPT } from '@/lib/covers/prompt';
+import {
+  ARTIST_LOOK_SYSTEM_PROMPT,
+  buildArtistLookPrompt,
+  type ArtistLookPromptInput,
+} from './artistLook';
+import { buildFalStillImageInput } from './falImage';
 
-const FLUX_TEXT_TO_IMAGE = 'fal-ai/flux/dev';
-const FLUX_IMAGE_TO_IMAGE = 'fal-ai/flux/dev/image-to-image';
 export const ARTIST_LOOK_COUNT = 4;
 
 export function isFalConfigured(): boolean {
@@ -26,7 +32,7 @@ export function isFalConfigured(): boolean {
 }
 
 const FAL_KEY_MISSING_MESSAGE =
-  'Look generation is not configured. Set the FAL_KEY env var to enable Flux via Fal. You can still create an artist without an avatar.';
+  'Look generation is not configured. Set the FAL_KEY env var to enable image generation via Fal. You can still create an artist without an avatar.';
 
 interface FalImage {
   url?: string;
@@ -68,29 +74,22 @@ export async function generateArtistLooks(
   });
 
   const referenceImage = input.referenceImage;
-  const result = referenceImage
-    ? ((await fal.subscribe(FLUX_IMAGE_TO_IMAGE, {
-        input: {
-          prompt,
-          image_url: referenceImage,
-          num_images: ARTIST_LOOK_COUNT,
-          // Lower than Fal's 0.95 default so the reference face is preserved.
-          strength: 0.7,
-          output_format: 'jpeg',
-        },
-      })) as FalImageResult)
-    : ((await fal.subscribe(FLUX_TEXT_TO_IMAGE, {
-        input: {
-          prompt,
-          image_size: 'square_hd',
-          num_images: ARTIST_LOOK_COUNT,
-          output_format: 'jpeg',
-        },
-      })) as FalImageResult);
+  const model = getFalFluxCoverModel(Boolean(referenceImage));
+  const result = (await fal.subscribe(model, {
+    input: buildFalStillImageInput({
+      model,
+      prompt,
+      systemPrompt: ARTIST_LOOK_SYSTEM_PROMPT,
+      imageUrl: referenceImage,
+      numImages: ARTIST_LOOK_COUNT,
+      // Lower than Fal Flux's 0.95 default so a Flux override still keeps the face.
+      fluxStrength: 0.7,
+    }),
+  })) as FalImageResult;
 
   const urls = extractImageUrls(result);
   if (urls.length === 0) {
-    throw new Error('Fal Flux returned no images. Try again or create the artist without a look.');
+    throw new Error('Fal returned no images. Try again or create the artist without a look.');
   }
 
   return urls.map(url => ({ url }));
@@ -126,45 +125,37 @@ function extractVideoUrl(result: FalVideoResult): string | undefined {
 }
 
 /**
- * One Flux poster still for a song cover. Song covers are text-to-image
+ * One poster still for a song cover. Song covers are text-to-image
  * from the song scene. Optional referenceImageUrl switches to i2i; the
  * song job does not pass the artist look.
  */
 export async function generateCoverPoster(input: {
   prompt: string;
+  systemPrompt?: string;
   referenceImageUrl?: string;
 }): Promise<GeneratedCoverAsset> {
   if (!isFalConfigured()) {
     throw new Error(
-      'Cover poster generation is not configured. Set the FAL_KEY env var to enable Flux via Fal.'
+      'Cover poster generation is not configured. Set the FAL_KEY env var to enable image generation via Fal.'
     );
   }
 
   const referenceImageUrl = input.referenceImageUrl?.trim();
   const model = getFalFluxCoverModel(Boolean(referenceImageUrl));
-
-  const result = referenceImageUrl
-    ? ((await fal.subscribe(model, {
-        input: {
-          prompt: input.prompt,
-          image_url: referenceImageUrl,
-          num_images: 1,
-          strength: 0.65,
-          output_format: 'jpeg',
-        },
-      })) as FalImageResult & { requestId?: string; request_id?: string })
-    : ((await fal.subscribe(model, {
-        input: {
-          prompt: input.prompt,
-          image_size: 'square_hd',
-          num_images: 1,
-          output_format: 'jpeg',
-        },
-      })) as FalImageResult & { requestId?: string; request_id?: string });
+  const result = (await fal.subscribe(model, {
+    input: buildFalStillImageInput({
+      model,
+      prompt: input.prompt,
+      systemPrompt: input.systemPrompt ?? COVER_POSTER_SYSTEM_PROMPT,
+      imageUrl: referenceImageUrl,
+      numImages: 1,
+      fluxStrength: 0.65,
+    }),
+  })) as FalImageResult & { requestId?: string; request_id?: string };
 
   const url = extractImageUrls(result)[0];
   if (!url) {
-    throw new Error('Fal Flux returned no cover poster image.');
+    throw new Error('Fal returned no cover poster image.');
   }
 
   return { url, model, requestId: extractRequestId(result) };

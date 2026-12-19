@@ -1,5 +1,5 @@
 /**
- * Fal cover generate job: Flux poster → rehost → Luma Ray loop → rehost.
+ * Fal cover generate job: poster still → rehost → Luma Ray loop → rehost.
  * Fail-soft: never throw out to song/audio callers.
  * `failed` only if the poster never landed. Luma errors stay `poster_ready`.
  */
@@ -12,7 +12,12 @@ import { getArtistAdmin, getSongAdmin } from '@/lib/x/artistStore';
 import type { GenerationDocument, SongDocument } from '@/types/firestore';
 import { isFalCoverPipeline } from './config';
 import { isCoverModerationEnabled, readCoverModerationStatus } from './moderation';
-import { clipCoverError, buildCoverLoopPrompt, buildCoverPosterPrompt } from './prompt';
+import {
+  COVER_POSTER_SYSTEM_PROMPT,
+  clipCoverError,
+  buildCoverLoopPrompt,
+  buildCoverPosterPrompt,
+} from './prompt';
 import { pendingCoverModeration, screenSongCover } from '@/lib/server/coverModeration';
 import { mergeCoverProvider, updateSongCoverFields } from './store';
 import {
@@ -91,7 +96,7 @@ function generationLyricsText(generation: GenerationDocument | null): string | n
 /**
  * Persist a cover-job error without wiping a landed poster.
  * Luma/storage-after-poster stays `poster_ready` so stills remain usable.
- * `failed` is only for Flux/storage failure before a poster URL exists.
+ * `failed` is only for poster/storage failure before a poster URL exists.
  */
 async function persistCoverJobError(
   song: SongDocument,
@@ -166,7 +171,7 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
     let wrotePoster = false;
 
     if (posterLanded) {
-      // Video-only retry: never re-run Flux once a poster URL exists.
+      // Video-only retry: never re-run the poster model once a poster URL exists.
       if (song.coverMotionStatus !== 'poster_ready' && song.coverMotionStatus !== 'ready') {
         await updateSongCoverFields(song.id, {
           coverMotionStatus: 'poster_ready',
@@ -179,6 +184,7 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
       });
       const poster = await generateCoverPoster({
         prompt: buildCoverPosterPrompt(promptInput),
+        systemPrompt: COVER_POSTER_SYSTEM_PROMPT,
       });
       const posterBytes = await downloadRemoteBytes(poster.url);
       posterUrl = await uploadSongCoverObject({
