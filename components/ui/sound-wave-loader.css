@@ -1,0 +1,72 @@
+.sound-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 16px;
+  color: currentColor;
+}
+
+.sound-wave-sm {
+  height: 12px;
+  gap: 2px;
+}
+
+.sound-wave-lg {
+  height: 28px;
+  gap: 4px;
+}
+
+.sound-wave span {
+  display: block;
+  width: 3px;
+  border-radius: 99px;
+  background: currentColor;
+  transform-origin: center bottom;
+  animation: sound-wave-pulse 0.9s ease-in-out infinite;
+}
+
+.sound-wave-sm span {
+  width: 2px;
+}
+
+.sound-wave-lg span {
+  width: 3.5px;
+}
+
+.sound-wave span:nth-child(1) {
+  height: 42%;
+  animation-delay: 0s;
+}
+
+.sound-wave span:nth-child(2) {
+  height: 78%;
+  animation-delay: 0.14s;
+}
+
+.sound-wave span:nth-child(3) {
+  height: 58%;
+  animation-delay: 0.28s;
+}
+
+.sound-wave span:nth-child(4) {
+  height: 100%;
+  animation-delay: 0.09s;
+}
+
+@keyframes sound-wave-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.42);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-wave span {
+    animation: none;
+    transform: none;
+  }
+}
