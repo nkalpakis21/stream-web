@@ -29,13 +29,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json().catch(() => ({}))) as { songId?: string };
+    const body = (await request.json().catch(() => ({}))) as {
+      songId?: string;
+      force?: boolean;
+    };
     const songId = body.songId?.trim();
     if (!songId) {
       return NextResponse.json({ error: 'songId is required' }, { status: 400 });
     }
 
-    const result = await generateSongCover(songId);
+    const result = await generateSongCover(songId, { force: body.force === true });
     return NextResponse.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Cover job failed';
