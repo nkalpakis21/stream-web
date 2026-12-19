@@ -18,6 +18,8 @@ export interface FalStillImageInput {
   imageUrl?: string;
   numImages: number;
   fluxStrength?: number;
+  enableWebSearch?: boolean;
+  enableImageSearch?: boolean;
 }
 
 function withSystemRules(prompt: string, systemPrompt?: string): string {
@@ -56,6 +58,8 @@ export function buildFalStillImageInput(input: FalStillImageInput): Record<strin
     output_format: 'jpeg',
     thinking_level: 'medium',
     safety_tolerance: '4',
+    enable_web_search: input.enableWebSearch ?? true,
+    enable_image_search: input.enableImageSearch ?? true,
   };
   if (systemPrompt) payload.system_prompt = systemPrompt;
   if (imageUrl) payload.image_urls = [imageUrl];

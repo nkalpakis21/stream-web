@@ -50,6 +50,8 @@ describe('fal still-image payload', () => {
         output_format: 'jpeg',
         thinking_level: 'medium',
         safety_tolerance: '4',
+        enable_web_search: true,
+        enable_image_search: true,
         system_prompt: COVER_POSTER_SYSTEM_PROMPT,
       }
     );
@@ -68,9 +70,23 @@ describe('fal still-image payload', () => {
         output_format: 'jpeg',
         thinking_level: 'medium',
         safety_tolerance: '4',
+        enable_web_search: true,
+        enable_image_search: true,
         image_urls: ['https://cdn.example/face.jpg'],
       }
     );
+  });
+
+  it('lets a caller turn Nano Banana search flags off', () => {
+    const payload = buildFalStillImageInput({
+      model: NANO_BANANA_3_MODEL,
+      prompt: 'A quiet kitchen.',
+      numImages: 1,
+      enableWebSearch: false,
+      enableImageSearch: false,
+    });
+    assert.equal(payload.enable_web_search, false);
+    assert.equal(payload.enable_image_search, false);
   });
 
   it('does not send a system prompt on artist look requests', () => {
