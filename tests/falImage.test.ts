@@ -8,7 +8,10 @@ import {
   isFluxFalModel,
 } from '../lib/ai/falImage';
 import { getFalFluxCoverModel } from '../lib/covers/config';
-import { buildCoverPosterPrompt } from '../lib/covers/prompt';
+import {
+  COVER_NO_TEXT_INSTRUCTION,
+  buildCoverPosterPrompt,
+} from '../lib/covers/prompt';
 
 function setEnv(name: string, value: string | undefined) {
   if (value === undefined) delete process.env[name];
@@ -176,24 +179,29 @@ describe('cover poster prompt', () => {
 
     assert.equal(
       night,
-      'Album poster for the song "Last Train Home". empty platform, late winter, one suitcase The last car leaves without me'
+      `Square album cover artwork inspired by the song "Last Train Home". Use the song title, song prompt, and lyrics only as visual and mood inspiration. empty platform, late winter, one suitcase The last car leaves without me ${COVER_NO_TEXT_INSTRUCTION}`
     );
     assert.equal(
       kitchen,
-      'Album poster for the song "Salt on the Counter". a bright kitchen after an argument You left the radio on'
+      `Square album cover artwork inspired by the song "Salt on the Counter". Use the song title, song prompt, and lyrics only as visual and mood inspiration. a bright kitchen after an argument You left the radio on ${COVER_NO_TEXT_INSTRUCTION}`
     );
-    assert.match(night, /Last Train Home/);
+    assert.match(night, /Square album cover artwork inspired by the song "Last Train Home"/);
     assert.match(night, /empty platform/);
     assert.match(night, /The last car leaves without me/);
-    assert.match(kitchen, /Salt on the Counter/);
+    assert.match(kitchen, /Square album cover artwork inspired by the song "Salt on the Counter"/);
     assert.match(kitchen, /bright kitchen/);
     assert.match(kitchen, /You left the radio on/);
+    assert.equal(night.includes(COVER_NO_TEXT_INSTRUCTION), true);
+    assert.equal(kitchen.includes(COVER_NO_TEXT_INSTRUCTION), true);
+    assert.match(night, /NO text of any kind/);
+    assert.match(night, /no text, words, letters, numbers, titles, subtitles, banners, badges, logos, or watermarks/);
+    assert.equal(night.includes('Album poster for the song'), false);
+    assert.equal(kitchen.includes('Album poster for the song'), false);
     assert.notEqual(night, kitchen);
     assert.equal(night.includes('Mood:'), false);
     assert.equal(night.includes('Sound:'), false);
     assert.equal(night.includes('A beach song is a beach scene'), false);
     assert.equal(night.includes('night-drive song is a night drive'), false);
-    assert.equal(night.includes('No typography'), false);
     assert.equal(night.includes('Light artist context'), false);
     assert.equal(night.includes('figure may suggest'), false);
     assert.equal(promptSource.includes('artistName'), false);
@@ -214,22 +222,22 @@ describe('cover poster prompt', () => {
   it('keeps the song title when prompt and lyrics are empty', () => {
     assert.equal(
       buildCoverPosterPrompt({ title: 'Last Train Home' }),
-      'Album poster for the song "Last Train Home".'
+      `Square album cover artwork inspired by the song "Last Train Home". Use the song title, song prompt, and lyrics only as visual and mood inspiration. ${COVER_NO_TEXT_INSTRUCTION}`
     );
     assert.equal(
       buildCoverPosterPrompt({}),
-      'Album poster for the song "Untitled".'
+      `Square album cover artwork inspired by the song "Untitled". Use the song title, song prompt, and lyrics only as visual and mood inspiration. ${COVER_NO_TEXT_INSTRUCTION}`
     );
     assert.equal(
       buildCoverPosterPrompt({ title: '   ', songPrompt: '  ', lyrics: '' }),
-      'Album poster for the song "Untitled".'
+      `Square album cover artwork inspired by the song "Untitled". Use the song title, song prompt, and lyrics only as visual and mood inspiration. ${COVER_NO_TEXT_INSTRUCTION}`
     );
     assert.equal(
       buildCoverPosterPrompt({
         title: 'Only Lyrics',
         lyrics: 'You left the radio on',
       }),
-      'Album poster for the song "Only Lyrics". You left the radio on'
+      `Square album cover artwork inspired by the song "Only Lyrics". Use the song title, song prompt, and lyrics only as visual and mood inspiration. You left the radio on ${COVER_NO_TEXT_INSTRUCTION}`
     );
   });
 
@@ -240,7 +248,9 @@ describe('cover poster prompt', () => {
       lyrics: `LYRICSTART ${'l'.repeat(5100)} LYRICEND`,
     });
 
-    assert.match(prompt, /Album poster for the song "Clip Check"\./);
+    assert.match(prompt, /Square album cover artwork inspired by the song "Clip Check"\./);
+    assert.equal(prompt.includes(COVER_NO_TEXT_INSTRUCTION), true);
+    assert.equal(prompt.includes('Album poster for the song'), false);
     assert.match(prompt, /PROMPTSTART/);
     assert.equal(prompt.includes('PROMPTEND'), false);
     assert.match(prompt, /LYRICSTART/);
