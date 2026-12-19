@@ -79,8 +79,8 @@ export async function createGeneration(
     createOptions?: {
       instrumental: boolean;
       voice: 'same' | 'female' | 'male';
-      feel: string[];
-      energy: 'Slow' | 'Steady' | 'Fast';
+      feel?: string[];
+      energy?: 'Slow' | 'Steady' | 'Fast';
     } | null;
     vocalStyle?: {
       description?: string;

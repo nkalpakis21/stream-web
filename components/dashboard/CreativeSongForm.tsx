@@ -9,7 +9,7 @@ import { useSongCustomize } from '@/components/create/useSongCustomize';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { requestLyricsDraft } from '@/lib/create/lyricsDraftClient';
 import { SONG_PROMPT_MAX } from '@/lib/create/limits';
-import { SONG_LYRICS_MAX, toWireCreateOptions, type Energy, type FeelLabel } from '@/lib/create/songOptions';
+import { SONG_LYRICS_MAX, toWireCreateOptions } from '@/lib/create/songOptions';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
 import { getUserArtists } from '@/lib/services/artists';
@@ -69,7 +69,6 @@ export function CreativeSongForm({
   const [generationFailed, setGenerationFailed] = useState(false);
   const submitLock = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
-  const resumeFeelRef = useRef<{ feel: FeelLabel[]; energy: Energy } | null>(null);
   const [artists, setArtists] = useState<AIArtistDocument[]>([]);
   const [voices, setVoices] = useState<PublicStreamstarVoice[]>([]);
   const [loadingArtists, setLoadingArtists] = useState(true);
@@ -153,18 +152,8 @@ export function CreativeSongForm({
         artistId: song.artistId || prev.artistId,
         prompt: song.createPrompt || prev.prompt,
       }));
-      const feel = (song.createOptions?.feel ?? []).filter((item): item is FeelLabel => typeof item === 'string');
-      const energy: Energy =
-        song.createOptions?.energy === 'Slow' ||
-        song.createOptions?.energy === 'Fast' ||
-        song.createOptions?.energy === 'Steady'
-          ? song.createOptions.energy
-          : 'Steady';
-      resumeFeelRef.current = { feel, energy };
       customize.setValue({
         ...customize.value,
-        feel,
-        energy,
         instrumental: false,
       });
     });
@@ -176,12 +165,9 @@ export function CreativeSongForm({
   }, [user, beatSongId]);
 
   useEffect(() => {
-    const resume = resumeFeelRef.current;
-    if (!resume) return;
+    if (!beatSongId) return;
     customize.setValue({
       ...customize.value,
-      feel: resume.feel,
-      energy: resume.energy,
       instrumental: false,
     });
     // Re-apply after the artist defaults reset the panel.
@@ -327,16 +313,16 @@ export function CreativeSongForm({
           ? await postBeatRetry({
               token,
               songId: beatSongId,
-              feel: chosen.feel,
-              energy: chosen.energy,
+              feel: [],
+              energy: 'Steady',
             })
           : await postBeatFirst({
               token,
               artistId: formData.artistId,
               title: formData.title.trim(),
               prompt: formData.prompt.trim(),
-              feel: chosen.feel,
-              energy: chosen.energy,
+              feel: [],
+              energy: 'Steady',
               idempotencyKey: idempotencyKeyRef.current as string,
             });
         if (!result.ok) {

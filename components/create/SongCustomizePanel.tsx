@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ENERGY_OPTIONS,
-  FEEL_OPTIONS,
   SONG_LYRICS_MAX,
   customizeChanged,
   defaultsLinkLabel,
@@ -11,10 +9,7 @@ import {
   displayArtistName,
   newLyricsSessionId,
   previewSentence,
-  toggleFeel,
   type ArtistDefaults,
-  type Energy,
-  type FeelLabel,
   type LyricsDraftResult,
   type SongCustomizeValue,
 } from '@/lib/create/songOptions';
@@ -50,25 +45,6 @@ function SwitchFace({ on }: { on: boolean }) {
           left: on ? 23 : 3,
         }}
       />
-    </span>
-  );
-}
-
-function EnergyBars({ level }: { level: 1 | 2 | 3 }) {
-  const heights = [6, 10, 14];
-  return (
-    <span className="inline-flex items-end gap-0.5" aria-hidden>
-      {heights.map((height, index) => (
-        <span
-          key={height}
-          className="w-[3px] rounded-sm"
-          style={{
-            height,
-            background: 'currentColor',
-            opacity: index < level ? 1 : 0.28,
-          }}
-        />
-      ))}
     </span>
   );
 }
@@ -422,66 +398,6 @@ export function SongCustomizePanel({
             </div>
           ) : null}
 
-          {voiceWordsOnly || voiceOnly ? null : (
-          <>
-          <div id="song-feel">
-            <SectionLabel>Feel</SectionLabel>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {FEEL_OPTIONS.map(option => {
-                const selected = value.feel.includes(option.label);
-                const usual = defaults.feel.includes(option.label);
-                return (
-                  <button
-                    key={option.label}
-                    type="button"
-                    aria-pressed={selected}
-                    data-feel={option.label}
-                    data-usual={usual ? 'true' : 'false'}
-                    disabled={disabled}
-                    onClick={() => patch({ feel: toggleFeel(value.feel, option.label as FeelLabel) })}
-                    className={`${tileBase} inline-flex items-center gap-2 ${selected ? tileOn : tileOff}`}
-                  >
-                    <span
-                      aria-hidden
-                      className="h-3 w-3 shrink-0 rounded-full border border-[#2A2A38]"
-                      style={{ background: option.swatch }}
-                    />
-                    {option.label}
-                    {usual ? (
-                      <span className="text-[10px] uppercase tracking-wide opacity-70">usual</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <SectionLabel>Energy</SectionLabel>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {ENERGY_OPTIONS.map(energy => {
-                const selected = value.energy === energy;
-                const level = energy === 'Slow' ? 1 : energy === 'Steady' ? 2 : 3;
-                return (
-                  <button
-                    key={energy}
-                    type="button"
-                    aria-pressed={selected}
-                    data-energy={energy}
-                    disabled={disabled}
-                    onClick={() => patch({ energy: energy as Energy })}
-                    className={`${tileBase} inline-flex items-center justify-center gap-2 ${selected ? tileOn : tileOff}`}
-                  >
-                    <EnergyBars level={level} />
-                    {energy}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-xs text-[#8B8896]">A nudge, not exact</p>
-          </div>
-          </>
-          )}
         </div>
       ) : null}
     </div>

@@ -138,7 +138,9 @@ function styleFromArtist(
     lore: version?.lore ?? artist.lore,
     vocalIdentity: version?.vocalIdentity ?? artist.vocalIdentity ?? null,
   }).music_style;
-  return beatDirection({ musicStyle, feel, energy });
+  void feel;
+  void energy;
+  return musicStyle?.trim() || '';
 }
 
 function requireCallback(): string {
