@@ -1,6 +1,6 @@
 /**
  * Enqueue the Fal cover job without blocking the audio webhook path.
- * Uses waitUntil so Vercel can return 200 while Flux/Luma continue.
+ * Uses waitUntil so Vercel can return 200 while the poster and Luma loop continue.
  */
 
 import { waitUntil } from '@vercel/functions';

@@ -8,7 +8,7 @@ import {
 } from '@/lib/ai/fal';
 
 /**
- * FAL_KEY (server-only): Fal.ai API key for Flux artist-look generation.
+ * FAL_KEY (server-only): Fal.ai API key for artist-look generation.
  * Unset = generate is disabled (503). Artist create still works with no avatar.
  */
 

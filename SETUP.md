@@ -34,21 +34,22 @@ npm install
    NEXT_PUBLIC_FIREBASE_APP_ID=your-app-id
    ```
 
-   Optional — artist look generation (Fal Flux). Server-side only; do not commit a key:
+   Optional — artist look generation (Fal Nano Banana 3). Server-side only; do not commit a key:
    ```
    FAL_KEY=your-fal-api-key
    ```
    If `FAL_KEY` is unset, look generation is disabled. Managers can still upload and frame a photo as the artist look (no AI). Artist create also still works with a placeholder avatar.
 
-   Optional — Fal song covers (STR-52). Server-side only. When set to `fal`, new gens enqueue a Flux poster + Luma Ray ~5s loop after audio is ready. Streamstar `coverPosterUrl` / `coverVideoUrl` are the write path. MusicGPT album/cover webhook and conversion-detail writes are ignored so stills do not overwrite Streamstar covers. Existing `albumCover*` URLs stay as a read fallback for songs without a Flux poster. Audio is never blocked by the cover job. Flux posters are text-to-image from the song (title, lyrics if present, generation prompt, genres/moods) plus artist identity as text (name, lore/styleDNA). Artist look photos are not used as image-to-image references for song covers.
+   Optional — Fal song covers (STR-52). Server-side only. When set to `fal`, new gens enqueue a Nano Banana 3 poster + Luma Ray ~5s loop after audio is ready. Streamstar `coverPosterUrl` / `coverVideoUrl` are the write path. MusicGPT album/cover webhook and conversion-detail writes are ignored so stills do not overwrite Streamstar covers. Existing `albumCover*` URLs stay as a read fallback for songs without a generated poster. Audio is never blocked by the cover job. Posters are text-to-image from the song (title, lyrics if present, generation prompt, genres/moods) plus light artist identity as text. Artist look photos are not used as image-to-image references for song covers.
    ```
    COVER_PIPELINE=fal
    ```
    Optional cover model overrides (defaults shown):
    ```
-   FAL_FLUX_COVER_MODEL=fal-ai/flux/dev
-   FAL_FLUX_COVER_I2I_MODEL=fal-ai/flux/dev/image-to-image
+   FAL_FLUX_COVER_MODEL=google/nano-banana-3
+   FAL_FLUX_COVER_I2I_MODEL=google/nano-banana-3/edit
    FAL_LUMA_COVER_MODEL=fal-ai/luma-dream-machine/ray-2/image-to-video
+   Unset image overrides use those Nano Banana 3 defaults. A Flux model id in either image override keeps the Flux request shape.
    ```
    Optional secret for `POST /api/covers/generate` and `GET|POST /api/covers/backfill` (`x-cover-job-secret` or `Authorization: Bearer`). Falls back to `REVALIDATE_SECRET` when unset. Vercel cron may send `Authorization: Bearer $CRON_SECRET`:
    ```
