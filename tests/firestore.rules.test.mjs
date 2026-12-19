@@ -555,6 +555,29 @@ test('a client can hold a song for audio and cannot mark that song ready', async
     createLyrics: 'line one',
     currentVersionId: 'heldPromptVer',
   })));
+  await assertSucceeds(setDoc(doc(alice, 'songs/promptCap'), songData({
+    id: 'promptCap',
+    isPublic: false,
+    audioReady: false,
+    createPrompt: 'p'.repeat(1000),
+    createLyrics: 'l'.repeat(5000),
+    currentVersionId: 'promptCapVer',
+  })));
+  await assertFails(setDoc(doc(alice, 'songs/promptOver'), songData({
+    id: 'promptOver',
+    isPublic: false,
+    audioReady: false,
+    createPrompt: 'p'.repeat(1001),
+    currentVersionId: 'promptOverVer',
+  })));
+  await assertFails(setDoc(doc(alice, 'songs/lyricsOver'), songData({
+    id: 'lyricsOver',
+    isPublic: false,
+    audioReady: false,
+    createPrompt: 'a rainy chorus',
+    createLyrics: 'l'.repeat(5001),
+    currentVersionId: 'lyricsOverVer',
+  })));
   await assertFails(setDoc(doc(alice, 'songs/clientFailed'), songData({
     id: 'clientFailed',
     generationStatus: 'failed',
