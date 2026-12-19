@@ -110,7 +110,7 @@ describe('curated Streamstar voices', () => {
       { version: 'v2' }
     );
     assert.equal(body.model, MUSICGPT_DEFAULT_MODEL);
-    assert.equal(body.model, 'v7');
+    assert.equal(body.model, 'v7-pro');
     assert.equal(body.prompt, song);
     assert.equal(body.music_style, 'warm alto. pop');
     assert.equal(body.gender, 'female');

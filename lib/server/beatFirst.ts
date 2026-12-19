@@ -295,7 +295,7 @@ export function parseBeatRequest(raw: unknown): {
   const body = raw as Record<string, unknown>;
   const artistId = typeof body.artistId === 'string' ? body.artistId.trim() : '';
   const title = typeof body.title === 'string' ? body.title.trim().slice(0, 300) : '';
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 300) : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 1000) : '';
   if (!artistId || !title || !prompt) throw new HttpError(400, 'Artist, title, and prompt are required');
   const parsed = parseCreateOptions({
     instrumental: true,
@@ -509,7 +509,7 @@ export async function retryBeat(input: {
 
   const artist = await loadOwnedArtist(song.artistId, input.uid);
   const version = await loadArtistVersion(song.artistVersionId);
-  const prompt = (song.createPrompt || input.energy).slice(0, 300);
+  const prompt = (song.createPrompt || input.energy).slice(0, 1000);
   try {
     await startInstrumental({
       song: { ...song, beatFirst: { ...beatOf(song), retriesUsed: reserved, stage: 'generating' } },
