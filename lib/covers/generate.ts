@@ -1,5 +1,5 @@
 /**
- * Fal cover generate job: Flux poster → rehost → Luma Ray loop → rehost.
+ * Fal cover generate job: poster still → rehost → Luma Ray loop → rehost.
  * Fail-soft: never throw out to song/audio callers.
  * `failed` only if the poster never landed. Luma errors stay `poster_ready`.
  */
@@ -12,7 +12,12 @@ import { getArtistAdmin, getSongAdmin } from '@/lib/x/artistStore';
 import type { GenerationDocument, SongDocument } from '@/types/firestore';
 import { isFalCoverPipeline } from './config';
 import { isCoverModerationEnabled, readCoverModerationStatus } from './moderation';
-import { clipCoverError, buildCoverLoopPrompt, buildCoverPosterPrompt } from './prompt';
+import {
+  COVER_POSTER_SYSTEM_PROMPT,
+  clipCoverError,
+  buildCoverLoopPrompt,
+  buildCoverPosterPrompt,
+} from './prompt';
 import { pendingCoverModeration, screenSongCover } from '@/lib/server/coverModeration';
 import { mergeCoverProvider, updateSongCoverFields } from './store';
 import {
@@ -91,7 +96,7 @@ function generationLyricsText(generation: GenerationDocument | null): string | n
 /**
  * Persist a cover-job error without wiping a landed poster.
  * Luma/storage-after-poster stays `poster_ready` so stills remain usable.
- * `failed` is only for Flux/storage failure before a poster URL exists.
+ * `failed` is only for poster/storage failure before a poster URL exists.
  */
 async function persistCoverJobError(
   song: SongDocument,
@@ -115,8 +120,14 @@ async function persistCoverJobError(
 /**
  * Run the Fal cover pipeline for one song. Safe to call more than once:
  * ready songs no-op; poster_ready resumes at Luma.
+ * `force: true` regenerates the poster even when one already exists, writes a
+ * new download token, sets `poster_ready`, and skips the Luma loop.
  */
-export async function generateSongCover(songId: string): Promise<CoverJobResult> {
+export async function generateSongCover(
+  songId: string,
+  options?: { force?: boolean }
+): Promise<CoverJobResult> {
+  const force = options?.force === true;
   if (!isFalCoverPipeline()) {
     return { ok: true, skipped: true, reason: 'COVER_PIPELINE is not fal', songId };
   }
@@ -131,12 +142,13 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
     return { ok: true, skipped: true, reason: 'Song missing or deleted', songId };
   }
 
-  if (song.coverMotionStatus === 'ready' && song.coverPosterUrl && song.coverVideoUrl) {
+  if (!force && song.coverMotionStatus === 'ready' && song.coverPosterUrl && song.coverVideoUrl) {
     return { ok: true, skipped: true, reason: 'Cover already ready', songId, status: 'ready' };
   }
 
-  let posterUrl = song.coverPosterUrl?.trim() || '';
-  let posterLanded = Boolean(posterUrl);
+  const existingPosterUrl = song.coverPosterUrl?.trim() || '';
+  let posterUrl = force ? '' : existingPosterUrl;
+  let posterLanded = Boolean(existingPosterUrl);
 
   if (!isFalConfigured()) {
     const status = await persistCoverJobError(
@@ -165,8 +177,8 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
     const moderationOn = isCoverModerationEnabled();
     let wrotePoster = false;
 
-    if (posterLanded) {
-      // Video-only retry: never re-run Flux once a poster URL exists.
+    if (posterUrl) {
+      // Video-only retry: never re-run the poster model once a poster URL exists.
       if (song.coverMotionStatus !== 'poster_ready' && song.coverMotionStatus !== 'ready') {
         await updateSongCoverFields(song.id, {
           coverMotionStatus: 'poster_ready',
@@ -179,6 +191,7 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
       });
       const poster = await generateCoverPoster({
         prompt: buildCoverPosterPrompt(promptInput),
+        systemPrompt: COVER_POSTER_SYSTEM_PROMPT,
       });
       const posterBytes = await downloadRemoteBytes(poster.url);
       posterUrl = await uploadSongCoverObject({
@@ -213,6 +226,10 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
           return { ok: true, songId, status: 'poster_ready', reason: 'cover_not_public' };
         }
       }
+    }
+
+    if (force) {
+      return { ok: true, songId, status: 'poster_ready' };
     }
 
     const loop = await generateCoverLoop({

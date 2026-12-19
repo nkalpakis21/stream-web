@@ -113,9 +113,9 @@ describe('music style composition', () => {
     assert.equal(resolved.persisted?.voice, 'same');
     assert.equal(resolved.persisted?.words, 'artist');
     assert.equal('tone' in (resolved.persisted ?? {}), false);
-    assert.match(resolved.music_style || '', /Angry/);
-    assert.match(resolved.music_style || '', /Fast/);
-    assert.deepEqual(resolved.used, ['instrumental', 'feel', 'energy']);
+    assert.equal((resolved.music_style || '').includes('Angry'), false);
+    assert.equal((resolved.music_style || '').includes('Fast'), false);
+    assert.deepEqual(resolved.used, ['instrumental']);
   });
 
   it('does not apply a song-level voice at create', () => {
@@ -166,7 +166,7 @@ describe('music style composition', () => {
     assert.equal(omitted.make_instrumental, false);
   });
 
-  it('appends only feel and energy that differ from the artist', () => {
+  it('ignores feel and energy from createOptions', () => {
     const defaults = artistDefaults(styleInputFromArtistContext(dna));
     assert.deepEqual(defaults.feel, ['Chill', 'Dreamy']);
     assert.equal(defaults.energy, 'Steady');
@@ -194,9 +194,9 @@ describe('music style composition', () => {
       lyrics: '  [Chorus]\nStay  ',
       defaults,
     });
-    assert.equal(changed.music_style, 'warm alto. pop. Happy. Slow');
+    assert.equal(changed.music_style, 'warm alto. pop');
     assert.equal(changed.lyrics, '[Chorus]\nStay');
-    assert.deepEqual(changed.used, ['lyrics', 'feel', 'energy']);
+    assert.deepEqual(changed.used, ['lyrics']);
     assert.equal(changed.persisted?.words, 'mine');
   });
 
@@ -222,7 +222,7 @@ describe('music style composition', () => {
     assert.equal(hers.persisted?.voice, 'same');
   });
 
-  it('replaces a BPM phrase with Fast and leaves it when energy is not picked', () => {
+  it('leaves BPM phrases alone when energy is sent', () => {
     const style = 'pop. 70-90 BPM. night drive';
     const defaults: ArtistDefaults = { feel: [], energy: 'Slow' };
     const fast = resolveCreateRequest({
@@ -230,17 +230,17 @@ describe('music style composition', () => {
       options: { instrumental: false, voice: 'same', feel: null, energy: 'Fast' },
       defaults,
     });
-    assert.equal(fast.music_style, 'pop. Fast. night drive');
-    assert.equal(/bpm/i.test(fast.music_style || ''), false);
-    assert.deepEqual(fast.used, ['energy']);
+    assert.equal(fast.music_style, style);
+    assert.deepEqual(fast.used, []);
 
     const also = resolveCreateRequest({
       musicStyle: '120 bpm uptempo. slow tempo verse',
       options: { instrumental: false, voice: 'same', feel: ['Hype'], energy: 'Fast' },
       defaults,
     });
-    assert.equal(also.music_style, 'Fast. verse. Hype');
-    assert.equal(/bpm|uptempo|slow tempo/i.test(also.music_style || ''), false);
+    assert.equal(also.music_style, '120 bpm uptempo. slow tempo verse');
+    assert.equal(also.used.includes('feel'), false);
+    assert.equal(also.used.includes('energy'), false);
 
     const untouched = resolveCreateRequest({
       musicStyle: style,
@@ -380,9 +380,9 @@ describe('POST /api/generations/musicgpt create options', { concurrency: false }
     assert.equal(seen[0].prompt, 'a night drive');
     assert.equal(seen[0].make_instrumental, false);
     assert.equal(seen[0].lyrics, 'sing this');
-    assert.match(String(seen[0].music_style), /\. Fast\./);
-    assert.match(String(seen[0].music_style), /Happy$/);
-    assert.equal(/\d+\s*-\s*\d+\s*bpm/i.test(String(seen[0].music_style)), false);
+    assert.equal(String(seen[0].music_style).includes('Fast'), false);
+    assert.equal(String(seen[0].music_style).includes('Happy'), false);
+    assert.equal(/\d+\s*-\s*\d+\s*bpm/i.test(String(seen[0].music_style)), true);
     assert.equal(String(seen[0].music_style).includes('Soft'), false);
     assert.equal(saved.length, 1);
     assert.equal(saved[0].songId, 'song-1');
@@ -390,7 +390,7 @@ describe('POST /api/generations/musicgpt create options', { concurrency: false }
     assert.equal('tone' in (saved[0].options as object), false);
     const used = funnel.rows.filter(row => row.event === 'create_options_used');
     assert.equal(used.length, 1);
-    assert.equal((used[0].props as { options: string }).options, 'lyrics,feel,energy');
+    assert.equal((used[0].props as { options: string }).options, 'lyrics');
     assert.equal(parseCreateOptions(null), null);
   });
 });
@@ -400,17 +400,15 @@ describe('preview copy', () => {
     const defaults = artistDefaults({ name: 'Nova', moods: ['Chill'], tempoMin: 96, tempoMax: 110 });
     const value: SongCustomizeValue = {
       ...initialSongCustomize(defaults),
-      feel: ['Chill'],
-      energy: 'Fast',
       words: 'mine',
       lyrics: 'stay',
     };
     assert.equal(
       previewSentence({ artistName: 'Nova', value }),
-      'Nova will make a chill, fast song, singing your words.'
+      'Nova will make a song, singing your words.'
     );
     assert.equal(customizeChanged(value, defaults), true);
-    assert.equal(defaultsSummary('Nova', defaults), "Nova's voice · Nova writes the words · Chill, Steady");
+    assert.equal(defaultsSummary('Nova', defaults), "Nova's voice · Nova writes the words");
     assert.equal(/soft|raspy|airy|powerful|smooth|how they sing/i.test(defaultsSummary('Nova', defaults)), false);
     assert.equal(
       /soft|raspy|airy|powerful|smooth|how they sing/i.test(
@@ -422,8 +420,40 @@ describe('preview copy', () => {
     assert.equal(customizeChanged(untouched, defaults), false);
     assert.equal(
       previewSentence({ artistName: 'Nova', value: untouched }),
-      'Nova will make a chill, steady song.'
+      'Nova will make a song.'
     );
+  });
+
+  it('ignores feel and energy on the generation request', () => {
+    const defaults = artistDefaults(styleInputFromArtistContext(dna));
+    const base = buildMusicGPTStyleFromArtistContext(dna);
+    const withPicks = resolveCreateRequest({
+      musicStyle: base.music_style,
+      options: {
+        instrumental: false,
+        voice: 'same',
+        feel: ['Happy', 'Angry'],
+        energy: 'Fast',
+      },
+      lyrics: 'sing this',
+      defaults,
+    });
+    const without = resolveCreateRequest({
+      musicStyle: base.music_style,
+      options: {
+        instrumental: false,
+        voice: 'same',
+        feel: null,
+        energy: null,
+      },
+      lyrics: 'sing this',
+      defaults,
+    });
+    assert.equal(withPicks.music_style, without.music_style);
+    assert.equal(withPicks.music_style, base.music_style);
+    assert.deepEqual(withPicks.used, without.used);
+    assert.equal(withPicks.used.includes('feel'), false);
+    assert.equal(withPicks.used.includes('energy'), false);
   });
 
   it('swaps out the oldest feel when a third chip is tapped', () => {

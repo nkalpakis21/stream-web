@@ -24,6 +24,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       songId: params.id,
       uid,
       voice: parsed.voice,
+      gender: parsed.gender,
+      register: parsed.register,
+      delivery: parsed.delivery,
       platform: platformFromRequest(request),
     });
     return noStoreJson({ ok: true, songId: result.songId, used: result.used });

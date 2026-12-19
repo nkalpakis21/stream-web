@@ -110,7 +110,7 @@ describe('curated Streamstar voices', () => {
       { version: 'v2' }
     );
     assert.equal(body.model, MUSICGPT_DEFAULT_MODEL);
-    assert.equal(body.model, 'v6');
+    assert.equal(body.model, 'v7-pro');
     assert.equal(body.prompt, song);
     assert.equal(body.music_style, 'warm alto. pop');
     assert.equal(body.gender, 'female');
@@ -183,10 +183,9 @@ describe('curated Streamstar voices', () => {
     );
     assert.equal(response.status, 200);
     assert.equal(seen[0].gender, 'female');
-    assert.equal(
-      seen[0].prompt,
-      'bright, clear female pop vocal, clean tone, light airy top notes\na night drive'
-    );
+    assert.equal(seen[0].prompt, 'a night drive');
+    assert.match(String(seen[0].music_style), /Calla: Bright and clear/);
+    assert.equal('voice_id' in seen[0], false);
     assert.equal(seen[0].make_instrumental, false);
     assert.deepEqual(saved, ['same', 'calla']);
     assert.equal(VOICE_FEATURE_CREDIT, 0);
@@ -410,18 +409,14 @@ describe('curated Streamstar voices', () => {
       voices,
       onVoiceSelect: () => {},
     };
-    const closed = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, voiceSlug: null }));
-    assert.match(closed, /data-voice-trigger/);
-    assert.match(closed, /Pick a voice/);
-    assert.equal(closed.includes('data-voice-row="calla"'), false);
-    assert.equal(closed.includes('Use this voice'), false);
-    assert.ok(closed.indexOf('data-face-disc') < closed.indexOf('data-voice-trigger'));
-    assert.ok(closed.indexOf('data-voice-trigger') < closed.indexOf('Look prompt'));
-    const filled = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, voiceSlug: 'calla' }));
-    assert.match(filled, /data-voice-name[^>]*>Calla/);
-    assert.match(filled, /Bright and clear/);
+    const closed = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, vocalStyle: { description: '', gender: null, register: null, delivery: null }, onVocalStyleChange: () => {} }));
+    assert.match(closed, /data-vocal-style-fields/);
+    assert.match(closed, /Vocal style/);
+    assert.equal(closed.includes('Pick a voice'), false);
+    assert.equal(closed.includes('data-voice-trigger'), false);
+    const filled = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, vocalStyle: { description: 'Calla: Bright and clear', gender: null, register: null, delivery: null }, onVocalStyleChange: () => {} }));
+    assert.match(filled, /Calla: Bright and clear/);
     assert.equal(filled.includes('Pick a voice'), false);
-    assert.equal(filled.includes('data-voice-picker'), false);
 
     const createSheet = renderToStaticMarkup(
       createElement(VoiceSheet, {

@@ -79,8 +79,14 @@ export async function createGeneration(
     createOptions?: {
       instrumental: boolean;
       voice: 'same' | 'female' | 'male';
-      feel: string[];
-      energy: 'Slow' | 'Steady' | 'Fast';
+      feel?: string[];
+      energy?: 'Slow' | 'Steady' | 'Fast';
+    } | null;
+    vocalStyle?: {
+      description?: string;
+      gender?: string | null;
+      register?: string | null;
+      delivery?: string | null;
     } | null;
   } & {
     /**
@@ -119,6 +125,7 @@ export async function createGeneration(
           ...(data.artistId ? { artistId: data.artistId } : {}),
           ...(data.lyrics && { lyrics: data.lyrics }),
           ...(data.createOptions ? { createOptions: data.createOptions } : {}),
+          ...(data.vocalStyle ? { vocalStyle: data.vocalStyle } : {}),
         }),
       });
 

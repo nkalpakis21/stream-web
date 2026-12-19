@@ -1,7 +1,7 @@
 /**
- * Flux poster + Luma loop prompts for song covers.
- * Posters are song-scene-first (title, lyrics, generation prompt, genres/moods)
- * with artist identity as text only. Loops stay in that song world.
+ * Cover poster + Luma loop prompts for song covers.
+ * The poster prompt stays on this song's title, story, mood, and scene.
+ * Shared art direction lives in the Nano Banana system prompt.
  * Artist look photos are never used as i2i references here.
  */
 
@@ -26,50 +26,44 @@ export interface CoverPromptInput {
   influences?: string[];
 }
 
+export const COVER_POSTER_SYSTEM_PROMPT = [
+  'Create one square album poster for a single song.',
+  'Make the image specific to this song: invent a distinct setting, composition, camera angle, lighting, wardrobe, and color story from the title, story, and mood.',
+  'Do not fall back to a stock sunset beach, palm-tree silhouette, night-drive road, or the same portrait unless this song is actually about that scene.',
+  'Cinematic graphic poster, bold composition, rich color, print-quality still.',
+  'No typography, no title text, no lyrics painted on the image, no watermark, no logo, no collage border.',
+  'Do not copy or restyle a reference photo, locked look, or plain headshot. Do not default to a studio portrait.',
+  'Single cohesive poster, not a photograph dump, not a crowd.',
+].join(' ');
+
 export function buildCoverPosterPrompt(input: CoverPromptInput): string {
   const artist = clip(input.artistName || 'an original music artist', 80);
   const title = clip(input.title || 'Untitled', 80);
-  const parts: string[] = [
-    `Square album poster artwork for the song "${title}" by artist "${artist}".`,
-    'Ground the entire image in this song\'s world — setting, story, and atmosphere from the title, lyrics, and song direction.',
-    'A beach song is a beach scene; a night-drive song is a night drive. Invent a unique composition for THIS song.',
-    'Cinematic graphic poster, bold composition, rich color, print-quality still.',
-    'No typography, no title text, no watermark, no logo, no collage border.',
-    'Do not copy or restyle a reference photo, locked look, or plain headshot. Do not default to a studio portrait.',
-  ];
+  const parts: string[] = [`Album poster for the song "${title}".`];
 
   const songPrompt = input.songPrompt ? clip(input.songPrompt, 500) : '';
   if (songPrompt) {
-    parts.push(`Song direction: ${songPrompt}`);
+    parts.push(`Song story and direction: ${songPrompt}`);
   }
 
   const lyrics = input.lyrics ? clip(input.lyrics, 480) : '';
   if (lyrics) {
-    parts.push(
-      `Lyrics (use as scene, imagery, and story — never as on-image text): ${lyrics}`
-    );
+    parts.push(`Scene, imagery, and story from the lyrics, never as on-image text: ${lyrics}`);
   }
 
-  const genres = csv(input.genres);
   const moods = csv(input.moods);
-  if (genres) parts.push(`Musical genres: ${genres}.`);
+  const genres = csv(input.genres);
   if (moods) parts.push(`Mood: ${moods}.`);
+  if (genres) parts.push(`Sound: ${genres}.`);
 
-  const lore = input.lore ? clip(input.lore, 320) : '';
-  const influences = csv(input.influences);
-  if (lore || influences) {
-    const identityBits = [
-      lore ? `lore: ${lore}` : '',
-      influences ? `influences: ${influences}` : '',
-    ].filter(Boolean);
-    parts.push(`Artist identity as text only (${identityBits.join('; ')}).`);
-  }
-
+  const lore = input.lore ? clip(input.lore, 140) : '';
   parts.push(
-    `The artist "${artist}" may appear as one figure inside this song's scene, or not at all if environment or metaphor is stronger.`,
-    'If they appear, invent a completely different pose, wardrobe, camera angle, and background that belong to this song — never a repeating headshot.',
-    'Vary setting, wardrobe, pose, and lighting per song so covers do not look like restyles of the same photo.',
-    'Single cohesive poster, not a photograph dump, not a crowd.'
+    lore
+      ? `Light artist context: "${artist}" — ${lore}.`
+      : `Light artist context: "${artist}".`
+  );
+  parts.push(
+    `Choose a scene and composition that belong to "${title}" specifically. A figure may suggest ${artist}, or the environment can carry the image.`
   );
   return parts.join(' ');
 }

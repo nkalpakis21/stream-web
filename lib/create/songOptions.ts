@@ -3,10 +3,12 @@
  *
  * Skipping every control must match today's MusicGPT request: artist DNA as
  * `music_style`, no `gender`, and `make_instrumental: false`. Feel and energy
- * are hints appended on top of that DNA. They never replace it.
+ * from older clients are accepted and ignored. They do not change music_style.
  */
 
-export const SONG_LYRICS_MAX = 2000;
+import { SONG_LYRICS_MAX } from './limits';
+
+export { SONG_LYRICS_MAX };
 
 /** MusicGPT style text stays bounded. Matches the provider cap. */
 export const MUSIC_STYLE_MAX_LENGTH = 1000;
@@ -57,8 +59,6 @@ export type ArtistDefaults = {
 export type SongCustomizeValue = {
   instrumental: boolean;
   voice: VoiceChoice;
-  feel: FeelLabel[];
-  energy: Energy;
   words: 'artist' | 'mine';
   lyrics: string;
 };
@@ -151,8 +151,6 @@ export function initialSongCustomize(defaults: ArtistDefaults): SongCustomizeVal
   return {
     instrumental: false,
     voice: 'same',
-    feel: [...defaults.feel],
-    energy: defaults.energy,
     words: 'artist',
     lyrics: '',
   };
@@ -191,8 +189,7 @@ export function defaultsSummary(name: string | null | undefined, defaults: Artis
   const who = displayArtistName(name);
   const voice = who === 'They' ? 'Their voice' : `${possessive(who)} voice`;
   const words = who === 'They' ? 'They write the words' : `${who} writes the words`;
-  const tail = [...defaults.feel, defaults.energy];
-  return tail.length ? `${voice} · ${words} · ${tail.join(', ')}` : `${voice} · ${words}`;
+  return `${voice} · ${words}`;
 }
 
 export function defaultsLinkLabel(name?: string | null): string {
@@ -210,9 +207,7 @@ export function previewSentence(input: {
   value: SongCustomizeValue;
 }): string {
   const name = displayArtistName(input.artistName);
-  const descriptors = [...input.value.feel.map(feel => feel.toLowerCase()), input.value.energy.toLowerCase()];
-  const song = descriptors.length ? `a ${descriptors.join(', ')} song` : 'a song';
-  let sentence = `${name} will make ${song}`;
+  let sentence = `${name} will make a song`;
   if (input.value.instrumental) return `${sentence}, just the beat.`;
   if (input.value.words === 'mine' && input.value.lyrics.trim()) sentence += ', singing your words';
   return `${sentence}.`;
@@ -222,22 +217,16 @@ export function customizeChanged(value: SongCustomizeValue, defaults: ArtistDefa
   if (value.instrumental) return true;
   if (value.voice !== 'same') return true;
   if (value.words === 'mine') return true;
-  if (!sameFeel(value.feel, defaults.feel)) return true;
-  if (value.energy !== defaults.energy) return true;
   return false;
 }
 
 export function toWireCreateOptions(value: SongCustomizeValue): {
   instrumental: boolean;
   voice: VoiceChoice;
-  feel: FeelLabel[];
-  energy: Energy;
 } {
   return {
     instrumental: value.instrumental,
     voice: value.instrumental ? 'same' : value.voice,
-    feel: value.feel,
-    energy: value.energy,
   };
 }
 
@@ -400,44 +389,23 @@ export function resolveCreateRequest(input: {
 
   const options = input.options;
   const instrumental = options.instrumental;
-  const feel = options.feel ?? input.defaults.feel;
-  const energy = options.energy ?? input.defaults.energy;
-  // Voice lives on the artist. Song create cannot pick Her or His.
+  // Feel and energy from older clients are ignored. They do not change music_style.
   const voice: VoiceChoice = 'same';
   const sendLyrics = !instrumental ? lyrics : undefined;
-  const feelChanged = options.feel != null && !sameFeel(options.feel, input.defaults.feel);
-  const energyChanged = options.energy != null && options.energy !== input.defaults.energy;
-  const feelHint = feelChanged && feel.length ? feel : [];
-  const energyHint = energyChanged ? energy : null;
-
-  let musicStyle = input.musicStyle?.trim() ?? '';
-  let energyAppend: string | null = null;
-  if (energyHint) {
-    if (musicStyle && new RegExp(TEMPO_PHRASE.source, 'i').test(musicStyle)) {
-      musicStyle = applyEnergyToStyle(musicStyle, energyHint);
-    } else {
-      energyAppend = energyHint;
-    }
-  }
 
   const used: CreateOptionTag[] = [];
   if (instrumental) used.push('instrumental');
   if (sendLyrics) used.push('lyrics');
-  if (feelHint.length) used.push('feel');
-  if (energyHint) used.push('energy');
 
   return {
-    music_style: appendCreateStyleHints(musicStyle, {
-      feel: feelHint,
-      energy: energyAppend,
-    }),
+    music_style: input.musicStyle?.trim() || undefined,
     make_instrumental: instrumental,
     lyrics: sendLyrics,
     persisted: {
       instrumental,
       voice,
-      feel: [...feel],
-      energy,
+      feel: [],
+      energy: 'Steady',
       words: sendLyrics ? 'mine' : 'artist',
     },
     used,

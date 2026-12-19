@@ -4,12 +4,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
-import { HearBeatFirstLink } from '@/components/create/HearBeatFirstLink';
 import { SongCreatePreview, SongCustomizePanel } from '@/components/create/SongCustomizePanel';
+import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { useSongCustomize } from '@/components/create/useSongCustomize';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { requestLyricsDraft } from '@/lib/create/lyricsDraftClient';
-import { SONG_LYRICS_MAX, toWireCreateOptions, type Energy, type FeelLabel } from '@/lib/create/songOptions';
+import { SONG_PROMPT_MAX } from '@/lib/create/limits';
+import { SONG_LYRICS_MAX, toWireCreateOptions } from '@/lib/create/songOptions';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
 import { getUserArtists } from '@/lib/services/artists';
@@ -19,6 +20,8 @@ import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
 import type { AIArtistDocument } from '@/types/firestore';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 import { useToast, ToastContainer } from '@/components/ui/toast';
+import { rememberSongJob } from '@/components/songs/SongJobBar';
+import { browseReturnHref } from '@/lib/create/browseReturn';
 
 export function SongCreateFailureNotice({
   onRetry,
@@ -69,7 +72,6 @@ export function CreativeSongForm({
   const [generationFailed, setGenerationFailed] = useState(false);
   const submitLock = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
-  const resumeFeelRef = useRef<{ feel: FeelLabel[]; energy: Energy } | null>(null);
   const [artists, setArtists] = useState<AIArtistDocument[]>([]);
   const [voices, setVoices] = useState<PublicStreamstarVoice[]>([]);
   const [loadingArtists, setLoadingArtists] = useState(true);
@@ -153,18 +155,8 @@ export function CreativeSongForm({
         artistId: song.artistId || prev.artistId,
         prompt: song.createPrompt || prev.prompt,
       }));
-      const feel = (song.createOptions?.feel ?? []).filter((item): item is FeelLabel => typeof item === 'string');
-      const energy: Energy =
-        song.createOptions?.energy === 'Slow' ||
-        song.createOptions?.energy === 'Fast' ||
-        song.createOptions?.energy === 'Steady'
-          ? song.createOptions.energy
-          : 'Steady';
-      resumeFeelRef.current = { feel, energy };
       customize.setValue({
         ...customize.value,
-        feel,
-        energy,
         instrumental: false,
       });
     });
@@ -176,12 +168,9 @@ export function CreativeSongForm({
   }, [user, beatSongId]);
 
   useEffect(() => {
-    const resume = resumeFeelRef.current;
-    if (!resume) return;
+    if (!beatSongId) return;
     customize.setValue({
       ...customize.value,
-      feel: resume.feel,
-      energy: resume.energy,
       instrumental: false,
     });
     // Re-apply after the artist defaults reset the panel.
@@ -203,15 +192,15 @@ export function CreativeSongForm({
       return;
     }
 
-    if (formData.prompt.length > 300 || formData.prompt.trim().length === 0) {
-      showToast('Please enter a valid prompt (max 300 characters)', 'error');
+    if (formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0) {
+      showToast('Please enter a valid prompt (max 1,000 characters)', 'error');
       return;
     }
 
     const chosen = customize.value;
     const customLyrics = chosen.instrumental || chosen.words !== 'mine' ? '' : chosen.lyrics.trim();
     if (customLyrics.length > SONG_LYRICS_MAX) {
-      showToast('Lyrics cannot exceed 2000 characters', 'error');
+      showToast('Lyrics cannot exceed 5,000 characters', 'error');
       return;
     }
 
@@ -263,6 +252,12 @@ export function CreativeSongForm({
             lyrics: customLyrics || undefined,
             createOptions: toWireCreateOptions(chosen),
           });
+          rememberSongJob({
+            songId,
+            title: formData.title,
+            artistName: selectedArtist.name,
+            stage: 'generating',
+          });
         },
         abandon: songId =>
           abandonFailedSongCreate(songId, {
@@ -282,7 +277,7 @@ export function CreativeSongForm({
       customize.reset();
 
       onSuccess?.(created.id);
-      router.push(`/songs/${created.id}`);
+      router.push(browseReturnHref());
     } catch (error) {
       console.error('Failed to create song:', error);
       const failedCreate = error instanceof SongCreateFailed ? error : null;
@@ -327,16 +322,16 @@ export function CreativeSongForm({
           ? await postBeatRetry({
               token,
               songId: beatSongId,
-              feel: chosen.feel,
-              energy: chosen.energy,
+              feel: [],
+              energy: 'Steady',
             })
           : await postBeatFirst({
               token,
               artistId: formData.artistId,
               title: formData.title.trim(),
               prompt: formData.prompt.trim(),
-              feel: chosen.feel,
-              energy: chosen.energy,
+              feel: [],
+              energy: 'Steady',
               idempotencyKey: idempotencyKeyRef.current as string,
             });
         if (!result.ok) {
@@ -457,33 +452,33 @@ export function CreativeSongForm({
               </label>
               <span
                 className={`text-xs font-medium transition-colors ${
-                  formData.prompt.length > 300
+                  formData.prompt.length > SONG_PROMPT_MAX
                     ? 'text-red-500'
-                    : formData.prompt.length > 250
+                    : formData.prompt.length > SONG_PROMPT_MAX - 100
                     ? 'text-yellow-500'
                     : 'text-muted-foreground'
                 }`}
               >
-                {formData.prompt.length} / 300
+                {formData.prompt.length} / {SONG_PROMPT_MAX}
               </span>
             </div>
             <textarea
               id="prompt"
               required
               rows={4}
-              maxLength={300}
+              maxLength={SONG_PROMPT_MAX}
               value={formData.prompt}
               onChange={e => {
                 const value = e.target.value;
-                if (value.length <= 300) {
+                if (value.length <= SONG_PROMPT_MAX) {
                   setFormData({ ...formData, prompt: value });
                 }
               }}
               placeholder="Mood, feel, what the song should do…"
               className={`w-full px-4 py-3 border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all resize-none ${
-                formData.prompt.length > 300
+                formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
-                  : formData.prompt.length > 250
+                  : formData.prompt.length > SONG_PROMPT_MAX - 100
                   ? 'border-yellow-500 focus:ring-yellow-500'
                   : 'border-border'
               }`}
@@ -518,24 +513,16 @@ export function CreativeSongForm({
             onReset={customize.reset}
           />
 
-          <HearBeatFirstLink
-            instrumental={customize.value.instrumental}
-            disabled={loading}
-            onClick={hearBeatFirst}
-          />
-
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
               aria-busy={loading}
-              disabled={loading || formData.prompt.length > 300 || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
+              disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
+                  <SoundWaveLoader size="sm" />
                   Generating...
                 </span>
               ) : (

@@ -96,7 +96,7 @@ describe('MusicAI path version', () => {
 });
 
 describe('MusicAI create body', () => {
-  it('sends v6, lyric timestamps, and no num_outputs on v2', () => {
+  it('sends v7-pro, lyric timestamps, and no num_outputs on v2', () => {
     setEnv('COVER_PIPELINE', undefined);
     setEnv('MUSICGPT_API_VERSION', undefined);
     const body = buildMusicGptCreateBody({
@@ -115,7 +115,7 @@ describe('MusicAI create body', () => {
     assert.equal(body.title, 'Night Bus');
     assert.equal(body.lyrics_timestamps, true);
     assert.equal(body.model, MUSICGPT_DEFAULT_MODEL);
-    assert.equal(body.model, 'v6');
+    assert.equal(body.model, 'v7-pro');
     assert.equal(body.generate_album_cover, true);
     assert.equal('num_outputs' in body, false);
     assert.equal(musicGptGenerateAlbumCover(), true);
@@ -182,7 +182,7 @@ describe('MusicAI HTTP calls', { concurrency: false }, () => {
     assert.equal(headers.get('authorization'), 'test-musicgpt-key');
     const body = JSON.parse(String(seen[0].init.body)) as Record<string, unknown>;
     assert.equal(body.lyrics_timestamps, true);
-    assert.equal(body.model, 'v6');
+    assert.equal(body.model, 'v7-pro');
     assert.equal(body.generate_album_cover, false);
     assert.equal(body.title, 'Night Bus');
     assert.equal('num_outputs' in body, false);
@@ -244,12 +244,12 @@ describe('MusicGPT usage numbers', () => {
       conversion: { credit_estimate: 0.05 },
       metadata: { credit_estimate: 0.02 },
       bindingCreditEstimate: 0.035,
-      bindingModel: 'v6',
+      bindingModel: 'v7-pro',
       bindingApiVersion: 'v2',
     });
     assert.equal(observed.creditEstimate, 0.05);
     assert.equal(observed.chargedCost, 0.04);
-    assert.equal(observed.model, 'v6');
+    assert.equal(observed.model, 'v7-pro');
     assert.equal(observed.apiVersion, 'v2');
     assert.equal(musicGptDurationMs(1_000, 4_500), 3_500);
     assert.equal(musicGptDurationMs(null, 4_500), null);
@@ -262,7 +262,7 @@ describe('MusicGPT usage numbers', () => {
       conversion: null,
       metadata: {},
       bindingCreditEstimate: 0.035,
-      bindingModel: 'v6',
+      bindingModel: 'v7-pro',
       bindingApiVersion: 'v2',
     });
     assert.equal(observed.creditEstimate, 0.035);
@@ -299,7 +299,7 @@ describe('MusicGPT usage numbers', () => {
 });
 
 describe('POST /api/generations/musicgpt cost binding', { concurrency: false }, () => {
-  it('stores credit_estimate, model v6, and api version on the task binding', async () => {
+  it('stores credit_estimate, model v7-pro, and api version on the task binding', async () => {
     setEnv('WEBHOOK_BASE_URL', 'https://configured.example');
     setEnv('MUSICGPT_WEBHOOK_SECRET', 'webhook-secret');
     setEnv('MUSICGPT_API_VERSION', 'v2');
@@ -330,7 +330,7 @@ describe('POST /api/generations/musicgpt cost binding', { concurrency: false }, 
     assert.equal(response.status, 200);
     assert.equal(saved.length, 1);
     assert.equal(saved[0].creditEstimate, 0.035);
-    assert.equal(saved[0].model, 'v6');
+    assert.equal(saved[0].model, 'v7-pro');
     assert.equal(saved[0].apiVersion, 'v2');
     assert.equal('num_outputs' in saved[0], false);
   });

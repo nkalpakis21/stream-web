@@ -355,6 +355,19 @@ export interface SongDocument {
    * Changing the artist voice does not change this. Clients cannot write it.
    */
   voiceSlug?: string | null;
+  /** Latest MusicGPT task for this song. Admin-written. Used by Remix V2. */
+  musicgptTaskId?: string | null;
+  /** Latest MusicGPT conversion for the active audio. Admin-written. */
+  musicgptConversionId?: string | null;
+  /** In-flight in-place edit. Admin-written. Clients cannot set it. */
+  songEdit?: {
+    stage: 'inpainting' | 'remixing' | 'changing_voice';
+    etaSeconds?: number | null;
+    startedAtMs?: number | null;
+    generationId?: string | null;
+  } | null;
+  /** MusicGPT eta in seconds for the current generation or edit. */
+  generationEtaSeconds?: number | null;
   /**
    * Client time of the create submit. The webhook measures first_song_ready
    * elapsedMs from this. Clients may set it once and cannot change it.

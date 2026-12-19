@@ -778,7 +778,7 @@ describe('MusicGPT webhook task binding', { concurrency: false }, () => {
             uid: 'victim',
             songId: victimSong.id,
             createdAt: Timestamp.fromMillis(started),
-            model: 'v6',
+            model: 'v7-pro',
             apiVersion: 'v2',
             creditEstimate: 0.035,
           }),
@@ -800,7 +800,7 @@ describe('MusicGPT webhook task binding', { concurrency: false }, () => {
           songId: string;
           generationId: string;
         };
-        assert.equal(usage.model, 'v6');
+        assert.equal(usage.model, 'v7-pro');
         assert.equal(usage.apiVersion, 'v2');
         assert.equal(usage.creditEstimate, 0.035);
         assert.equal(usage.chargedCost, 0.035);
@@ -898,7 +898,7 @@ describe('POST /api/generations/musicgpt song binding', { concurrency: false }, 
         uid: 'victim',
         songId: 'song-victim',
         conversionIds: ['c1', 'c2'],
-        model: 'v6',
+        model: 'v7-pro',
         apiVersion: 'v2',
         platform: 'unknown',
       },

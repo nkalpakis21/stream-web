@@ -1,11 +1,12 @@
 /**
  * Fal cover pipeline flags and model ids (STR-52 PR1).
  *
- * COVER_PIPELINE=fal — new gens use Flux poster + Luma Ray loop.
- * Song posters are Flux text-to-image (song scene + artist identity as text).
+ * COVER_PIPELINE=fal — new gens use a Nano Banana 3 poster + Luma Ray loop.
+ * Song posters are text-to-image (song scene + light artist identity as text).
  * Unset / any other value keeps MusicGPT still album covers.
  *
- * Optional model overrides (server-only):
+ * Optional model overrides (server-only). Unset defaults to Nano Banana 3.
+ * The older FAL_FLUX_* names still work. A Flux model id keeps the Flux payload.
  *   FAL_FLUX_COVER_MODEL
  *   FAL_FLUX_COVER_I2I_MODEL
  *   FAL_LUMA_COVER_MODEL
@@ -17,8 +18,8 @@
  *   COVER_BACKFILL_SCAN_LIMIT (default 100)
  */
 
-const DEFAULT_FLUX_COVER_MODEL = 'fal-ai/flux/dev';
-const DEFAULT_FLUX_COVER_I2I_MODEL = 'fal-ai/flux/dev/image-to-image';
+const DEFAULT_COVER_MODEL = 'google/nano-banana-3';
+const DEFAULT_COVER_I2I_MODEL = 'google/nano-banana-3/edit';
 const DEFAULT_LUMA_COVER_MODEL = 'fal-ai/luma-dream-machine/ray-2/image-to-video';
 
 export function isFalCoverPipeline(): boolean {
@@ -27,7 +28,7 @@ export function isFalCoverPipeline(): boolean {
 
 /**
  * MusicGPT album/cover song writes. Off when COVER_PIPELINE=fal (Streamstar
- * poster is SoT) or when a Flux poster already landed.
+ * poster is SoT) or when a generated poster already landed.
  */
 export function shouldWriteMusicGptAlbumCover(song?: {
   coverPosterUrl?: string | null;
@@ -39,11 +40,9 @@ export function shouldWriteMusicGptAlbumCover(song?: {
 
 export function getFalFluxCoverModel(imageToImage: boolean): string {
   if (imageToImage) {
-    return (
-      process.env.FAL_FLUX_COVER_I2I_MODEL?.trim() || DEFAULT_FLUX_COVER_I2I_MODEL
-    );
+    return process.env.FAL_FLUX_COVER_I2I_MODEL?.trim() || DEFAULT_COVER_I2I_MODEL;
   }
-  return process.env.FAL_FLUX_COVER_MODEL?.trim() || DEFAULT_FLUX_COVER_MODEL;
+  return process.env.FAL_FLUX_COVER_MODEL?.trim() || DEFAULT_COVER_MODEL;
 }
 
 export function getFalLumaCoverModel(): string {

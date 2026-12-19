@@ -105,8 +105,7 @@ export function SongCard({
   const shown = useLiveOwnerSong(song, ownerCatalog);
   const [statusOverride, setStatusOverride] = useState<CoverModerationStatus | null>(null);
   const liveTakes = useTakeSeed(shown.id, null, ownerCatalog && takeCount == null);
-  const showSwitchTake =
-    ownerCatalog && (takeCount != null ? takeCount >= 2 : seedHasTwoTakes(liveTakes));
+  const showSwitchTake = false;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [takesOpen, setTakesOpen] = useState(false);
   const [TakeSheetView, setTakeSheetView] = useState<TakeSheetType | null>(null);

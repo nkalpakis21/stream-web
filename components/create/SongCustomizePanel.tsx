@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ENERGY_OPTIONS,
-  FEEL_OPTIONS,
   SONG_LYRICS_MAX,
   customizeChanged,
   defaultsLinkLabel,
@@ -11,10 +9,7 @@ import {
   displayArtistName,
   newLyricsSessionId,
   previewSentence,
-  toggleFeel,
   type ArtistDefaults,
-  type Energy,
-  type FeelLabel,
   type LyricsDraftResult,
   type SongCustomizeValue,
 } from '@/lib/create/songOptions';
@@ -26,7 +21,8 @@ const tileOn = 'border-[#E8E6F2] bg-[#E8E6F2] text-[#0A0A10]';
 const ghostButton =
   'mt-3 min-h-12 rounded-[12px] border border-[#2A2A38] bg-[#14141C] px-4 text-sm font-semibold text-[#E8E6F2] disabled:opacity-40';
 const DRAFT_FAILED = "Couldn't write a draft.";
-const LYRICS_COUNT_FROM = 1800;
+const LYRICS_COUNT_FROM = 4500;
+const LYRIC_TAGS = ['[Verse]', '[Chorus]', '[Bridge]', '[Outro]'] as const;
 
 export type LyricsDraftRequest = (input: {
   sessionId: string;
@@ -49,25 +45,6 @@ function SwitchFace({ on }: { on: boolean }) {
           left: on ? 23 : 3,
         }}
       />
-    </span>
-  );
-}
-
-function EnergyBars({ level }: { level: 1 | 2 | 3 }) {
-  const heights = [6, 10, 14];
-  return (
-    <span className="inline-flex items-end gap-0.5" aria-hidden>
-      {heights.map((height, index) => (
-        <span
-          key={height}
-          className="w-[3px] rounded-sm"
-          style={{
-            height,
-            background: 'currentColor',
-            opacity: index < level ? 1 : 0.28,
-          }}
-        />
-      ))}
     </span>
   );
 }
@@ -336,10 +313,10 @@ export function SongCustomizePanel({
                     <textarea
                       aria-label="Your words"
                       rows={6}
-                      maxLength={2000}
+                      maxLength={SONG_LYRICS_MAX}
                       value={value.lyrics}
                       disabled={disabled}
-                      onChange={event => patch({ lyrics: event.target.value.slice(0, 2000) })}
+                      onChange={event => patch({ lyrics: event.target.value.slice(0, SONG_LYRICS_MAX) })}
                       placeholder="Write your words here"
                       className="w-full rounded-[12px] border border-[#2A2A38] bg-[#14141C] px-4 py-3 text-sm text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
                     />
@@ -356,8 +333,28 @@ export function SongCustomizePanel({
                       {SONG_LYRICS_MAX.toLocaleString('en-US')}
                     </p>
                   ) : null}
+                  <div className="mt-2 flex flex-wrap gap-2" data-lyric-tags>
+                    {LYRIC_TAGS.map(tag => (
+                      <button
+                        key={tag}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() =>
+                          patch({
+                            lyrics: `${value.lyrics}${value.lyrics && !value.lyrics.endsWith('\n') ? '\n' : ''}${tag}\n`.slice(
+                              0,
+                              SONG_LYRICS_MAX
+                            ),
+                          })
+                        }
+                        className="min-h-9 rounded-[10px] border border-[#2A2A38] px-2 text-xs text-[#E8E6F2]"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
                   <p className="mt-2 text-xs text-[#8B8896]">
-                    Tip: label parts like [Verse] and [Chorus]
+                    Edit the draft, including [Verse], [Chorus], [Bridge], and [Outro], before you generate.
                   </p>
                   {confirming ? (
                     <div className="mt-3" role="dialog" aria-label="Replace your edits?">
@@ -401,66 +398,6 @@ export function SongCustomizePanel({
             </div>
           ) : null}
 
-          {voiceWordsOnly || voiceOnly ? null : (
-          <>
-          <div id="song-feel">
-            <SectionLabel>Feel</SectionLabel>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {FEEL_OPTIONS.map(option => {
-                const selected = value.feel.includes(option.label);
-                const usual = defaults.feel.includes(option.label);
-                return (
-                  <button
-                    key={option.label}
-                    type="button"
-                    aria-pressed={selected}
-                    data-feel={option.label}
-                    data-usual={usual ? 'true' : 'false'}
-                    disabled={disabled}
-                    onClick={() => patch({ feel: toggleFeel(value.feel, option.label as FeelLabel) })}
-                    className={`${tileBase} inline-flex items-center gap-2 ${selected ? tileOn : tileOff}`}
-                  >
-                    <span
-                      aria-hidden
-                      className="h-3 w-3 shrink-0 rounded-full border border-[#2A2A38]"
-                      style={{ background: option.swatch }}
-                    />
-                    {option.label}
-                    {usual ? (
-                      <span className="text-[10px] uppercase tracking-wide opacity-70">usual</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <SectionLabel>Energy</SectionLabel>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {ENERGY_OPTIONS.map(energy => {
-                const selected = value.energy === energy;
-                const level = energy === 'Slow' ? 1 : energy === 'Steady' ? 2 : 3;
-                return (
-                  <button
-                    key={energy}
-                    type="button"
-                    aria-pressed={selected}
-                    data-energy={energy}
-                    disabled={disabled}
-                    onClick={() => patch({ energy: energy as Energy })}
-                    className={`${tileBase} inline-flex items-center justify-center gap-2 ${selected ? tileOn : tileOff}`}
-                  >
-                    <EnergyBars level={level} />
-                    {energy}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-xs text-[#8B8896]">A nudge, not exact</p>
-          </div>
-          </>
-          )}
         </div>
       ) : null}
     </div>

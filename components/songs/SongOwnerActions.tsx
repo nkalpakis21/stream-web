@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/components/providers/AuthProvider';
-import { ChangeVoice } from '@/components/songs/ChangeVoice';
+import { SongEditPanel } from '@/components/songs/SongEditPanel';
 import type { VoiceGenerationRef, VoiceVersionRef } from '@/lib/songs/voiceChange';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 import { DeleteSongButton } from './DeleteSongButton';
@@ -51,16 +51,11 @@ export function SongOwnerActions({
   }
 
   return (
-    <ChangeVoice
-      songId={songId}
-      ownerId={ownerId}
-      artistVoice={artistVoice}
-      voices={voices}
-      songVoiceSlug={songVoiceSlug}
-      song={song}
-      versions={versions}
-      generations={generations}
-      companion={<DeleteSongButton songId={songId} songTitle={songTitle} />}
-    />
+    <div className="flex flex-col gap-3">
+      {song.audioReady === false ? null : (
+        <SongEditPanel songId={songId} songTitle={songTitle} />
+      )}
+      <DeleteSongButton songId={songId} songTitle={songTitle} />
+    </div>
   );
 }

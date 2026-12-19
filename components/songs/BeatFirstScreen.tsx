@@ -143,7 +143,7 @@ export function BeatFirstScreen({
         onAddVocals={(slot) => setSheet(slot)}
         onRetry={() => {
           void withToken(
-            (token) => postBeatRetry({ token, songId, feel: feelValue.feel, energy: feelValue.energy }),
+            (token) => postBeatRetry({ token, songId, feel: [], energy: 'Steady' }),
             "Couldn't make a beat."
           );
         }}
@@ -171,8 +171,8 @@ export function BeatFirstScreen({
               const result = await postBeatRetry({
                 token,
                 songId,
-                feel: feelValue.feel,
-                energy: feelValue.energy,
+                feel: [],
+                energy: 'Steady',
               });
               if (result.ok) setFeelOpen(false);
               return result;

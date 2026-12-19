@@ -297,6 +297,10 @@ const CURATED_VOICE_SLUG = /^(calla|vesper|sable|wren|briar|harbor|wells|flint|s
 export function readVoiceChangeVoice(value: unknown): string | null {
   if (value === 'same' || value === 'female' || value === 'male') return value;
   if (typeof value === 'string' && CURATED_VOICE_SLUG.test(value)) return value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text && text.length <= 280) return text;
+  }
   return null;
 }
 
