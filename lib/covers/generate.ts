@@ -120,8 +120,14 @@ async function persistCoverJobError(
 /**
  * Run the Fal cover pipeline for one song. Safe to call more than once:
  * ready songs no-op; poster_ready resumes at Luma.
+ * `force: true` regenerates the poster even when one already exists, writes a
+ * new download token, sets `poster_ready`, and skips the Luma loop.
  */
-export async function generateSongCover(songId: string): Promise<CoverJobResult> {
+export async function generateSongCover(
+  songId: string,
+  options?: { force?: boolean }
+): Promise<CoverJobResult> {
+  const force = options?.force === true;
   if (!isFalCoverPipeline()) {
     return { ok: true, skipped: true, reason: 'COVER_PIPELINE is not fal', songId };
   }
@@ -136,12 +142,13 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
     return { ok: true, skipped: true, reason: 'Song missing or deleted', songId };
   }
 
-  if (song.coverMotionStatus === 'ready' && song.coverPosterUrl && song.coverVideoUrl) {
+  if (!force && song.coverMotionStatus === 'ready' && song.coverPosterUrl && song.coverVideoUrl) {
     return { ok: true, skipped: true, reason: 'Cover already ready', songId, status: 'ready' };
   }
 
-  let posterUrl = song.coverPosterUrl?.trim() || '';
-  let posterLanded = Boolean(posterUrl);
+  const existingPosterUrl = song.coverPosterUrl?.trim() || '';
+  let posterUrl = force ? '' : existingPosterUrl;
+  let posterLanded = Boolean(existingPosterUrl);
 
   if (!isFalConfigured()) {
     const status = await persistCoverJobError(
@@ -170,7 +177,7 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
     const moderationOn = isCoverModerationEnabled();
     let wrotePoster = false;
 
-    if (posterLanded) {
+    if (posterUrl) {
       // Video-only retry: never re-run the poster model once a poster URL exists.
       if (song.coverMotionStatus !== 'poster_ready' && song.coverMotionStatus !== 'ready') {
         await updateSongCoverFields(song.id, {
@@ -219,6 +226,10 @@ export async function generateSongCover(songId: string): Promise<CoverJobResult>
           return { ok: true, songId, status: 'poster_ready', reason: 'cover_not_public' };
         }
       }
+    }
+
+    if (force) {
+      return { ok: true, songId, status: 'poster_ready' };
     }
 
     const loop = await generateCoverLoop({
