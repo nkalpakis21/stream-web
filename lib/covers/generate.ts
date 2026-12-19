@@ -13,7 +13,6 @@ import type { GenerationDocument, SongDocument } from '@/types/firestore';
 import { isFalCoverPipeline } from './config';
 import { isCoverModerationEnabled, readCoverModerationStatus } from './moderation';
 import {
-  COVER_POSTER_SYSTEM_PROMPT,
   clipCoverError,
   buildCoverLoopPrompt,
   buildCoverPosterPrompt,
@@ -163,11 +162,9 @@ export async function generateSongCover(
     const artist = await getArtistAdmin(song.artistId);
     const generation = await getLatestGeneration(song.id);
     const promptInput = {
-      artistName: artist?.name,
       title: song.title,
       songPrompt: generationPromptText(generation),
       lyrics: generationLyricsText(generation),
-      lore: artist?.lore,
       genres: artist?.styleDNA?.genres,
       moods: artist?.styleDNA?.moods,
       influences: artist?.styleDNA?.influences,
@@ -189,9 +186,11 @@ export async function generateSongCover(
         coverMotionStatus: 'pending',
         coverMotionError: null,
       });
+      const lookUrl =
+        typeof artist?.avatarURL === 'string' ? artist.avatarURL.trim() : '';
       const poster = await generateCoverPoster({
         prompt: buildCoverPosterPrompt(promptInput),
-        systemPrompt: COVER_POSTER_SYSTEM_PROMPT,
+        referenceImageUrl: /^https?:\/\//i.test(lookUrl) ? lookUrl : undefined,
       });
       const posterBytes = await downloadRemoteBytes(poster.url);
       posterUrl = await uploadSongCoverObject({

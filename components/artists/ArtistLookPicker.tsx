@@ -346,7 +346,15 @@ export function ArtistLookPicker({
       {looks.length > 0 && (
         <div>
           <p className="text-xs font-medium text-muted-foreground mb-2">Pick one generated look</p>
-          <div className={`grid gap-3 ${isLockMode ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
+          <div
+            className={`grid gap-3 ${
+              looks.length === 1
+                ? 'max-w-[232px] grid-cols-1'
+                : isLockMode
+                  ? 'grid-cols-2'
+                  : 'grid-cols-2 sm:grid-cols-4'
+            }`}
+          >
             {looks.map((url, index) => {
               const isSelected = selectedUrl === url;
               return (
@@ -633,7 +641,11 @@ export function ArtistLookPicker({
               {looks.length > 0 && (
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-2">Pick one generated look</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div
+                    className={`grid gap-3 ${
+                      looks.length === 1 ? 'max-w-[232px] grid-cols-1' : 'grid-cols-2 sm:grid-cols-4'
+                    }`}
+                  >
                     {looks.map((url, index) => {
                       const isSelected = selectedUrl === url;
                       return (
