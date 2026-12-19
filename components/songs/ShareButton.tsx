@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Check, Share2 } from 'lucide-react';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { reportClientFunnelEvent } from '@/lib/analytics/reportFunnel';
 import { shareUrl } from '@/lib/brand/site';
@@ -58,10 +59,10 @@ export function ShareButton({ url, title, artistName, songId, artistId }: ShareB
       <button
         type="button"
         onClick={handleShare}
-        className="listen-btn-ghost min-h-11"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-opacity hover:opacity-70"
         aria-label="Share"
       >
-        {copied ? 'Copied' : 'Share'}
+        {copied ? <Check className="h-5 w-5" aria-hidden /> : <Share2 className="h-5 w-5" aria-hidden />}
       </button>
     </>
   );

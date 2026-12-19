@@ -105,7 +105,7 @@ async function SongPageBody({
   return (
     <div className="min-h-screen bg-background">
       <ClearOwnerRecovery kind="song" id={song.id} />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
         <SongStage
           songId={song.id}
           songTitle={song.title}
@@ -143,7 +143,7 @@ async function SongPageBody({
             </div>
           )}
         </SongStage>
-        <div className="mt-6 mb-10 flex flex-col items-start gap-3">
+        <div className="mt-3 mb-6 flex flex-col items-start gap-2">
           <SongOwnerActions
             songId={song.id}
             songTitle={song.title}
@@ -183,7 +183,7 @@ async function SongPageBody({
               ownerView ? generations.map((generation) => ownerGenerationClientRef(generation)) : []
             }
           />
-          <p className="text-xs sm:text-sm text-muted-foreground mt-2 sm:mt-3">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Created {timeAgo}
           </p>
         </div>

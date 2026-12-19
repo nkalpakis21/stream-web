@@ -90,7 +90,8 @@ export function SongStage({
     () => versions.filter(v => v.audioURL && v.audioExpired !== true),
     [versions]
   );
-  const { play, nowPlaying, isPlaying } = useSongPlayer();
+  const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
+  const playingThis = Boolean(isPlaying && nowPlaying?.songId === songId);
   const [activeId, setActiveId] = useState(
     playable.find(v => v.isPrimary)?.id || playable[0]?.id || null
   );
@@ -108,7 +109,7 @@ export function SongStage({
       });
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
       <SongCoverStack
         cover={
           <>
@@ -140,31 +141,68 @@ export function SongStage({
         below={belowCover}
       />
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="listen-h1" data-entity="track">{songTitle}</h1>
-          {titleClock ? (
-            <span className="song-stage-duration">{titleClock}</span>
-          ) : null}
-          <AiMark />
-        </div>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-          <ArtistFace
-            name={artistName}
-            sources={artistFaceSources(artistPhotoUrl, songCoverCandidates(coverFields))}
-            size="row"
-          />
-          <MaybeArtistLink
-            artistId={artistId}
-            linkable={artistLinkable}
-            className={
-              artistLinkable
-                ? 'inline-block text-lg text-primary underline-offset-4 hover:underline'
-                : 'inline-block text-lg text-muted-foreground'
-            }
-            dataEntity="artist"
-          >
-            {artistName}
-          </MaybeArtistLink>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h1 className="listen-h1 song-stage-title" data-entity="track">{songTitle}</h1>
+              {titleClock ? (
+                <span className="song-stage-duration">{titleClock}</span>
+              ) : null}
+              <AiMark />
+            </div>
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2">
+              <ArtistFace
+                name={artistName}
+                sources={artistFaceSources(artistPhotoUrl, songCoverCandidates(coverFields))}
+                size="row"
+              />
+              <MaybeArtistLink
+                artistId={artistId}
+                linkable={artistLinkable}
+                className={
+                  artistLinkable
+                    ? 'inline-block text-base text-primary underline-offset-4 hover:underline'
+                    : 'inline-block text-base text-muted-foreground'
+                }
+                dataEntity="artist"
+              >
+                {artistName}
+              </MaybeArtistLink>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {currentAudio ? (
+              <button
+                type="button"
+                className="listen-btn-primary h-10 min-h-10 px-3 text-sm"
+                aria-label={playingThis ? 'Pause' : 'Play'}
+                onClick={() => {
+                  if (nowPlaying?.songId === songId) {
+                    togglePlayPause();
+                    return;
+                  }
+                  play({
+                    songId,
+                    songTitle,
+                    artistName,
+                    artistId: artistId || undefined,
+                    ...playerCoverPayload(coverFields),
+                    audioUrl: currentAudio,
+                  });
+                  reportSharePagePlay(songId, artistId || undefined);
+                }}
+              >
+                {playingThis ? 'Pause' : 'Play'}
+              </button>
+            ) : null}
+            <ShareButton
+              url={shareUrl}
+              title={songTitle}
+              artistName={artistName}
+              songId={songId}
+              artistId={artistId || undefined}
+            />
+          </div>
         </div>
         <PlayCount count={playCount} variant="sentence" />
         {pending && !currentAudio && (
@@ -178,7 +216,7 @@ export function SongStage({
         )}
 
         {playable.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {playable.map((version, index) => {
               const label = String.fromCharCode(65 + index);
               const selected = version.id === (active?.id ?? activeId);
@@ -221,15 +259,6 @@ export function SongStage({
             })}
           </div>
         )}
-        <div className="mt-6">
-          <ShareButton
-            url={shareUrl}
-            title={songTitle}
-            artistName={artistName}
-            songId={songId}
-            artistId={artistId || undefined}
-          />
-        </div>
         {children}
       </div>
     </div>
