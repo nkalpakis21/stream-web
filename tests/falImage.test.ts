@@ -104,13 +104,21 @@ describe('fal still-image payload', () => {
     assert.match(lookBody, /numImages: ARTIST_LOOK_COUNT/);
   });
 
-  it('passes a valid artist avatar into cover edit and falls back without one', () => {
+  it('never passes an artist avatar into song cover generation', () => {
     const generate = readFileSync('lib/covers/generate.ts', 'utf8');
     const fal = readFileSync('lib/ai/fal.ts', 'utf8');
-    assert.match(generate, /artist\?\.avatarURL/);
-    assert.match(generate, /referenceImageUrl: \/\^https\?:\\\/\\\/\/i\.test\(lookUrl\) \? lookUrl : undefined/);
+    assert.equal(generate.includes('referenceImageUrl'), false);
+    assert.equal(generate.includes('avatarURL'), false);
+    assert.equal(generate.includes('getArtistAdmin'), false);
     assert.equal(generate.includes('artistName: artist?.name'), false);
     assert.equal(generate.includes('lore: artist?.lore'), false);
+    assert.equal(generate.includes('artist?.styleDNA?.genres'), false);
+    assert.equal(generate.includes('artist?.styleDNA?.moods'), false);
+    assert.equal(generate.includes('artist?.styleDNA?.influences'), false);
+    assert.match(
+      generate,
+      /generateCoverPoster\(\{\s*prompt: buildCoverPosterPrompt\(promptInput\),\s*\}\)/
+    );
     assert.match(fal, /getFalFluxCoverModel\(Boolean\(referenceImageUrl\)\)/);
     assert.match(fal, /imageUrl: referenceImageUrl/);
     assert.match(fal, /\/\^https\?:\\\/\\\/\/i\.test\(trimmedReference\)/);
@@ -152,40 +160,77 @@ describe('fal still-image payload', () => {
 });
 
 describe('cover poster prompt', () => {
-  it('keeps each song specific and omits artist name, lore, and influences', () => {
+  it('includes the song title, song prompt, and lyrics, with no artist info', () => {
+    const promptSource = readFileSync('lib/covers/prompt.ts', 'utf8');
+    const generateSource = readFileSync('lib/covers/generate.ts', 'utf8');
     const night = buildCoverPosterPrompt({
-      artistName: 'Mira',
       title: 'Last Train Home',
       songPrompt: 'empty platform, late winter, one suitcase',
       lyrics: 'The last car leaves without me',
-      lore: 'A quiet singer from a port city with a long biography.',
-      moods: ['lonely'],
-      genres: ['indie'],
-      influences: ['should-not-appear-in-cover-prompt'],
     });
     const kitchen = buildCoverPosterPrompt({
-      artistName: 'Mira',
       title: 'Salt on the Counter',
       songPrompt: 'a bright kitchen after an argument',
       lyrics: 'You left the radio on',
-      moods: ['tender'],
     });
 
+    assert.equal(
+      night,
+      'Album poster for the song "Last Train Home". empty platform, late winter, one suitcase The last car leaves without me'
+    );
+    assert.equal(
+      kitchen,
+      'Album poster for the song "Salt on the Counter". a bright kitchen after an argument You left the radio on'
+    );
     assert.match(night, /Last Train Home/);
     assert.match(night, /empty platform/);
     assert.match(night, /The last car leaves without me/);
     assert.match(kitchen, /Salt on the Counter/);
     assert.match(kitchen, /bright kitchen/);
+    assert.match(kitchen, /You left the radio on/);
     assert.notEqual(night, kitchen);
+    assert.equal(night.includes('Mood:'), false);
+    assert.equal(night.includes('Sound:'), false);
     assert.equal(night.includes('A beach song is a beach scene'), false);
     assert.equal(night.includes('night-drive song is a night drive'), false);
     assert.equal(night.includes('No typography'), false);
-    assert.equal(night.includes('should-not-appear-in-cover-prompt'), false);
     assert.equal(night.includes('Light artist context'), false);
-    assert.equal(night.includes('Mira'), false);
-    assert.equal(night.includes('quiet singer'), false);
     assert.equal(night.includes('figure may suggest'), false);
-    assert.equal(kitchen.includes('Mira'), false);
+    assert.equal(promptSource.includes('artistName'), false);
+    assert.equal(/\blore\b/.test(promptSource), false);
+    assert.equal(/\bgenres\b/.test(promptSource), false);
+    assert.equal(/\bmoods\b/.test(promptSource), false);
+    assert.equal(/\binfluences\b/.test(promptSource), false);
+    assert.equal(generateSource.includes('artistName'), false);
+    assert.equal(/\blore\b/.test(generateSource), false);
+    assert.equal(generateSource.includes('styleDNA'), false);
+    assert.equal(/\bgenres\b/.test(generateSource), false);
+    assert.equal(/\bmoods\b/.test(generateSource), false);
+    assert.equal(/\binfluences\b/.test(generateSource), false);
+    assert.equal(generateSource.includes('referenceImageUrl'), false);
+    assert.equal(generateSource.includes('avatarURL'), false);
+  });
+
+  it('keeps the song title when prompt and lyrics are empty', () => {
+    assert.equal(
+      buildCoverPosterPrompt({ title: 'Last Train Home' }),
+      'Album poster for the song "Last Train Home".'
+    );
+    assert.equal(
+      buildCoverPosterPrompt({}),
+      'Album poster for the song "Untitled".'
+    );
+    assert.equal(
+      buildCoverPosterPrompt({ title: '   ', songPrompt: '  ', lyrics: '' }),
+      'Album poster for the song "Untitled".'
+    );
+    assert.equal(
+      buildCoverPosterPrompt({
+        title: 'Only Lyrics',
+        lyrics: 'You left the radio on',
+      }),
+      'Album poster for the song "Only Lyrics". You left the radio on'
+    );
   });
 
   it('clips song prompt and lyrics at the raised cover limits', () => {
@@ -195,6 +240,7 @@ describe('cover poster prompt', () => {
       lyrics: `LYRICSTART ${'l'.repeat(5100)} LYRICEND`,
     });
 
+    assert.match(prompt, /Album poster for the song "Clip Check"\./);
     assert.match(prompt, /PROMPTSTART/);
     assert.equal(prompt.includes('PROMPTEND'), false);
     assert.match(prompt, /LYRICSTART/);
