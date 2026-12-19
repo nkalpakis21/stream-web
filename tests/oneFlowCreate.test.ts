@@ -251,7 +251,7 @@ describe('create screen', () => {
     );
     assert.match(empty, /data-face-placeholder/);
     assert.doesNotMatch(empty, /data-face-initials/);
-    assert.equal((empty.match(/data-look-skeleton/g) || []).length, 4);
+    assert.equal((empty.match(/data-look-skeleton/g) || []).length, 1);
     assert.match(empty, /motion-safe:animate-pulse/);
     assert.match(empty, /rounded-\[12px\]/);
 

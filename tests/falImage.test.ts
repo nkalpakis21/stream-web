@@ -8,10 +8,7 @@ import {
   isFluxFalModel,
 } from '../lib/ai/falImage';
 import { getFalFluxCoverModel } from '../lib/covers/config';
-import {
-  COVER_POSTER_SYSTEM_PROMPT,
-  buildCoverPosterPrompt,
-} from '../lib/covers/prompt';
+import { buildCoverPosterPrompt } from '../lib/covers/prompt';
 
 function setEnv(name: string, value: string | undefined) {
   if (value === undefined) delete process.env[name];
@@ -39,7 +36,6 @@ describe('fal still-image payload', () => {
       buildFalStillImageInput({
         model: NANO_BANANA_3_MODEL,
         prompt: 'A rain-soaked rooftop at dawn.',
-        systemPrompt: COVER_POSTER_SYSTEM_PROMPT,
         numImages: 1,
       }),
       {
@@ -52,7 +48,6 @@ describe('fal still-image payload', () => {
         safety_tolerance: '4',
         enable_web_search: true,
         enable_image_search: true,
-        system_prompt: COVER_POSTER_SYSTEM_PROMPT,
       }
     );
     assert.deepEqual(
@@ -60,13 +55,13 @@ describe('fal still-image payload', () => {
         model: NANO_BANANA_3_EDIT_MODEL,
         prompt: 'Keep this face.',
         imageUrl: 'https://cdn.example/face.jpg',
-        numImages: 4,
+        numImages: 1,
       }),
       {
         prompt: 'Keep this face.',
         aspect_ratio: '1:1',
         resolution: '1K',
-        num_images: 4,
+        num_images: 1,
         output_format: 'jpeg',
         thinking_level: 'medium',
         safety_tolerance: '4',
@@ -89,14 +84,36 @@ describe('fal still-image payload', () => {
     assert.equal(payload.enable_image_search, false);
   });
 
-  it('does not send a system prompt on artist look requests', () => {
+  it('does not send a system prompt on artist look or song cover requests', () => {
     const looks = readFileSync('lib/ai/fal.ts', 'utf8');
     const artistLook = readFileSync('lib/ai/artistLook.ts', 'utf8');
+    const prompt = readFileSync('lib/covers/prompt.ts', 'utf8');
+    const generate = readFileSync('lib/covers/generate.ts', 'utf8');
     const lookCall = looks.slice(looks.indexOf('export async function generateArtistLooks'));
     const lookBody = lookCall.slice(0, lookCall.indexOf('export async function generateCoverPoster'));
+    const coverCall = looks.slice(looks.indexOf('export async function generateCoverPoster'));
+    const coverBody = coverCall.slice(0, coverCall.indexOf('export async function generateCoverLoop'));
     assert.equal(artistLook.includes('ARTIST_LOOK_SYSTEM_PROMPT'), false);
+    assert.equal(prompt.includes('COVER_POSTER_SYSTEM_PROMPT'), false);
     assert.equal(lookBody.includes('systemPrompt'), false);
-    assert.match(looks, /systemPrompt: input\.systemPrompt \?\? COVER_POSTER_SYSTEM_PROMPT/);
+    assert.equal(coverBody.includes('systemPrompt'), false);
+    assert.equal(coverBody.includes('system_prompt'), false);
+    assert.equal(generate.includes('systemPrompt'), false);
+    assert.equal(generate.includes('COVER_POSTER_SYSTEM_PROMPT'), false);
+    assert.match(looks, /export const ARTIST_LOOK_COUNT = 1/);
+    assert.match(lookBody, /numImages: ARTIST_LOOK_COUNT/);
+  });
+
+  it('passes a valid artist avatar into cover edit and falls back without one', () => {
+    const generate = readFileSync('lib/covers/generate.ts', 'utf8');
+    const fal = readFileSync('lib/ai/fal.ts', 'utf8');
+    assert.match(generate, /artist\?\.avatarURL/);
+    assert.match(generate, /referenceImageUrl: \/\^https\?:\\\/\\\/\/i\.test\(lookUrl\) \? lookUrl : undefined/);
+    assert.equal(generate.includes('artistName: artist?.name'), false);
+    assert.equal(generate.includes('lore: artist?.lore'), false);
+    assert.match(fal, /getFalFluxCoverModel\(Boolean\(referenceImageUrl\)\)/);
+    assert.match(fal, /imageUrl: referenceImageUrl/);
+    assert.match(fal, /\/\^https\?:\\\/\\\/\/i\.test\(trimmedReference\)/);
   });
 
   it('keeps the Flux payload when a Flux model id is configured', () => {
@@ -135,15 +152,16 @@ describe('fal still-image payload', () => {
 });
 
 describe('cover poster prompt', () => {
-  it('keeps each song specific and leaves shared rules in the system prompt', () => {
+  it('keeps each song specific and omits artist name, lore, and influences', () => {
     const night = buildCoverPosterPrompt({
       artistName: 'Mira',
       title: 'Last Train Home',
       songPrompt: 'empty platform, late winter, one suitcase',
       lyrics: 'The last car leaves without me',
-      lore: `A quiet singer from a port city. ${'Long biography detail. '.repeat(12)}`,
+      lore: 'A quiet singer from a port city with a long biography.',
       moods: ['lonely'],
       genres: ['indie'],
+      influences: ['should-not-appear-in-cover-prompt'],
     });
     const kitchen = buildCoverPosterPrompt({
       artistName: 'Mira',
@@ -162,9 +180,32 @@ describe('cover poster prompt', () => {
     assert.equal(night.includes('A beach song is a beach scene'), false);
     assert.equal(night.includes('night-drive song is a night drive'), false);
     assert.equal(night.includes('No typography'), false);
-    assert.match(COVER_POSTER_SYSTEM_PROMPT, /No typography/);
-    assert.match(COVER_POSTER_SYSTEM_PROMPT, /sunset beach/);
-    assert.equal(night.includes('Long biography detail. Long biography detail. Long biography detail.'), true);
-    assert.equal((night.match(/Long biography detail/g) || []).length < 12, true);
+    assert.equal(night.includes('should-not-appear-in-cover-prompt'), false);
+    assert.equal(night.includes('Light artist context'), false);
+    assert.equal(night.includes('Mira'), false);
+    assert.equal(night.includes('quiet singer'), false);
+    assert.equal(night.includes('figure may suggest'), false);
+    assert.equal(kitchen.includes('Mira'), false);
+  });
+
+  it('clips song prompt and lyrics at the raised cover limits', () => {
+    const prompt = buildCoverPosterPrompt({
+      title: 'Clip Check',
+      songPrompt: `PROMPTSTART ${'p'.repeat(1100)} PROMPTEND`,
+      lyrics: `LYRICSTART ${'l'.repeat(5100)} LYRICEND`,
+    });
+
+    assert.match(prompt, /PROMPTSTART/);
+    assert.equal(prompt.includes('PROMPTEND'), false);
+    assert.match(prompt, /LYRICSTART/);
+    assert.equal(prompt.includes('LYRICEND'), false);
+
+    const kept = buildCoverPosterPrompt({
+      title: 'Clip Check',
+      songPrompt: `PROMPTSTART ${'p'.repeat(900)} PROMPTKEEP`,
+      lyrics: `LYRICSTART ${'l'.repeat(4800)} LYRICKEEP`,
+    });
+    assert.match(kept, /PROMPTKEEP/);
+    assert.match(kept, /LYRICKEEP/);
   });
 });

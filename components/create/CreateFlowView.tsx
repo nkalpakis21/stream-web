@@ -228,16 +228,20 @@ export function CreateFlowView({
           ) : null}
 
           {generating || looks.length > 0 ? (
-            <div className="mt-4 grid grid-cols-2 gap-3" data-look-grid>
+            <div
+              className={`mt-4 grid gap-3 ${
+                generating || looks.length === 1 ? 'max-w-[220px] grid-cols-1' : 'grid-cols-2'
+              }`}
+              data-look-grid
+            >
               {generating
-                ? [0, 1, 2, 3].map(index => (
+                ? (
                     <div
-                      key={index}
                       data-look-skeleton
                       className="aspect-square rounded-[12px] bg-[#1C1C28] motion-safe:animate-pulse"
                     />
-                  ))
-                : looks.slice(0, 4).map((url, index) => {
+                  )
+                : looks.map((url, index) => {
                     const selected = faceUrl === url;
                     return (
                       <button

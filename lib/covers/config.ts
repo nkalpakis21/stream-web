@@ -2,7 +2,8 @@
  * Fal cover pipeline flags and model ids (STR-52 PR1).
  *
  * COVER_PIPELINE=fal — new gens use a Nano Banana 3 poster + Luma Ray loop.
- * Song posters are text-to-image (song scene + light artist identity as text).
+ * Song posters use the artist look as a Nano Banana 3 edit reference when a
+ * valid http(s) avatar URL exists, otherwise text-to-image.
  * Unset / any other value keeps MusicGPT still album covers.
  *
  * Optional model overrides (server-only). Unset defaults to Nano Banana 3.
