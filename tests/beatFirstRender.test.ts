@@ -171,10 +171,10 @@ describe('beat-first render', () => {
     assert.match(html, /data-feel-sheet/);
     assert.match(html, /role="dialog"/);
     assert.match(html, /data-part="feel-energy"/);
-    assert.match(html, />Feel</);
-    assert.match(html, />Energy</);
-    assert.match(html, /data-feel="Chill"/);
-    assert.match(html, /data-energy="Steady"/);
+    assert.equal(html.includes('>Feel<'), false);
+    assert.equal(html.includes('>Energy<'), false);
+    assert.equal(html.includes('data-feel='), false);
+    assert.equal(html.includes('data-energy='), false);
     assert.equal(html.includes('>Voice<'), false);
     assert.equal(html.includes('>Words<'), false);
     assert.equal(html.includes('How they sing'), false);

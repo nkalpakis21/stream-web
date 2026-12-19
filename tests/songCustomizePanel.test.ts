@@ -50,7 +50,9 @@ describe('song customize panel', () => {
   it('hides voice and words when the beat switch is on', () => {
     const off = panel(initialSongCustomize(defaults));
     assert.match(off, /Make it yours/);
-    assert.match(off, /Nova(?:'|&#x27;)s voice · Nova writes the words · Chill, Happy, Steady/);
+    assert.match(off, /Nova(?:'|&#x27;)s voice · Nova writes the words/);
+    assert.equal(off.includes('data-feel='), false);
+    assert.equal(off.includes('data-energy='), false);
     assert.match(off, /Just the beat, no vocals/);
     assert.match(off, /data-chevron="true"/);
     assert.match(off, /data-open="true"/);
@@ -72,11 +74,11 @@ describe('song customize panel', () => {
     assert.match(off, /rounded-\[12px\]/);
     assert.match(off, /#14141C/);
     assert.match(off, /#2A2A38/);
-    assert.match(off, /data-usual="true"/);
+    assert.equal(off.includes('data-usual="true"'), false);
     assert.match(off, />Voice</);
     assert.match(off, />Words</);
-    assert.match(off, />Feel</);
-    assert.match(off, />Energy</);
+    assert.equal(off.includes('>Feel<'), false);
+    assert.equal(off.includes('>Energy<'), false);
     assert.equal(off.includes('How they sing'), false);
     assert.equal(off.includes('>Soft<'), false);
     assert.equal(off.includes('Smooth'), false);
@@ -94,8 +96,9 @@ describe('song customize panel', () => {
     assert.match(on, /data-on="true"/);
     assert.match(on, /#E8E6F2/);
     assert.match(on, /#0A0A10/);
-    assert.match(on, /data-feel="Chill"/);
-    assert.match(on, /data-energy="Steady"/);
+    assert.equal(on.includes('data-feel='), false);
+    assert.equal(on.includes('data-energy='), false);
+    assert.equal(on.includes('A nudge, not exact'), false);
     assert.equal(on.includes('Her voice'), false);
     assert.equal(on.includes('Use my words'), false);
     assert.equal(on.includes('How they sing'), false);
@@ -107,16 +110,13 @@ describe('song customize panel', () => {
     assert.deepEqual(next, ['Chill', 'Sad']);
     const value: SongCustomizeValue = {
       ...initialSongCustomize(defaults),
-      feel: next,
-      energy: 'Fast',
       words: 'mine',
       lyrics: 'stay with me',
     };
     const html = panel(value);
-    assert.match(html, /aria-pressed="false"[^>]*data-feel="Hype"/);
-    assert.match(html, /aria-pressed="true"[^>]*data-feel="Chill"/);
-    assert.match(html, /aria-pressed="true"[^>]*data-feel="Sad"/);
-    assert.match(html, /usual/);
+    assert.equal(html.includes('data-feel='), false);
+    assert.equal(html.includes('>Feel<'), false);
+    assert.equal(html.includes('>Energy<'), false);
     assert.match(html, /placeholder="Write your words here"/);
     assert.match(html, /data-lyric-tags/);
     assert.match(html, /\[Verse\]/);
@@ -128,15 +128,15 @@ describe('song customize panel', () => {
     assert.equal(html.includes('data-lyrics-count'), false);
 
     const sentence = previewSentence({ artistName: 'Nova', value });
-    assert.equal(sentence, 'Nova will make a chill, sad, fast song, singing your words.');
+    assert.equal(sentence, 'Nova will make a song, singing your words.');
     const previewHtml = preview(value);
-    assert.match(previewHtml, /Nova will make a chill, sad, fast song, singing your words\./);
+    assert.match(previewHtml, /Nova will make a song, singing your words\./);
     assert.match(previewHtml, /Back to Nova(?:'|&#x27;)s defaults/);
     assert.match(previewHtml, /min-h-11/);
     assert.equal(previewHtml.includes('exactly'), false);
 
     const quiet = preview(initialSongCustomize(defaults));
-    assert.match(quiet, /Nova will make a chill, happy, steady song\./);
+    assert.match(quiet, /Nova will make a song\./);
     assert.equal(quiet.includes('Back to Nova'), false);
   });
 
