@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { getSongPath } from '@/lib/firebase/collections';
+import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { songEditStageLabel, readSongEdit } from '@/lib/songs/songEdit';
 
 const JOB_KEY = 'stream.songJob.v2';
@@ -109,9 +110,10 @@ export function SongJobBar() {
             setJob(null);
           }
         }}
-        className="mx-auto flex max-w-3xl flex-col gap-2 rounded-[14px] border border-white/10 bg-[#14141C]/95 px-4 py-3 shadow-lg"
+        className="mx-auto flex max-w-3xl items-center gap-3 rounded-[14px] border border-white/10 bg-[#14141C]/95 px-4 py-3 shadow-lg"
       >
-        <div className="flex items-center justify-between gap-3 text-sm text-[#F5F4F8]">
+        {ready ? null : <SoundWaveLoader size="sm" className="text-[#E8E6F2]" />}
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-3 text-sm text-[#F5F4F8]">
           <span className="truncate font-medium">
             {job.title || 'Untitled song'}
             {job.artistName ? ` · ${job.artistName}` : ''}
@@ -119,11 +121,6 @@ export function SongJobBar() {
           <span className="shrink-0 text-xs text-[#8B8896]">
             {ready ? 'Tap to play' : `${label}${eta}`}
           </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#2A2A38]" aria-hidden>
-          <div
-            className={`h-full rounded-full bg-[#E8E6F2] ${ready ? 'w-full' : 'song-job-bar-fill'}`}
-          />
         </div>
       </Link>
     </div>

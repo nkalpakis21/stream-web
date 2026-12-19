@@ -10,6 +10,7 @@ import { GenerationStillRunning, createGeneration } from '@/lib/services/generat
 import type { CoverFields } from '@/lib/covers/resolve';
 import type { CoverModerationStatus } from '@/lib/covers/moderation';
 import { CoverModerationNotice } from '@/components/songs/CoverModerationNotice';
+import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import type { OwnerSongTileState } from '@/lib/songs/ownerTile';
 import './audio-unavailable.css';
 
@@ -75,6 +76,11 @@ export function UnavailableAudioRowView({
           sizes="(max-width: 768px) 50vw, 25vw"
           emptyInitials={emptyInitials}
         />
+        {state === 'generating' ? (
+          <span className="audio-unavailable-wave">
+            <SoundWaveLoader size="md" />
+          </span>
+        ) : null}
       </div>
       {coverNote ? <div className="px-3 pt-2">{coverNote}</div> : null}
       <div className="p-3">

@@ -6,6 +6,7 @@ import { db } from '@/lib/firebase/config';
 import type { SongDocument, SongVersionDocument } from '@/types/firestore';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { setPrimarySongVersion } from '@/lib/services/songs';
+import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { Star, StarOff } from 'lucide-react';
 
@@ -103,7 +104,7 @@ export function SongVersionsSection({
           <h2 className="text-2xl font-bold tracking-tight">Versions</h2>
           {hasPendingGeneration && !hasAnyAudio && (
             <span className="text-sm text-muted-foreground flex items-center gap-2">
-              <span className="w-2 h-2 bg-accent rounded-full animate-pulse" />
+              <SoundWaveLoader size="sm" className="text-accent" />
               Generating…
             </span>
           )}
