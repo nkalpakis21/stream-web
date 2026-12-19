@@ -553,7 +553,10 @@ service cloud.firestore {
     }
 
     match /songs/{songId} {
-      allow get: if resource.data.isPublic == true || isOwner(resource.data.ownerId);
+      // Song create reads the deterministic id before the doc exists.
+      // A missing doc has no resource.data, so signed-in get must allow resource == null.
+      allow get: if (signedIn() && resource == null)
+        || (resource != null && (resource.data.isPublic == true || isOwner(resource.data.ownerId)));
       allow list: if resource.data.isPublic == true
         || (signedIn() && resource.data.ownerId == request.auth.uid);
 
