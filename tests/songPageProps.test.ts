@@ -125,4 +125,15 @@ describe('owner song page generation props', () => {
     assert.equal(page.includes('generation.output?.metadata as Record'), false);
     assert.match(helper, /toPlain\(generation\.output\.metadata\)/);
   });
+
+  it('hides post-creation Fix a section, Remix, and Change voice actions', () => {
+    const actions = readFileSync('components/songs/SongOwnerActions.tsx', 'utf8');
+    const page = readFileSync('app/songs/[id]/page.tsx', 'utf8');
+    assert.equal(actions.includes('SongEditPanel'), false);
+    assert.equal(actions.includes('Fix a section'), false);
+    assert.equal(actions.includes('Change voice'), false);
+    assert.match(actions, /DeleteSongButton/);
+    assert.match(page, /SongOwnerActions/);
+    assert.equal(page.includes('SongEditPanel'), false);
+  });
 });

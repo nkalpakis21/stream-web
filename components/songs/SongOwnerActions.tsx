@@ -1,7 +1,6 @@
 'use client';
 
 import { useAuth } from '@/components/providers/AuthProvider';
-import { SongEditPanel } from '@/components/songs/SongEditPanel';
 import type { VoiceGenerationRef, VoiceVersionRef } from '@/lib/songs/voiceChange';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 import { DeleteSongButton } from './DeleteSongButton';
@@ -37,12 +36,6 @@ export function SongOwnerActions({
   songId,
   songTitle,
   ownerId,
-  artistVoice = null,
-  voices = [],
-  songVoiceSlug = null,
-  song,
-  versions,
-  generations,
 }: SongOwnerActionsProps) {
   const { user } = useAuth();
 
@@ -52,9 +45,6 @@ export function SongOwnerActions({
 
   return (
     <div className="flex flex-col gap-3">
-      {song.audioReady === false ? null : (
-        <SongEditPanel songId={songId} songTitle={songTitle} />
-      )}
       <DeleteSongButton songId={songId} songTitle={songTitle} />
     </div>
   );
