@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
 import { PlayableArt } from '@/components/songs/PlayableArt';
 import { CoverModerationNotice } from '@/components/songs/CoverModerationNotice';
 import { ShareButton } from '@/components/songs/ShareButton';
@@ -10,7 +11,7 @@ import { AiMark } from '@/components/brand/AiMark';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { reportSharePagePlay } from '@/lib/analytics/sharePlay';
 import { coverFieldsFromSong, playerCoverPayload, type CoverFields } from '@/lib/covers/resolve';
-import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
+import { artistFaceSources } from '@/lib/images/artistFace';
 import { PlayCount } from '@/components/songs/PlayCount';
 import { shouldStartVersion } from '@/lib/utils/playTracking';
 import { SongCoverStack } from '@/components/songs/SongCoverStack';
@@ -141,7 +142,7 @@ export function SongStage({
         below={belowCover}
       />
       <div className="min-w-0">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <h1 className="listen-h1 song-stage-title" data-entity="track">{songTitle}</h1>
@@ -150,31 +151,33 @@ export function SongStage({
               ) : null}
               <AiMark />
             </div>
-            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2">
-              <ArtistFace
-                name={artistName}
-                sources={artistFaceSources(artistPhotoUrl, songCoverCandidates(coverFields))}
-                size="row"
-              />
+            <div className="mt-1.5 flex min-w-0 items-center">
               <MaybeArtistLink
                 artistId={artistId}
                 linkable={artistLinkable}
                 className={
                   artistLinkable
-                    ? 'inline-block text-base text-primary underline-offset-4 hover:underline'
-                    : 'inline-block text-base text-muted-foreground'
+                    ? 'inline-flex min-h-11 min-w-0 items-center gap-2 text-base text-primary underline-offset-4 hover:underline'
+                    : 'inline-flex min-h-11 min-w-0 items-center gap-2 text-base text-muted-foreground'
                 }
                 dataEntity="artist"
               >
-                {artistName}
+                <span className="song-stage-artist-face">
+                  <ArtistFace
+                    name={artistName}
+                    sources={artistFaceSources(artistPhotoUrl, [])}
+                    size="row"
+                  />
+                </span>
+                <span className="truncate">{artistName}</span>
               </MaybeArtistLink>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             {currentAudio ? (
               <button
                 type="button"
-                className="listen-btn-primary h-10 min-h-10 px-3 text-sm"
+                className="listen-btn-primary song-stage-play"
                 aria-label={playingThis ? 'Pause' : 'Play'}
                 onClick={() => {
                   if (nowPlaying?.songId === songId) {
@@ -192,7 +195,11 @@ export function SongStage({
                   reportSharePagePlay(songId, artistId || undefined);
                 }}
               >
-                {playingThis ? 'Pause' : 'Play'}
+                {playingThis ? (
+                  <Pause className="h-5 w-5" aria-hidden />
+                ) : (
+                  <Play className="ml-0.5 h-5 w-5" aria-hidden />
+                )}
               </button>
             ) : null}
             <ShareButton
