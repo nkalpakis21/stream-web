@@ -17,11 +17,10 @@
 
 import { fal } from '@fal-ai/client';
 import { getFalFluxCoverModel, getFalLumaCoverModel } from '@/lib/covers/config';
-import { COVER_POSTER_SYSTEM_PROMPT } from '@/lib/covers/prompt';
 import { buildArtistLookPrompt, type ArtistLookPromptInput } from './artistLook';
 import { buildFalStillImageInput } from './falImage';
 
-export const ARTIST_LOOK_COUNT = 4;
+export const ARTIST_LOOK_COUNT = 1;
 
 export function isFalConfigured(): boolean {
   return Boolean(process.env.FAL_KEY?.trim());
@@ -120,13 +119,12 @@ function extractVideoUrl(result: FalVideoResult): string | undefined {
 }
 
 /**
- * One poster still for a song cover. Song covers are text-to-image
- * from the song scene. Optional referenceImageUrl switches to i2i; the
- * song job does not pass the artist look.
+ * One poster still for a song cover. A valid artist look URL switches
+ * Nano Banana 3 to /edit with that image as the reference. Missing or
+ * non-http(s) URLs stay on text-to-image.
  */
 export async function generateCoverPoster(input: {
   prompt: string;
-  systemPrompt?: string;
   referenceImageUrl?: string;
 }): Promise<GeneratedCoverAsset> {
   if (!isFalConfigured()) {
@@ -135,13 +133,15 @@ export async function generateCoverPoster(input: {
     );
   }
 
-  const referenceImageUrl = input.referenceImageUrl?.trim();
+  const trimmedReference = input.referenceImageUrl?.trim() || '';
+  const referenceImageUrl = /^https?:\/\//i.test(trimmedReference)
+    ? trimmedReference
+    : undefined;
   const model = getFalFluxCoverModel(Boolean(referenceImageUrl));
   const result = (await fal.subscribe(model, {
     input: buildFalStillImageInput({
       model,
       prompt: input.prompt,
-      systemPrompt: input.systemPrompt ?? COVER_POSTER_SYSTEM_PROMPT,
       imageUrl: referenceImageUrl,
       numImages: 1,
       fluxStrength: 0.65,
