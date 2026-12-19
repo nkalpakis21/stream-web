@@ -200,7 +200,7 @@ function ChatPageContent() {
                 aria-label="Back"
                 className="flex lg:hidden h-11 w-11 shrink-0 items-center justify-center border-0 bg-transparent transition-opacity hover:opacity-70"
               >
-                <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </Link>
             ) : null}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

@@ -6,7 +6,7 @@ import { HomeListenSkeleton } from '@/components/homepage/HomeListenSkeleton';
 import type { SongDocument } from '@/types/firestore';
 import { isCoverModerationEnabled, resolveVisibleCover } from '@/lib/covers/moderation';
 
-const HEAT_LIMIT = 10;
+const HEAT_LIMIT = 8;
 const DROPPED_LIMIT = 12;
 const SONGS_LIMIT = 24;
 const SONGS_FETCH = SONGS_LIMIT;
