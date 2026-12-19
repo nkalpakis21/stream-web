@@ -364,11 +364,11 @@ service cloud.firestore {
         && (!('createPrompt' in request.resource.data) || (
           request.resource.data.createPrompt is string
           && request.resource.data.createPrompt.size() > 0
-          && request.resource.data.createPrompt.size() <= 300
+          && request.resource.data.createPrompt.size() <= 1000
         ))
         && (!('createLyrics' in request.resource.data) || (
           request.resource.data.createLyrics is string
-          && request.resource.data.createLyrics.size() <= 2000
+          && request.resource.data.createLyrics.size() <= 5000
         ))
         && !('createOptions' in request.resource.data)
         && !('voiceSlug' in request.resource.data)
