@@ -56,7 +56,8 @@ describe('chat layout below and above lg', () => {
     assert.match(page, /href="\/chat"/);
     assert.match(page, /data-chat-back=""/);
     assert.match(page, /lg:hidden/);
-    assert.match(page, />\s*Back\s*</);
+    assert.match(page, /aria-label="Back"/);
+    assert.equal(/>\s*Back\s*</.test(page), false);
     assert.match(page, /setSelectedConversationId\(null\)/);
     assert.match(tailwind, /lib\/dm\/chatLayout\.ts/);
   });

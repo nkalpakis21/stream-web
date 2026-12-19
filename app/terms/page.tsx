@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { BackChevron } from '@/components/navigation/BackChevron';
 import { TERMS_VERSION } from '@/lib/brand/site';
 
 export const metadata = {
@@ -169,12 +169,7 @@ export default function TermsOfServicePage() {
           </div>
 
           <div className="mt-12 pt-8 border-t border-border/50">
-            <Link 
-              href="/"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              ← Back to Home
-            </Link>
+            <BackChevron href="/" className="text-muted-foreground hover:text-foreground" />
           </div>
         </div>
       </main>
