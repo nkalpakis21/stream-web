@@ -8,6 +8,7 @@ import { SongCreatePreview, SongCustomizePanel } from '@/components/create/SongC
 import { useSongCustomize } from '@/components/create/useSongCustomize';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { requestLyricsDraft } from '@/lib/create/lyricsDraftClient';
+import { SONG_PROMPT_MAX } from '@/lib/create/limits';
 import { SONG_LYRICS_MAX, toWireCreateOptions, type Energy, type FeelLabel } from '@/lib/create/songOptions';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
@@ -202,7 +203,7 @@ export function CreativeSongForm({
       return;
     }
 
-    if (formData.prompt.length > 300 || formData.prompt.trim().length === 0) {
+    if (formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0) {
       showToast('Please enter a valid prompt (max 1,000 characters)', 'error');
       return;
     }
@@ -456,33 +457,33 @@ export function CreativeSongForm({
               </label>
               <span
                 className={`text-xs font-medium transition-colors ${
-                  formData.prompt.length > 300
+                  formData.prompt.length > SONG_PROMPT_MAX
                     ? 'text-red-500'
-                    : formData.prompt.length > 250
+                    : formData.prompt.length > SONG_PROMPT_MAX - 100
                     ? 'text-yellow-500'
                     : 'text-muted-foreground'
                 }`}
               >
-                {formData.prompt.length} / 300
+                {formData.prompt.length} / {SONG_PROMPT_MAX}
               </span>
             </div>
             <textarea
               id="prompt"
               required
               rows={4}
-              maxLength={1000}
+              maxLength={SONG_PROMPT_MAX}
               value={formData.prompt}
               onChange={e => {
                 const value = e.target.value;
-                if (value.length <= 300) {
+                if (value.length <= SONG_PROMPT_MAX) {
                   setFormData({ ...formData, prompt: value });
                 }
               }}
               placeholder="Mood, feel, what the song should do…"
               className={`w-full px-4 py-3 border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all resize-none ${
-                formData.prompt.length > 300
+                formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
-                  : formData.prompt.length > 250
+                  : formData.prompt.length > SONG_PROMPT_MAX - 100
                   ? 'border-yellow-500 focus:ring-yellow-500'
                   : 'border-border'
               }`}
@@ -521,7 +522,7 @@ export function CreativeSongForm({
             <button
               type="submit"
               aria-busy={loading}
-              disabled={loading || formData.prompt.length > 1000 || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
+              disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
             >
               {loading ? (

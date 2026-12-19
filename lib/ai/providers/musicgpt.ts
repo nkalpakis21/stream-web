@@ -11,10 +11,10 @@ import { isFalCoverPipeline } from '@/lib/covers/config';
 import { redactForLog, redactSecrets, redactUrl } from '@/lib/webhooks/redactUrl';
 
 /**
- * MusicAI v2 default. v7 is the highest-quality non-streaming model.
+ * MusicAI v2 default. v7-pro is the Pro-plan model.
  * Do not send voice_id on this path: MusicGPT then forces v6.
  */
-export const MUSICGPT_DEFAULT_MODEL = 'v7';
+export const MUSICGPT_DEFAULT_MODEL = 'v7-pro';
 
 export type MusicGptApiVersion = 'v1' | 'v2';
 

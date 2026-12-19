@@ -45,7 +45,7 @@ export async function retryTransientGenerationFailure(
     uid: song.ownerId,
     songId: song.id,
     conversionIds,
-    model: 'v7',
+    model: 'v7-pro',
     apiVersion: 'v2',
   });
   await getAdminDb().collection(COLLECTIONS.generations).doc(generation.id).set(

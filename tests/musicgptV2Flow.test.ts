@@ -14,13 +14,13 @@ import { parseEditRange } from '../lib/songs/songEdit';
 import { toPlain } from '../lib/serialize/toPlain';
 
 describe('MusicGPT v2 flow', () => {
-  it('sends v7 with lyric timestamps and never a voice id', () => {
+  it('sends v7-pro with lyric timestamps and never a voice id', () => {
     const body = buildMusicGptCreateBody(
       { prompt: 'a night drive', lyrics: 'stay', music_style: 'soul', gender: 'female' },
       { version: 'v2' }
     );
-    assert.equal(MUSICGPT_DEFAULT_MODEL, 'v7');
-    assert.equal(body.model, 'v7');
+    assert.equal(MUSICGPT_DEFAULT_MODEL, 'v7-pro');
+    assert.equal(body.model, 'v7-pro');
     assert.equal(body.lyrics_timestamps, true);
     assert.equal('voice_id' in body, false);
   });
