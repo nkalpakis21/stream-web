@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { Figtree, Playfair_Display } from 'next/font/google';
@@ -13,6 +14,7 @@ import { Footer } from '@/components/layout/Footer';
 import { SiteHeader } from '@/components/navigation/SiteHeader';
 import { MobileTabBar } from '@/components/navigation/MobileTabBar';
 import { SongJobBar } from '@/components/songs/SongJobBar';
+import { BrowseReturnTracker } from '@/components/create/BrowseReturnTracker';
 import { ListenSurface } from '@/components/listen/ListenSurface';
 import {
   SITE_NAME,
@@ -107,6 +109,9 @@ export default function RootLayout({
                       <div className="flex-1">{children}</div>
                       <Footer />
                     </div>
+                    <Suspense fallback={null}>
+                      <BrowseReturnTracker />
+                    </Suspense>
                     <SongJobBar />
                     <MobileTabBar />
                   </SongPlayerProvider>
