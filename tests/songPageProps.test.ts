@@ -134,6 +134,19 @@ describe('owner song page generation props', () => {
     assert.match(share, /aria-label="Share"/);
     assert.equal(share.includes('listen-btn-ghost'), false);
     assert.equal(share.includes('>Share<'), false);
+    const header = stage.slice(
+      stage.indexOf('flex items-center justify-between'),
+      stage.indexOf('<PlayCount')
+    );
+    assert.match(header, /<ShareButton/);
+    assert.match(header, /listen-btn-primary song-stage-play/);
+    assert.match(header, /<ArtistFace/);
+    assert.match(header, /<MaybeArtistLink[\s\S]*<ArtistFace/);
+    assert.match(header, /artistFaceSources\(artistPhotoUrl, \[\]\)/);
+    assert.match(readFileSync('app/globals.css', 'utf8'), /\.listen-btn-primary\.song-stage-play[\s\S]*?padding:\s*0/);
+    assert.match(stage, /<Play className="ml-0.5 h-5 w-5"/);
+    assert.match(stage, /<Pause className="h-5 w-5"/);
+    assert.equal(stage.includes(">{playingThis ? 'Pause' : 'Play'}<"), false);
   });
 
   it('hides post-creation Fix a section, Remix, and Change voice actions', () => {
