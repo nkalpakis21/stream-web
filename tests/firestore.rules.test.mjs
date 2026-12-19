@@ -23,6 +23,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -280,6 +281,45 @@ test('a public song by a private artist is readable and the artist doc is not', 
     assert.equal(listed.docs.some(snapshot => snapshot.id === 'publicByPrivate'), true);
   }
   await assertSucceeds(getDoc(doc(dbFor('alice'), 'artists/privateArtist')));
+});
+
+test('signed-in get of a missing song succeeds and signed-out get is denied', async () => {
+  const alice = dbFor('alice');
+  const missing = await assertSucceeds(getDoc(doc(alice, 'songs/missingSong')));
+  assert.equal(missing.exists(), false);
+  await assertFails(getDoc(doc(dbFor(null), 'songs/missingSong')));
+});
+
+test('private song get stays owner-only and public song get still works', async () => {
+  await seedCatalog();
+  await assertFails(getDoc(doc(dbFor('bob'), 'songs/privateSong')));
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songs/privateSong')));
+  await assertSucceeds(getDoc(doc(dbFor(null), 'songs/song1')));
+  await assertSucceeds(getDoc(doc(dbFor('bob'), 'songs/song1')));
+});
+
+test('owner can create a song after reading a missing song id in a transaction', async () => {
+  await seedCatalog();
+  const alice = dbFor('alice');
+  const songRef = doc(alice, 'songs/c_alice_idem-key-create');
+  await assertSucceeds(runTransaction(alice, async (transaction) => {
+    const snap = await transaction.get(songRef);
+    assert.equal(snap.exists(), false);
+    transaction.set(songRef, songData({
+      id: 'c_alice_idem-key-create',
+      isPublic: false,
+      audioReady: false,
+      publicOnReady: true,
+      idempotencyKey: 'idem-key-create',
+      createPrompt: 'p'.repeat(1000),
+      createLyrics: 'l'.repeat(5000),
+      currentVersionId: 'createTxVer',
+    }));
+  }));
+  const created = await assertSucceeds(getDoc(songRef));
+  assert.equal(created.exists(), true);
+  assert.equal(created.data().createPrompt.length, 1000);
+  assert.equal(created.data().createLyrics.length, 5000);
 });
 
 test('owner can read and list their own private catalog', async () => {

@@ -90,8 +90,8 @@ export async function createSong(
   const idempotencyKey = isSongCreateIdempotencyKey(data.idempotencyKey)
     ? data.idempotencyKey
     : null;
-  const createPrompt = typeof data.prompt === 'string' ? data.prompt.trim().slice(0, 300) : '';
-  const createLyrics = typeof data.lyrics === 'string' ? data.lyrics.trim().slice(0, 2000) : '';
+  const createPrompt = typeof data.prompt === 'string' ? data.prompt.trim().slice(0, 1000) : '';
+  const createLyrics = typeof data.lyrics === 'string' ? data.lyrics.trim().slice(0, 5000) : '';
 
   const result = await commitIdempotentSongCreate<SongDocument>(
     {
