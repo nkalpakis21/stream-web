@@ -26,7 +26,8 @@ const tileOn = 'border-[#E8E6F2] bg-[#E8E6F2] text-[#0A0A10]';
 const ghostButton =
   'mt-3 min-h-12 rounded-[12px] border border-[#2A2A38] bg-[#14141C] px-4 text-sm font-semibold text-[#E8E6F2] disabled:opacity-40';
 const DRAFT_FAILED = "Couldn't write a draft.";
-const LYRICS_COUNT_FROM = 1800;
+const LYRICS_COUNT_FROM = 4500;
+const LYRIC_TAGS = ['[Verse]', '[Chorus]', '[Bridge]', '[Outro]'] as const;
 
 export type LyricsDraftRequest = (input: {
   sessionId: string;
@@ -336,10 +337,10 @@ export function SongCustomizePanel({
                     <textarea
                       aria-label="Your words"
                       rows={6}
-                      maxLength={2000}
+                      maxLength={SONG_LYRICS_MAX}
                       value={value.lyrics}
                       disabled={disabled}
-                      onChange={event => patch({ lyrics: event.target.value.slice(0, 2000) })}
+                      onChange={event => patch({ lyrics: event.target.value.slice(0, SONG_LYRICS_MAX) })}
                       placeholder="Write your words here"
                       className="w-full rounded-[12px] border border-[#2A2A38] bg-[#14141C] px-4 py-3 text-sm text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
                     />
@@ -356,8 +357,28 @@ export function SongCustomizePanel({
                       {SONG_LYRICS_MAX.toLocaleString('en-US')}
                     </p>
                   ) : null}
+                  <div className="mt-2 flex flex-wrap gap-2" data-lyric-tags>
+                    {LYRIC_TAGS.map(tag => (
+                      <button
+                        key={tag}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() =>
+                          patch({
+                            lyrics: `${value.lyrics}${value.lyrics && !value.lyrics.endsWith('\n') ? '\n' : ''}${tag}\n`.slice(
+                              0,
+                              SONG_LYRICS_MAX
+                            ),
+                          })
+                        }
+                        className="min-h-9 rounded-[10px] border border-[#2A2A38] px-2 text-xs text-[#E8E6F2]"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
                   <p className="mt-2 text-xs text-[#8B8896]">
-                    Tip: label parts like [Verse] and [Chorus]
+                    Edit the draft, including [Verse], [Chorus], [Bridge], and [Outro], before you generate.
                   </p>
                   {confirming ? (
                     <div className="mt-3" role="dialog" aria-label="Replace your edits?">

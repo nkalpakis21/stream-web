@@ -103,7 +103,11 @@ export function ArtistOwnerPanel({
         </div>
       </div>
 
-      <ArtistVoiceSection artistId={artist.id} voiceSlug={artist.voiceSlug} voices={voices} />
+      <ArtistVoiceSection
+        artistId={artist.id}
+        voiceSlug={artist.voiceSlug}
+        vocalIdentity={artist.vocalIdentity}
+      />
 
       <div className="owner-flat-card">
         <Suspense fallback={null}>

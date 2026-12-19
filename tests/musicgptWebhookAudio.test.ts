@@ -343,37 +343,33 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     assert.equal(second.status, 200);
 
     const storedVersions = versions(memory);
-    assert.equal(storedVersions.length, 2);
-    for (const conversionId of [CONV_A, CONV_B]) {
-      const version = storedVersions.find((row) => row.data.providerOutputId === conversionId);
-      const objectPath = songAudioObjectPath(SONG_ID, conversionId);
-      const file = bucket.files.get(objectPath);
-      assert.equal(file?.contentType, 'audio/mpeg');
-      assert.equal(version?.data.musicgptAudioUrl, audioUrl(conversionId));
-      assert.equal(version?.data.audioPersisted, true);
-      assert.equal(
-        version?.data.audioURL,
-        firebaseAudioDownloadUrl(BUCKET, objectPath, file?.token ?? '')
-      );
-    }
-    assert.deepEqual(bucket.saves, [
-      songAudioObjectPath(SONG_ID, CONV_A),
-      songAudioObjectPath(SONG_ID, CONV_B),
-    ]);
+    assert.equal(storedVersions.length, 1);
+    const conversionId = CONV_A;
+    const version = storedVersions.find((row) => row.data.providerOutputId === conversionId);
+    const objectPath = songAudioObjectPath(SONG_ID, conversionId);
+    const file = bucket.files.get(objectPath);
+    assert.equal(file?.contentType, 'audio/mpeg');
+    assert.equal(version?.data.musicgptAudioUrl, audioUrl(conversionId));
+    assert.equal(version?.data.audioPersisted, true);
+    assert.equal(
+      version?.data.audioURL,
+      firebaseAudioDownloadUrl(BUCKET, objectPath, file?.token ?? '')
+    );
+    assert.deepEqual(bucket.saves, [songAudioObjectPath(SONG_ID, CONV_A)]);
 
     const pendingAfterFirst = storedVersions[0];
     assert.equal(pendingAfterFirst?.data.audioPersisted, true);
     const generationDoc = memory.list(COLLECTIONS.generations).find((row) => row.id === 'gen-1');
     assert.equal(generationDoc?.data.status, 'completed');
     const output = generationDoc?.data.output as { audioURL: string; metadata: Record<string, { conversion_path: string; audioPersisted: boolean }> };
-    const pathB = songAudioObjectPath(SONG_ID, CONV_B);
+    const pathA = songAudioObjectPath(SONG_ID, CONV_A);
     assert.equal(
       output.audioURL,
-      firebaseAudioDownloadUrl(BUCKET, pathB, bucket.files.get(pathB)?.token ?? '')
+      firebaseAudioDownloadUrl(BUCKET, pathA, bucket.files.get(pathA)?.token ?? '')
     );
     assert.equal(output.metadata[`conversion_${CONV_A}`].conversion_path, audioUrl(CONV_A));
-    assert.equal(output.metadata[`conversion_${CONV_B}`].audioPersisted, true);
     assert.equal(output.metadata[`conversion_${CONV_A}`].audioPersisted, true);
+    assert.equal(output.metadata[`conversion_${CONV_B}`], undefined);
   });
 
   it('falls back to the MusicGPT URL when the copy fails', async () => {
@@ -664,13 +660,10 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     assert.equal((await processMusicGptWebhook(body)).status, 200);
 
     const stored = versions(memory);
-    assert.equal(stored.length, 2);
-    const take2 = stored.find((row) => row.data.providerOutputId === CONV_B);
+    assert.equal(stored.length, 1);
     const take1 = stored.find((row) => row.data.providerOutputId === CONV_A);
-    assert.equal(take2?.data.isPrimary, false);
     assert.equal(take1?.data.isPrimary, true);
-    assert.equal(typeof take2?.data.audioURL, 'string');
-    assert.equal((take2?.data.audioURL as string).includes(CONV_B), true);
+    assert.equal(stored.some((row) => row.data.providerOutputId === CONV_B), false);
 
     const songDoc = memory.list(COLLECTIONS.songs).find((row) => row.id === SONG_ID);
     assert.equal(songDoc?.data.currentVersionId, 'ver-1');
@@ -685,19 +678,17 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     assert.equal(generationDoc?.data.status, 'completed');
     const output = generationDoc?.data.output as { audioURL: string };
     assert.equal(output.audioURL, 'https://cdn.example/take-1.mp3');
-    assert.deepEqual(generationDoc?.data.providerProcessedConversions, [CONV_A, CONV_B]);
+    assert.deepEqual(generationDoc?.data.providerProcessedConversions, [CONV_A]);
     assert.equal(memory.list(COLLECTIONS.notifications).length, 1);
 
     assert.equal((await processMusicGptWebhook(body)).status, 200);
-    assert.equal(versions(memory).length, 2);
+    assert.equal(versions(memory).length, 1);
     const after = memory.list(COLLECTIONS.songs).find((row) => row.id === SONG_ID);
     assert.equal(after?.data.currentVersionId, 'ver-1');
     assert.equal((after?.data.updatedAt as { toMillis?: () => number }).toMillis?.(), 10);
     assert.equal(memory.list(COLLECTIONS.notifications).length, 1);
     const stillPrimary = versions(memory).find((row) => row.data.providerOutputId === CONV_A);
-    const stillAlt = versions(memory).find((row) => row.data.providerOutputId === CONV_B);
     assert.equal(stillPrimary?.data.isPrimary, true);
-    assert.equal(stillAlt?.data.isPrimary, false);
   });
 
   it('keeps Take 1 current when Take 2 fails, then stores a late file without notifying again', async () => {
@@ -735,7 +726,7 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     const currentId = afterFirst?.data.currentVersionId;
     assert.equal(typeof currentId, 'string');
     assert.equal((currentId as string).length > 0, true);
-    assert.equal(memory.list(COLLECTIONS.notifications).length, 0);
+    assert.equal(memory.list(COLLECTIONS.notifications).length, 1);
 
     const failed = await processMusicGptWebhook({
       success: false,
@@ -787,9 +778,8 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
       200
     );
     const stored = versions(memory);
-    assert.equal(stored.length, 2);
-    const take2 = stored.find((row) => row.data.providerOutputId === CONV_B);
-    assert.equal(take2?.data.isPrimary, false);
+    assert.equal(stored.length, 1);
+    assert.equal(stored.some((row) => row.data.providerOutputId === CONV_B), false);
     const afterLate = memory.list(COLLECTIONS.songs).find((row) => row.id === SONG_ID);
     assert.equal(afterLate?.data.currentVersionId, currentId);
     assert.equal(afterLate?.data.playCount, 2);
@@ -798,7 +788,7 @@ describe('MusicGPT webhook audio persistence', { concurrency: false }, () => {
     const finished = memory.list(COLLECTIONS.generations).find((row) => row.id === 'gen-1');
     const output = finished?.data.output as { audioURL?: string | null };
     assert.equal(String(output.audioURL ?? '').includes(CONV_B), false);
-    assert.equal((finished?.data.providerFailedConversions as string[]).includes(CONV_B), false);
+    assert.equal(stored.some((row) => row.data.providerOutputId === CONV_B), false);
     const take1 = stored.find((row) => row.data.providerOutputId === CONV_A);
     assert.equal(String(take1?.data.audioURL).includes(CONV_A), true);
   });

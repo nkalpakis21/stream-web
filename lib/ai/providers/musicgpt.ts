@@ -11,10 +11,10 @@ import { isFalCoverPipeline } from '@/lib/covers/config';
 import { redactForLog, redactSecrets, redactUrl } from '@/lib/webhooks/redactUrl';
 
 /**
- * MusicAI v2 default. Docs list v6 as the fast everyday model.
- * Do not send v7 / v7-pro from this path.
+ * MusicAI v2 default. v7 is the highest-quality non-streaming model.
+ * Do not send voice_id on this path: MusicGPT then forces v6.
  */
-export const MUSICGPT_DEFAULT_MODEL = 'v6';
+export const MUSICGPT_DEFAULT_MODEL = 'v7';
 
 export type MusicGptApiVersion = 'v1' | 'v2';
 
@@ -69,6 +69,18 @@ export function musicGptPromptToLyricsUrl(baseUrl: string): string {
   return `${musicGptPublicOrigin(baseUrl)}/api/public/v1/prompt_to_lyrics`;
 }
 
+export function musicGptInpaintUrl(baseUrl: string): string {
+  return `${musicGptPublicOrigin(baseUrl)}/api/public/v1/inpaint`;
+}
+
+export function musicGptRemixV2Url(baseUrl: string): string {
+  return `${musicGptPublicOrigin(baseUrl)}/api/public/v2/Remix`;
+}
+
+export function musicGptUploadAudioUrl(baseUrl: string): string {
+  return `${musicGptPublicOrigin(baseUrl)}/api/public/v2/upload_audio`;
+}
+
 /**
  * MusicGPT covers when COVER_PIPELINE is not fal. Fal posters are the source
  * of truth once COVER_PIPELINE=fal, so we do not ask MusicGPT for a cover.
@@ -118,6 +130,180 @@ export function buildMusicGptCreateBody(
     body.model = MUSICGPT_DEFAULT_MODEL;
   }
   return body;
+}
+
+export type MusicGptTaskStart = {
+  taskId: string;
+  conversionIds: string[];
+  etaSeconds: number | null;
+  raw: Record<string, unknown>;
+};
+
+export function readMusicGptTaskStart(response: Record<string, unknown>): MusicGptTaskStart {
+  const taskId =
+    (typeof response.task_id === 'string' && response.task_id) ||
+    (typeof response.taskId === 'string' && response.taskId) ||
+    (typeof response.job_id === 'string' && response.job_id) ||
+    (typeof response.id === 'string' && response.id) ||
+    '';
+  if (!taskId) throw new Error('MusicGPT did not return a task id');
+  const conversionIds: string[] = [];
+  for (const key of ['conversion_id_1', 'conversion_id_2', 'conversion_id']) {
+    const value = response[key];
+    if (typeof value === 'string' && value && !conversionIds.includes(value)) conversionIds.push(value);
+  }
+  const etaRaw = response.eta;
+  const etaSeconds =
+    typeof etaRaw === 'number' && Number.isFinite(etaRaw)
+      ? etaRaw
+      : typeof etaRaw === 'string' && Number.isFinite(Number(etaRaw))
+        ? Number(etaRaw)
+        : null;
+  return { taskId, conversionIds, etaSeconds, raw: response };
+}
+
+function musicGptConfigOrThrow(): { baseUrl: string; apiKey: string } {
+  const { MUSICGPT_BASE_URL, MUSICGPT_API_KEY } = getMusicGPTConfig();
+  if (!MUSICGPT_BASE_URL || !MUSICGPT_API_KEY) {
+    throw new Error('MusicGPT configuration is missing');
+  }
+  return { baseUrl: MUSICGPT_BASE_URL, apiKey: MUSICGPT_API_KEY };
+}
+
+async function readMusicGptJson(res: Response, label: string): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`${label} failed with status ${res.status}`);
+  }
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`${label} returned invalid JSON`);
+    }
+    return parsed as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('invalid JSON')) throw error;
+    throw new Error(`${label} returned invalid JSON`);
+  }
+}
+
+export type MusicGptInpaintInput = {
+  audioUrl: string;
+  replaceStartAt: number;
+  replaceEndAt: number;
+  prompt: string;
+  lyrics?: string;
+  lyricsSectionToReplace?: string;
+  gender?: 'male' | 'female';
+  webhookUrl?: string;
+  title?: string;
+};
+
+/** POST /v1/inpaint. One output. Audio is sent as audio_url from our bucket. */
+export function buildMusicGptInpaintForm(input: MusicGptInpaintInput): FormData {
+  const form = new FormData();
+  form.append('audio_url', input.audioUrl);
+  form.append('prompt', input.prompt);
+  form.append('replace_start_at', String(input.replaceStartAt));
+  form.append('replace_end_at', String(input.replaceEndAt));
+  form.append('num_outputs', '1');
+  form.append('lyrics_timestamps', 'true');
+  if (input.lyrics) form.append('lyrics', input.lyrics);
+  if (input.lyricsSectionToReplace) form.append('lyrics_section_to_replace', input.lyricsSectionToReplace);
+  if (input.gender) form.append('gender', input.gender);
+  if (input.webhookUrl) form.append('webhook_url', input.webhookUrl);
+  if (input.title) form.append('title', input.title);
+  return form;
+}
+
+export async function inpaintMusicGPTSong(input: MusicGptInpaintInput): Promise<MusicGptTaskStart> {
+  const { baseUrl, apiKey } = musicGptConfigOrThrow();
+  const res = await fetch(musicGptInpaintUrl(baseUrl), {
+    method: 'POST',
+    headers: { Authorization: apiKey },
+    body: buildMusicGptInpaintForm(input),
+  });
+  return readMusicGptTaskStart(await readMusicGptJson(res, 'MusicGPT inpaint'));
+}
+
+export type MusicGptRemixV2Input = {
+  musicaiTaskId?: string;
+  musicaiConversionId?: string;
+  uploadId?: string;
+  prompt?: string;
+  lyrics?: string;
+  musicStyle?: string;
+  promptIntensity?: number;
+  uniqueness?: number;
+  webhookUrl?: string;
+  title?: string;
+  idempotencyKey: string;
+};
+
+export function buildMusicGptRemixV2Body(input: MusicGptRemixV2Input): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    lyrics_timestamps: true,
+    generate_album_cover: false,
+  };
+  if (input.uploadId) {
+    body.upload_id = input.uploadId;
+  } else if (input.musicaiTaskId && input.musicaiConversionId) {
+    body.musicai_task_id = input.musicaiTaskId;
+    body.musicai_conversion_id = input.musicaiConversionId;
+  }
+  if (input.prompt) body.prompt = input.prompt;
+  if (input.lyrics) body.lyrics = input.lyrics;
+  if (input.musicStyle) body.music_style = input.musicStyle;
+  if (typeof input.promptIntensity === 'number') body.prompt_intensity = input.promptIntensity;
+  if (typeof input.uniqueness === 'number') body.uniqueness = input.uniqueness;
+  if (input.webhookUrl) body.webhook_url = input.webhookUrl;
+  if (input.title) body.title = input.title;
+  return body;
+}
+
+export async function remixV2MusicGPTSong(input: MusicGptRemixV2Input): Promise<MusicGptTaskStart> {
+  const { baseUrl, apiKey } = musicGptConfigOrThrow();
+  const res = await fetch(musicGptRemixV2Url(baseUrl), {
+    method: 'POST',
+    headers: {
+      Authorization: apiKey,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': input.idempotencyKey,
+    },
+    body: JSON.stringify(buildMusicGptRemixV2Body(input)),
+  });
+  return readMusicGptTaskStart(await readMusicGptJson(res, 'MusicGPT remix'));
+}
+
+/** Upload a stored MP3 so Remix V2 can use upload_id when MusicAI ids are missing. */
+export async function uploadMusicGptRemixAudio(audio: {
+  bytes: Uint8Array;
+  contentType: string;
+  filename: string;
+}): Promise<string> {
+  const { baseUrl, apiKey } = musicGptConfigOrThrow();
+  const reserved = await fetch(musicGptUploadAudioUrl(baseUrl), {
+    method: 'POST',
+    headers: { Authorization: apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ conversion_type: 'REMIX' }),
+  });
+  const reservation = await readMusicGptJson(reserved, 'MusicGPT upload');
+  const uploadId = typeof reservation.upload_id === 'string' ? reservation.upload_id : '';
+  const uploadUrl = typeof reservation.upload_url === 'string' ? reservation.upload_url : '';
+  if (!uploadId || !uploadUrl) throw new Error('MusicGPT upload did not return an upload id');
+  const copy = audio.bytes.buffer.slice(audio.bytes.byteOffset, audio.bytes.byteOffset + audio.bytes.byteLength) as ArrayBuffer;
+  const put = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': audio.contentType || 'audio/mpeg' },
+    body: copy,
+  });
+  if (!put.ok) throw new Error(`MusicGPT upload failed with status ${put.status}`);
+  const complete = await fetch(`${musicGptUploadAudioUrl(baseUrl)}/${encodeURIComponent(uploadId)}/complete`, {
+    method: 'POST',
+    headers: { Authorization: apiKey },
+  });
+  if (!complete.ok) throw new Error(`MusicGPT upload complete failed with status ${complete.status}`);
+  return uploadId;
 }
 
 /** Token embedded in the callback URL, used only to scrub logs. */

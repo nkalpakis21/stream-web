@@ -486,8 +486,8 @@ describe('pick your take rows', () => {
           })
         )
       );
-    assert.match(htmlFor(true, 2), /Switch take/);
-    assert.match(htmlFor(true, 2), /take-switch/);
+    assert.equal(htmlFor(true, 2).includes('Switch take'), false);
+    assert.equal(htmlFor(true, 2).includes('take-switch'), false);
     assert.equal(htmlFor(true, 1).includes('Switch take'), false);
     assert.equal(htmlFor(false, 2).includes('Switch take'), false);
     const sheet = readFileSync('components/songs/TakeSheet.tsx', 'utf8');
@@ -497,7 +497,8 @@ describe('pick your take rows', () => {
     assert.match(sheet, /Escape/);
     const page = readFileSync('app/songs/[id]/page.tsx', 'utf8');
     assert.match(page, /listenerVersions\(/);
-    assert.match(page, /SongTakesPanel/);
+    assert.equal(page.includes('SongTakesPanel'), false);
+    assert.match(page, /SongOwnerActions/);
     assert.equal(page.includes('requireUser'), false);
   });
 });

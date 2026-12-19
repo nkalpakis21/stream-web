@@ -33,7 +33,14 @@ import {
 import { submitSingOver } from '@/lib/server/singOver';
 import { submitStemExtraction, type StemSplitResult } from '@/lib/server/stemSplit';
 import { BEAT_FIRST_PATH, singOverPromptText } from '@/lib/songs/beatFirst';
-import { isVoiceSlug, voicedRequest } from '@/lib/voices/streamstarVoices';
+import { isVoiceSlug } from '@/lib/voices/streamstarVoices';
+import {
+  appendVocalStyle,
+  composeVocalStyle,
+  legacyGenderFromSlug,
+  vocalStyleFromArtist,
+} from '@/lib/create/vocalStyle';
+import { checkMusicGptDailyCap } from '@/lib/server/musicgptAbuseCap';
 import {
   STEM_SPLIT_JOB,
   VOICE_CHANGE_CAP,
@@ -155,11 +162,33 @@ async function loadArtistVersion(versionId: string): Promise<AIArtistVersionDocu
   return snap.data() as AIArtistVersionDocument;
 }
 
-export function parseVoiceChangeRequest(raw: unknown): { voice: string } {
+export function parseVoiceChangeRequest(raw: unknown): {
+  voice: string;
+  gender?: 'female' | 'male';
+  register?: string;
+  delivery?: string;
+} {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'Invalid request');
-  const voice = readVoiceChangeVoice((raw as { voice?: unknown }).voice);
-  if (!voice || !isVoiceSlug(voice)) throw new HttpError(400, 'Pick a voice first');
-  return { voice };
+  const record = raw as {
+    voice?: unknown;
+    vocalStyle?: unknown;
+    gender?: unknown;
+    register?: unknown;
+    delivery?: unknown;
+  };
+  const style =
+    typeof record.vocalStyle === 'string'
+      ? record.vocalStyle.trim()
+      : typeof record.voice === 'string'
+        ? record.voice.trim()
+        : '';
+  if (!style) throw new HttpError(400, 'Describe the voice first');
+  return {
+    voice: style.slice(0, 280),
+    ...(record.gender === 'female' || record.gender === 'male' ? { gender: record.gender } : {}),
+    ...(typeof record.register === 'string' ? { register: record.register } : {}),
+    ...(typeof record.delivery === 'string' ? { delivery: record.delivery } : {}),
+  };
 }
 
 export function parseVoiceKeepRequest(raw: unknown): { versionId: string | null } {
@@ -394,7 +423,7 @@ async function singAndStore(input: {
   lyrics: string;
   sourceAudioUrl: string;
   sourceVersionId: string;
-  voice: 'female' | 'male';
+  voice: 'female' | 'male' | 'same';
   slug: string;
   uid: string;
   platform: FunnelPlatform;
@@ -485,29 +514,27 @@ export async function startVoiceChange(input: {
   songId: string;
   uid: string;
   voice: string;
+  gender?: 'female' | 'male';
+  register?: string;
+  delivery?: string;
   platform: FunnelPlatform;
 }): Promise<{ songId: string; used: number }> {
   const webhookUrl = requireCallback();
   const song = await ownedSong(input.songId, input.uid);
+  const cap = await checkMusicGptDailyCap(input.uid);
+  if (!cap.ok) throw new HttpError(429, cap.error);
   const inputs = await loadVoiceInputs(song);
   const target = await singTarget(song, inputs);
-  if (!isVoiceSlug(input.voice)) throw new HttpError(400, 'Pick a voice first');
-  if (song.voiceSlug && song.voiceSlug === input.voice) {
-    throw new HttpError(400, 'That is already the voice');
-  }
-  let sungPrompt = inputs.prompt;
-  let sungGender: 'female' | 'male';
-  try {
-    const voiced = voicedRequest({ prompt: inputs.prompt, slug: input.voice });
-    sungPrompt = voiced.prompt;
-    sungGender = voiced.gender;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    if (message === 'Voice is not ready' || message === 'Locked prompt is missing' || message === 'Unknown voice') {
-      throw new HttpError(409, "Couldn't use that voice.");
-    }
-    throw error;
-  }
+  const legacySlug = isVoiceSlug(input.voice) ? input.voice : null;
+  const composed = composeVocalStyle({
+    description: legacySlug ? vocalStyleFromArtist({ voiceSlug: legacySlug }) : input.voice,
+    gender: input.gender ?? legacyGenderFromSlug(legacySlug),
+    register: input.register,
+    delivery: input.delivery,
+  });
+  if (!composed.styleText) throw new HttpError(400, 'Describe the voice first');
+  const sungPrompt = appendVocalStyle(inputs.prompt, composed.styleText) ?? inputs.prompt;
+  const sungGender: 'female' | 'male' | 'same' = composed.gender ?? 'same';
   const db = getAdminDb();
   const ref = db.collection(COLLECTIONS.songs).doc(song.id);
   const reserved = await db.runTransaction(async (tx) => {
@@ -524,11 +551,19 @@ export async function startVoiceChange(input: {
     if (voiceChangesLeft(state.used) <= 0) throw new HttpError(409, 'No voice changes left');
     const next = emptyVoice(target.singNow ? state.used + 1 : state.used, state.creditEstimate);
     next.status = 'making';
-    next.voice = input.voice;
+    next.voice = composed.styleText.slice(0, 280);
     next.startedAt = Timestamp.fromMillis(clockMs()) as NonNullable<SongDocument['voiceChange']>['startedAt'];
     next.originalVersionId = inputs.originalVersionId;
     next.sourceVersionId = target.sourceVersionId;
-    tx.set(ref, { voiceChange: next, updatedAt: Timestamp.now() }, { merge: true });
+    tx.set(
+      ref,
+      {
+        voiceChange: next,
+        songEdit: { stage: 'changing_voice', startedAtMs: clockMs() },
+        updatedAt: Timestamp.now(),
+      },
+      { merge: true }
+    );
     return next;
   });
 
@@ -779,22 +814,16 @@ export async function noteVoiceSplitReady(input: {
     const song = fresh ? { ...fresh, id: fresh.id || input.songId } : gate.song;
     const inputs = await loadVoiceInputs(song);
     const voice = gate.state.voice;
-    if (!voice || !isVoiceSlug(voice)) {
-      throw new HttpError(400, 'Pick a voice first');
+    if (!voice) {
+      throw new HttpError(400, 'Describe the voice first');
     }
-    let sungPrompt = inputs.prompt;
-    let sungGender: 'female' | 'male';
-    try {
-      const voiced = voicedRequest({ prompt: inputs.prompt, slug: voice });
-      sungPrompt = voiced.prompt;
-      sungGender = voiced.gender;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      if (message === 'Voice is not ready' || message === 'Locked prompt is missing') {
-        throw new HttpError(409, "Couldn't use that voice.");
-      }
-      throw error;
-    }
+    const legacySlug = isVoiceSlug(voice) ? voice : null;
+    const composed = composeVocalStyle({
+      description: legacySlug ? vocalStyleFromArtist({ voiceSlug: legacySlug }) : voice,
+      gender: legacyGenderFromSlug(legacySlug),
+    });
+    const sungPrompt = appendVocalStyle(inputs.prompt, composed.styleText) ?? inputs.prompt;
+    const sungGender: 'female' | 'male' | 'same' = composed.gender ?? 'same';
     const webhookUrl = requireCallback();
     await singAndStore({
       song,

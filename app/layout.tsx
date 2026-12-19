@@ -12,6 +12,7 @@ import { AnalyticsProvider } from '@/components/providers/AnalyticsProvider';
 import { Footer } from '@/components/layout/Footer';
 import { SiteHeader } from '@/components/navigation/SiteHeader';
 import { MobileTabBar } from '@/components/navigation/MobileTabBar';
+import { SongJobBar } from '@/components/songs/SongJobBar';
 import { ListenSurface } from '@/components/listen/ListenSurface';
 import {
   SITE_NAME,
@@ -106,6 +107,7 @@ export default function RootLayout({
                       <div className="flex-1">{children}</div>
                       <Footer />
                     </div>
+                    <SongJobBar />
                     <MobileTabBar />
                   </SongPlayerProvider>
                 </SolanaWalletProvider>

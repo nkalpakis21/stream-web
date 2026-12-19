@@ -45,17 +45,17 @@ describe('one-flow create helpers', () => {
   });
 
   it('keeps create disabled for an empty name, an empty prompt, or a taken name', () => {
-    const ready = (name: string, prompt: string, nameTaken: boolean, voiceSlug: string | null) =>
-      canSubmitCreate(name, prompt) && !nameTaken && voiceSlug != null;
-    assert.equal(ready('', 'a rainy chorus', false, 'calla'), false);
-    assert.equal(ready('J', 'a rainy chorus', false, 'calla'), false);
-    assert.equal(ready('Jimmy', '', false, 'calla'), false);
-    assert.equal(ready('Jimmy', '   ', false, 'calla'), false);
-    assert.equal(ready('Jimmy', 'a rainy chorus', true, 'calla'), false);
-    assert.equal(ready('Jimmy', 'a rainy chorus', false, null), false);
-    assert.equal(ready('Jimmy', 'a rainy chorus', false, 'calla'), true);
+    const ready = (name: string, prompt: string, nameTaken: boolean) =>
+      canSubmitCreate(name, prompt) && !nameTaken;
+    assert.equal(ready('', 'a rainy chorus', false), false);
+    assert.equal(ready('J', 'a rainy chorus', false), false);
+    assert.equal(ready('Jimmy', '', false), false);
+    assert.equal(ready('Jimmy', '   ', false), false);
+    assert.equal(ready('Jimmy', 'a rainy chorus', true), false);
+    assert.equal(ready('Jimmy', 'a rainy chorus', false), true);
     const source = readFileSync(new URL('../components/create/OneFlowCreate.tsx', import.meta.url), 'utf8');
-    assert.match(source, /canSubmitCreate\(draft\.name, draft\.prompt\) && !nameTaken && voiceSlug != null/);
+    assert.match(source, /canSubmitCreate\(draft\.name, draft\.prompt\) && !nameTaken/);
+    assert.equal(source.includes('voiceSlug != null'), false);
   });
 
   it('records generate while a look is still running, and none for a skip', () => {

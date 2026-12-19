@@ -25,24 +25,13 @@ import { SongStageSkeleton } from '@/components/songs/SongStageSkeleton';
 import { getLyricsForSong } from '@/lib/services/lyrics';
 import { CommentsSection } from '@/components/comments/CommentsSection';
 import type { SongDocument, SongVersionDocument } from '@/types/firestore';
-import { BeatFirstScreen } from '@/components/songs/BeatFirstScreen';
-import { adminGetArtist } from '@/lib/server/artistsAdmin';
 import { savedArtistVoice } from '@/lib/server/voiceChange';
-import { publicStreamstarVoices } from '@/lib/voices/streamstarVoices';
 import type { VoiceVersionRef } from '@/lib/songs/voiceChange';
 import { ownerGenerationClientRef } from '@/lib/songs/songPageProps';
 import { playableAudioUrl } from '@/lib/songs/audioAvailability';
-import { beatFeelFromOptions, unfinishedBeat } from '@/lib/songs/beatFirst';
 import { loadSongShareFacts } from '@/lib/server/songShareFacts';
 import { metadataFromShareFacts } from '@/lib/songs/shareCard';
-import { SongTakesPanel } from '@/components/songs/SongTakesPanel';
-import {
-  buildTakeSlots,
-  generationTakeInput,
-  listenerVersions,
-  shouldShowTakePicker,
-  takeSeedFromParts,
-} from '@/lib/songs/takes';
+import { listenerVersions } from '@/lib/songs/takes';
 
 function primaryVersion(
   song: { currentVersionId?: string },
@@ -104,30 +93,13 @@ async function SongPageBody({
   });
   const coverImageUrl = (visible.fallback ? visible.fields.coverPosterUrl : resolveCoverPoster(visible.fields)) ?? null;
   const ownerView = viewerId != null && viewerId === song.ownerId;
-  const ownerArtist = ownerView ? await adminGetArtist(song.artistId) : null;
   const artistVoice = ownerView ? await savedArtistVoice(song.artistId, song.artistVersionId) : null;
-  const voiceCard = publicStreamstarVoices().find(voice => voice.slug === ownerArtist?.voiceSlug) ?? null;
   const ownerCoverNotice = ownerView ? visible.notice : null;
   const primaryAudioUrl = playableAudioUrl(allVersions);
   const lyrics = getLyricsForSong(generations);
 
   const shareUrl = publicUrl(`/songs/${song.id}`);
   const artistLinkable = artist?.isPublic === true;
-  const takeSeed = takeSeedFromParts({
-    currentVersionId: song.currentVersionId,
-    versions: allVersions.map((version) => ({
-      id: version.id,
-      audioURL: version.audioURL,
-      providerOutputId: version.providerOutputId,
-      isPrimary: version.isPrimary,
-      versionNumber: version.versionNumber,
-    })),
-    generations: generations.map((generation) => generationTakeInput(generation)),
-  });
-  const beatDraft = ownerView && unfinishedBeat(song);
-  const beatFeel = beatFeelFromOptions(song);
-  const showTakePicker =
-    viewerId === song.ownerId && !beatDraft && shouldShowTakePicker(buildTakeSlots(takeSeed));
   const heardVersions = listenerVersions(allVersions, song.currentVersionId);
 
   return (
@@ -146,23 +118,8 @@ async function SongPageBody({
           emptyInitials={visible.initials}
           ownerCoverNotice={ownerCoverNotice}
           audioUrl={primaryAudioUrl}
-          pending={hasPendingGeneration && !beatDraft}
-          belowCover={
-            beatDraft ? (
-              <BeatFirstScreen
-                songId={song.id}
-                artistId={song.artistId}
-                artistName={artistName}
-                initialSeed={takeSeed}
-                retriesUsed={song.beatFirst?.retriesUsed ?? 0}
-                stage={song.beatFirst?.stage ?? 'generating'}
-                prompt={song.createPrompt ?? ''}
-                feel={beatFeel.feel}
-                energy={beatFeel.energy}
-                voiceDisplay={voiceCard ? { name: voiceCard.name, descriptor: voiceCard.descriptor } : null}
-              />
-            ) : null
-          }
+          pending={hasPendingGeneration && !primaryAudioUrl}
+          belowCover={null}
           durationSeconds={song.duration ?? null}
           shareUrl={shareUrl}
           playCount={song.playCount}
@@ -192,7 +149,7 @@ async function SongPageBody({
             songTitle={song.title}
             ownerId={song.ownerId}
             artistVoice={artistVoice}
-            voices={ownerView ? publicStreamstarVoices() : []}
+            voices={[]}
             songVoiceSlug={ownerView ? song.voiceSlug ?? null : null}
             song={
               ownerView
@@ -231,20 +188,16 @@ async function SongPageBody({
           </p>
         </div>
 
-        {showTakePicker && takeSeed ? (
-          <SongTakesPanel songId={song.id} initial={takeSeed} />
-        ) : (
-          <VersionCards
-            songTitle={song.title}
-            artistName={artistName}
-            artistId={artist?.id}
-            albumCoverUrl={coverImageUrl}
-            initialVersions={allVersions}
-            hasPendingGeneration={hasPendingGeneration}
-            songId={song.id}
-            ownerId={song.ownerId}
-          />
-        )}
+        <VersionCards
+          songTitle={song.title}
+          artistName={artistName}
+          artistId={artist?.id}
+          albumCoverUrl={coverImageUrl}
+          initialVersions={heardVersions}
+          hasPendingGeneration={hasPendingGeneration}
+          songId={song.id}
+          ownerId={song.ownerId}
+        />
 
         <CommentsSection targetType="song" targetId={song.id} />
       </main>

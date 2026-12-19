@@ -9,7 +9,8 @@ export const CREATE_DRAFT_KEY = 'stream.create.draft.v1';
 export const ARTIST_NAME_MIN = 2;
 export const ARTIST_NAME_MAX = 32;
 
-export const SONG_PROMPT_MAX = 300;
+export { SONG_PROMPT_MAX } from './limits';
+import { SONG_PROMPT_MAX } from './limits';
 
 export const SONG_PROMPT_PLACEHOLDER =
   'A midnight soul song about leaving the city with the windows down, smoky vocal, soft piano, and a chorus that feels like a last look back.';

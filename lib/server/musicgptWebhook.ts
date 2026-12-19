@@ -43,6 +43,10 @@ import { isStemSplitGeneration, isVoiceChangeGeneration } from '@/lib/songs/voic
 import { noteBeatAttemptEnded, noteBeatAudioStored, noteSingOverFinished } from '@/lib/server/beatFirst';
 import { noteVoiceChangeSettled, noteVoiceSplitFailed, noteVoiceSplitReady } from '@/lib/server/voiceChange';
 import { instrumentalUrlFromExtraction, isMusicGptExtractionEvent } from '@/lib/server/stemSplit';
+import { isSongEditGeneration } from '@/lib/songs/songEdit';
+import { clearSongEdit, overwriteSongAudioInPlace } from '@/lib/server/songEditWebhook';
+import { retryTransientGenerationFailure } from '@/lib/server/musicgptWebhookRetry';
+import { keepVoiceChange } from '@/lib/server/voiceChange';
 
 export interface MusicGPTWebhookPayload {
   success: boolean;
@@ -322,6 +326,14 @@ async function recordMusicGptFailure(body: MusicGPTWebhookPayload): Promise<void
   }
   if (!songId) return;
   if (generation && (await recordPartialTakeFailure(generation, body))) return;
+  if (generation) {
+    try {
+      const retried = await retryTransientGenerationFailure(generation, body);
+      if (retried) return;
+    } catch (error) {
+      console.error('[MusicGPT Webhook] retry failed', error instanceof Error ? error.message : 'failed');
+    }
+  }
   const marked = await adminMarkSongGenerationFailed(songId);
   if (generation?.parameters?.job === 'beat') {
     try {
@@ -335,6 +347,13 @@ async function recordMusicGptFailure(body: MusicGPTWebhookPayload): Promise<void
       await noteVoiceChangeSettled(songId, generation.id, 'failed');
     } catch (error) {
       console.error('[voice-change] failed', error instanceof Error ? error.message : 'failed');
+    }
+  }
+  if (generation && isSongEditGeneration(generation.parameters)) {
+    try {
+      await clearSongEdit(songId);
+    } catch (error) {
+      console.error('[song-edit] clear failed', error instanceof Error ? error.message : 'failed');
     }
   }
   if (!marked || !generation) return;
@@ -661,6 +680,10 @@ export async function processMusicGptWebhook(
   }
 
   if (generation.status === 'completed') {
+    // Version 1 is already the active audio. A second MusicGPT conversion is ignored.
+    if (!isVoiceChangeGeneration(generation.parameters) && !isSongEditGeneration(generation.parameters)) {
+      return NextResponse.json({ ok: true, ignored: 'second_take' });
+    }
     return saveLateTake(generation, body);
   }
 
@@ -677,6 +700,10 @@ export async function processMusicGptWebhook(
   const taskBinding = await getMusicGptTaskBinding(body.task_id);
   const audioJob = readAudioJob(taskBinding?.job, generation.parameters?.job);
   const voiceChange = isVoiceChangeGeneration(generation.parameters);
+  const songEdit =
+    isSongEditGeneration(generation.parameters) ||
+    taskBinding?.job === 'inpaint' ||
+    taskBinding?.job === 'remix';
   if (isStemSplitGeneration(generation.parameters)) {
     return NextResponse.json({ ok: true, ignored: 'stem_split' });
   }
@@ -730,6 +757,45 @@ export async function processMusicGptWebhook(
     conversionId: body.conversion_id,
     sourceUrl: body.conversion_path,
   });
+
+  if (songEdit && persisted.audioURL) {
+    await overwriteSongAudioInPlace({
+      song,
+      conversionId: body.conversion_id,
+      audioURL: persisted.audioURL,
+      musicgptAudioUrl: persisted.musicgptAudioUrl,
+      audioPersisted: persisted.audioPersisted,
+      durationSeconds: typeof body.conversion_duration === 'number' ? body.conversion_duration : null,
+      taskId: body.task_id,
+    });
+    const editMetadata: Record<string, unknown> = {
+      conversion_path: body.conversion_path,
+      storedAudioURL: persisted.audioURL,
+      audioPersisted: persisted.audioPersisted,
+    };
+    if (body.lyrics) editMetadata.lyrics = body.lyrics;
+    if (body.lyrics_timestamped) editMetadata.lyrics_timestamped = body.lyrics_timestamped;
+    if (body.conversion_duration !== undefined) editMetadata.conversion_duration = body.conversion_duration;
+    await db.collection(COLLECTIONS.generations).doc(generation.id).set(
+      {
+        status: 'completed',
+        completedAt: Timestamp.now(),
+        providerProcessedConversions: [...(generation.providerProcessedConversions || []), body.conversion_id],
+        output: {
+          audioURL: persisted.audioURL,
+          stems: null,
+          metadata: {
+            ...(generation.output?.metadata || {}),
+            lyrics: body.lyrics,
+            lyrics_timestamped: body.lyrics_timestamped,
+            [`conversion_${body.conversion_id}`]: editMetadata,
+          },
+        },
+      },
+      { merge: true }
+    );
+    return NextResponse.json({ ok: true, overwritten: true });
+  }
 
   const version: SongVersionDocument = {
     id: versionId,
@@ -823,6 +889,22 @@ export async function processMusicGptWebhook(
     }
   }
 
+  if (!voiceChange && versionHasAudio(version)) {
+    try {
+      await db.collection(COLLECTIONS.songs).doc(song.id).set(
+        {
+          musicgptTaskId: body.task_id,
+          musicgptConversionId: body.conversion_id,
+          ...(typeof body.conversion_duration === 'number' ? { duration: body.conversion_duration } : {}),
+          updatedAt: Timestamp.now(),
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      console.error('[MusicGPT Webhook] Could not save conversion id', error);
+    }
+  }
+
   const updatedProcessedConversions = [
     ...(generation.providerProcessedConversions || []),
     body.conversion_id,
@@ -834,7 +916,9 @@ export async function processMusicGptWebhook(
     allConversionIds.every(
       (id) => updatedProcessedConversions.includes(id) || failedConversionIds.has(id)
     );
-  const shouldMarkCompleted = allAccounted || allConversionIds.length === 0;
+  // Promote the first playable conversion. The second MusicGPT output is not offered.
+  const shouldMarkCompleted =
+    allAccounted || allConversionIds.length === 0 || versionHasAudio(version);
 
   const conversionDetailsResponse = await getConversionDataByConversionID(body.conversion_id);
   if (conversionDetailsResponse && conversionDetailsResponse.success) {
@@ -945,7 +1029,23 @@ export async function processMusicGptWebhook(
 
   if (voiceChange && versionHasAudio(version)) {
     try {
-      await noteVoiceChangeSettled(song.id, generation.id, shouldMarkCompleted ? 'ready' : 'making');
+      await noteVoiceChangeSettled(song.id, generation.id, 'ready');
+      await keepVoiceChange({
+        songId: song.id,
+        uid: song.ownerId,
+        versionId,
+        platform: 'unknown',
+      });
+      await db.collection(COLLECTIONS.songs).doc(song.id).set(
+        {
+          musicgptTaskId: body.task_id,
+          musicgptConversionId: body.conversion_id,
+          songEdit: FieldValue.delete(),
+          ...(typeof body.conversion_duration === 'number' ? { duration: body.conversion_duration } : {}),
+          updatedAt: Timestamp.now(),
+        },
+        { merge: true }
+      );
     } catch (error) {
       console.error('[voice-change] settle', error instanceof Error ? error.message : 'failed');
     }
