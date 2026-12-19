@@ -26,12 +26,6 @@ function csv(values?: string[]): string {
   return (values ?? []).map(v => v.trim()).filter(Boolean).join(', ');
 }
 
-export const ARTIST_LOOK_SYSTEM_PROMPT = [
-  'Create a photorealistic head-and-shoulders portrait of one music artist.',
-  'One consistent person, face clearly visible, studio lighting.',
-  'Single subject, no text, no watermark, no logo, no collage, not album cover art, not a crowd.',
-].join(' ');
-
 /**
  * Build a look prompt from the artist's style DNA + lore (+ optional notes).
  */
