@@ -18,11 +18,7 @@
 import { fal } from '@fal-ai/client';
 import { getFalFluxCoverModel, getFalLumaCoverModel } from '@/lib/covers/config';
 import { COVER_POSTER_SYSTEM_PROMPT } from '@/lib/covers/prompt';
-import {
-  ARTIST_LOOK_SYSTEM_PROMPT,
-  buildArtistLookPrompt,
-  type ArtistLookPromptInput,
-} from './artistLook';
+import { buildArtistLookPrompt, type ArtistLookPromptInput } from './artistLook';
 import { buildFalStillImageInput } from './falImage';
 
 export const ARTIST_LOOK_COUNT = 4;
@@ -79,7 +75,6 @@ export async function generateArtistLooks(
     input: buildFalStillImageInput({
       model,
       prompt,
-      systemPrompt: ARTIST_LOOK_SYSTEM_PROMPT,
       imageUrl: referenceImage,
       numImages: ARTIST_LOOK_COUNT,
       // Lower than Fal Flux's 0.95 default so a Flux override still keeps the face.

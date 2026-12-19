@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   NANO_BANANA_3_EDIT_MODEL,
@@ -49,6 +50,8 @@ describe('fal still-image payload', () => {
         output_format: 'jpeg',
         thinking_level: 'medium',
         safety_tolerance: '4',
+        enable_web_search: true,
+        enable_image_search: true,
         system_prompt: COVER_POSTER_SYSTEM_PROMPT,
       }
     );
@@ -56,7 +59,6 @@ describe('fal still-image payload', () => {
       buildFalStillImageInput({
         model: NANO_BANANA_3_EDIT_MODEL,
         prompt: 'Keep this face.',
-        systemPrompt: 'Portrait rules.',
         imageUrl: 'https://cdn.example/face.jpg',
         numImages: 4,
       }),
@@ -68,10 +70,33 @@ describe('fal still-image payload', () => {
         output_format: 'jpeg',
         thinking_level: 'medium',
         safety_tolerance: '4',
-        system_prompt: 'Portrait rules.',
+        enable_web_search: true,
+        enable_image_search: true,
         image_urls: ['https://cdn.example/face.jpg'],
       }
     );
+  });
+
+  it('lets a caller turn Nano Banana search flags off', () => {
+    const payload = buildFalStillImageInput({
+      model: NANO_BANANA_3_MODEL,
+      prompt: 'A quiet kitchen.',
+      numImages: 1,
+      enableWebSearch: false,
+      enableImageSearch: false,
+    });
+    assert.equal(payload.enable_web_search, false);
+    assert.equal(payload.enable_image_search, false);
+  });
+
+  it('does not send a system prompt on artist look requests', () => {
+    const looks = readFileSync('lib/ai/fal.ts', 'utf8');
+    const artistLook = readFileSync('lib/ai/artistLook.ts', 'utf8');
+    const lookCall = looks.slice(looks.indexOf('export async function generateArtistLooks'));
+    const lookBody = lookCall.slice(0, lookCall.indexOf('export async function generateCoverPoster'));
+    assert.equal(artistLook.includes('ARTIST_LOOK_SYSTEM_PROMPT'), false);
+    assert.equal(lookBody.includes('systemPrompt'), false);
+    assert.match(looks, /systemPrompt: input\.systemPrompt \?\? COVER_POSTER_SYSTEM_PROMPT/);
   });
 
   it('keeps the Flux payload when a Flux model id is configured', () => {
