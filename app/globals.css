@@ -71,6 +71,18 @@ html.listen .listen-h1 {
   }
 }
 
+/* Song detail title stays smaller so the header takes less vertical space. */
+html.listen .listen-h1.song-stage-title {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+@media (min-width: 768px) {
+  html.listen .listen-h1.song-stage-title {
+    font-size: 32px;
+  }
+}
+
 /* Unavailable song page only. Other listen-h1 headings stay 40/48. */
 html.listen .listen-h1.song-unavailable-title {
   font-size: 28px;
@@ -147,6 +159,45 @@ html.listen [data-entity='artist'] {
   background: var(--accent-cta);
   color: var(--accent-ink);
   border: none;
+}
+
+.listen-btn-primary.song-stage-play {
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 999px;
+  transition: opacity 120ms ease;
+}
+
+.listen-btn-primary.song-stage-play:hover {
+  opacity: 0.86;
+}
+
+.listen-btn-primary.song-stage-play:active {
+  opacity: 0.72;
+}
+
+.song-stage-artist-face {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.song-stage-artist-face .artist-face-row {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+}
+
+.song-stage-artist-face .artist-face-row .artist-index-face-initials {
+  font-size: 11px;
+}
+
+/* Share is the trailing control. Pull the 44px hit so the icon meets the cover edge. */
+.song-stage-actions {
+  margin-right: -12px;
 }
 
 .btn-ghost,

@@ -125,4 +125,41 @@ describe('owner song page generation props', () => {
     assert.equal(page.includes('generation.output?.metadata as Record'), false);
     assert.match(helper, /toPlain\(generation\.output\.metadata\)/);
   });
+
+  it('keeps a compact song header with a bare Share icon', () => {
+    const stage = readFileSync('components/songs/SongStage.tsx', 'utf8');
+    const share = readFileSync('components/songs/ShareButton.tsx', 'utf8');
+    assert.match(stage, /song-stage-title/);
+    assert.match(stage, /aria-label=\{playingThis \? 'Pause' : 'Play'\}/);
+    assert.match(share, /aria-label="Share"/);
+    assert.equal(share.includes('listen-btn-ghost'), false);
+    assert.equal(share.includes('>Share<'), false);
+    const header = stage.slice(
+      stage.indexOf('flex items-center justify-between'),
+      stage.indexOf('<PlayCount')
+    );
+    assert.match(header, /<ShareButton/);
+    assert.match(header, /listen-btn-primary song-stage-play/);
+    assert.match(header, /<ArtistFace/);
+    assert.match(header, /<MaybeArtistLink[\s\S]*<ArtistFace/);
+    assert.match(header, /flex-row items-center gap-2/);
+    assert.match(header, /song-stage-actions/);
+    assert.match(header, /artistFaceSources\(artistPhotoUrl, \[\]\)/);
+    assert.match(readFileSync('app/globals.css', 'utf8'), /\.song-stage-actions[\s\S]*?margin-right:\s*-12px/);
+    assert.match(readFileSync('app/globals.css', 'utf8'), /\.listen-btn-primary\.song-stage-play[\s\S]*?padding:\s*0/);
+    assert.match(stage, /<Play className="ml-0.5 h-5 w-5"/);
+    assert.match(stage, /<Pause className="h-5 w-5"/);
+    assert.equal(stage.includes(">{playingThis ? 'Pause' : 'Play'}<"), false);
+  });
+
+  it('hides post-creation Fix a section, Remix, and Change voice actions', () => {
+    const actions = readFileSync('components/songs/SongOwnerActions.tsx', 'utf8');
+    const page = readFileSync('app/songs/[id]/page.tsx', 'utf8');
+    assert.equal(actions.includes('SongEditPanel'), false);
+    assert.equal(actions.includes('Fix a section'), false);
+    assert.equal(actions.includes('Change voice'), false);
+    assert.match(actions, /DeleteSongButton/);
+    assert.match(page, /SongOwnerActions/);
+    assert.equal(page.includes('SongEditPanel'), false);
+  });
 });
