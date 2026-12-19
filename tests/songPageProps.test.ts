@@ -142,7 +142,10 @@ describe('owner song page generation props', () => {
     assert.match(header, /listen-btn-primary song-stage-play/);
     assert.match(header, /<ArtistFace/);
     assert.match(header, /<MaybeArtistLink[\s\S]*<ArtistFace/);
+    assert.match(header, /flex-row items-center gap-2/);
+    assert.match(header, /song-stage-actions/);
     assert.match(header, /artistFaceSources\(artistPhotoUrl, \[\]\)/);
+    assert.match(readFileSync('app/globals.css', 'utf8'), /\.song-stage-actions[\s\S]*?margin-right:\s*-12px/);
     assert.match(readFileSync('app/globals.css', 'utf8'), /\.listen-btn-primary\.song-stage-play[\s\S]*?padding:\s*0/);
     assert.match(stage, /<Play className="ml-0.5 h-5 w-5"/);
     assert.match(stage, /<Pause className="h-5 w-5"/);

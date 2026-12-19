@@ -179,13 +179,25 @@ html.listen [data-entity='artist'] {
   opacity: 0.72;
 }
 
+.song-stage-artist-face {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
 .song-stage-artist-face .artist-face-row {
+  display: inline-flex;
   width: 28px;
   height: 28px;
 }
 
 .song-stage-artist-face .artist-face-row .artist-index-face-initials {
   font-size: 11px;
+}
+
+/* Share is the trailing control. Pull the 44px hit so the icon meets the cover edge. */
+.song-stage-actions {
+  margin-right: -12px;
 }
 
 .btn-ghost,
