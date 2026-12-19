@@ -41,6 +41,7 @@ import { createGeneration } from '@/lib/services/generations';
 import { emptyVocalStyle, type VocalStyleValue } from '@/components/create/VocalStyleFields';
 import { composeVocalStyle } from '@/lib/create/vocalStyle';
 import { rememberSongJob } from '@/components/songs/SongJobBar';
+import { browseReturnHref } from '@/lib/create/browseReturn';
 import { abandonFailedSongCreate, createSong } from '@/lib/services/songs';
 import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
 import {
@@ -542,7 +543,7 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
 
         idempotencyKeyRef.current = null;
         clearCreateDraft();
-        router.push(`/artists/${songArtistId}`);
+        router.push(browseReturnHref());
         void created;
       } catch (error) {
         if (isAuthFailure(undefined, error)) {

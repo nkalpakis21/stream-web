@@ -20,6 +20,8 @@ import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
 import type { AIArtistDocument } from '@/types/firestore';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 import { useToast, ToastContainer } from '@/components/ui/toast';
+import { rememberSongJob } from '@/components/songs/SongJobBar';
+import { browseReturnHref } from '@/lib/create/browseReturn';
 
 export function SongCreateFailureNotice({
   onRetry,
@@ -250,6 +252,12 @@ export function CreativeSongForm({
             lyrics: customLyrics || undefined,
             createOptions: toWireCreateOptions(chosen),
           });
+          rememberSongJob({
+            songId,
+            title: formData.title,
+            artistName: selectedArtist.name,
+            stage: 'generating',
+          });
         },
         abandon: songId =>
           abandonFailedSongCreate(songId, {
@@ -269,7 +277,7 @@ export function CreativeSongForm({
       customize.reset();
 
       onSuccess?.(created.id);
-      router.push(`/songs/${created.id}`);
+      router.push(browseReturnHref());
     } catch (error) {
       console.error('Failed to create song:', error);
       const failedCreate = error instanceof SongCreateFailed ? error : null;
