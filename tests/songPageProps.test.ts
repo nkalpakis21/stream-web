@@ -126,6 +126,16 @@ describe('owner song page generation props', () => {
     assert.match(helper, /toPlain\(generation\.output\.metadata\)/);
   });
 
+  it('keeps a compact song header with a bare Share icon', () => {
+    const stage = readFileSync('components/songs/SongStage.tsx', 'utf8');
+    const share = readFileSync('components/songs/ShareButton.tsx', 'utf8');
+    assert.match(stage, /song-stage-title/);
+    assert.match(stage, /aria-label=\{playingThis \? 'Pause' : 'Play'\}/);
+    assert.match(share, /aria-label="Share"/);
+    assert.equal(share.includes('listen-btn-ghost'), false);
+    assert.equal(share.includes('>Share<'), false);
+  });
+
   it('hides post-creation Fix a section, Remix, and Change voice actions', () => {
     const actions = readFileSync('components/songs/SongOwnerActions.tsx', 'utf8');
     const page = readFileSync('app/songs/[id]/page.tsx', 'utf8');
