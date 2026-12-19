@@ -236,8 +236,8 @@ export async function adminMarkSongGenerationFailed(
   };
   const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
   const lyrics = typeof input?.lyrics === 'string' ? input.lyrics.trim() : '';
-  if (prompt) updates.createPrompt = prompt.slice(0, 300);
-  if (lyrics) updates.createLyrics = lyrics.slice(0, 2000);
+  if (prompt) updates.createPrompt = prompt.slice(0, 1000);
+  if (lyrics) updates.createLyrics = lyrics.slice(0, 5000);
   await getAdminDb().collection(COLLECTIONS.songs).doc(songId).set(updates, { merge: true });
   return true;
 }
@@ -269,6 +269,24 @@ export async function adminSaveSongCreateOptions(
     },
     { merge: true }
   );
+}
+
+/** Full create text. Admin SDK only, so the shell can stay inside the client rule caps. */
+export async function adminSaveSongCreateText(
+  songId: string,
+  input: { prompt?: string | null; lyrics?: string | null; taskId?: string | null; conversionId?: string | null; etaSeconds?: number | null }
+): Promise<void> {
+  const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
+  const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 1000) : '';
+  const lyrics = typeof input.lyrics === 'string' ? input.lyrics.trim().slice(0, 5000) : '';
+  if (prompt) updates.createPrompt = prompt;
+  if (lyrics) updates.createLyrics = lyrics;
+  if (input.taskId) updates.musicgptTaskId = input.taskId;
+  if (input.conversionId) updates.musicgptConversionId = input.conversionId;
+  if (typeof input.etaSeconds === 'number' && Number.isFinite(input.etaSeconds)) {
+    updates.generationEtaSeconds = input.etaSeconds;
+  }
+  await getAdminDb().collection(COLLECTIONS.songs).doc(songId).set(updates, { merge: true });
 }
 
 export async function adminNoteSongGenerationAccepted(songId: string): Promise<void> {

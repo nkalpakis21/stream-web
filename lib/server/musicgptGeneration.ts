@@ -40,8 +40,18 @@ import { platformFromRequest } from '@/lib/funnel/platform';
 import { recordFunnelEvent } from '@/lib/server/funnel';
 import { assertNoObjectionableContent } from '@/lib/server/objectionable';
 import { readMusicGptCreditEstimate } from '@/lib/server/musicgptUsage';
-import { adminSaveSongVoiceSlug } from '@/lib/server/songsAdmin';
-import { isVoiceSlug, voicedRequest, VOICE_FEATURE_CREDIT } from '@/lib/voices/streamstarVoices';
+import { adminSaveSongCreateText, adminSaveSongVoiceSlug } from '@/lib/server/songsAdmin';
+import { isVoiceSlug, VOICE_FEATURE_CREDIT } from '@/lib/voices/streamstarVoices';
+import {
+  appendVocalStyle,
+  composeVocalStyle,
+  legacyGenderFromSlug,
+  vocalStyleFromArtist,
+} from '@/lib/create/vocalStyle';
+import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
+import { checkMusicGptDailyCap } from '@/lib/server/musicgptAbuseCap';
+import { withMusicGptRetry } from '@/lib/server/musicgptRetry';
+import { readMusicGptTaskStart } from '@/lib/ai/providers/musicgpt';
 
 export type MusicGptGenerationDeps = {
   verifyToken?: (idToken: string) => Promise<{ uid: string }>;
@@ -52,6 +62,8 @@ export type MusicGptGenerationDeps = {
   saveCreateOptions?: typeof adminSaveSongCreateOptions;
   getArtist?: (artistId: string) => Promise<AIArtistDocument | null>;
   saveVoiceSlug?: (songId: string, voiceSlug: string) => Promise<void>;
+  checkCap?: typeof checkMusicGptDailyCap;
+  saveCreateText?: typeof adminSaveSongCreateText;
   /** Server generations doc. Tests inject this. Production uses the Admin SDK. */
   writeGeneration?: (input: ServerGenerationWrite) => Promise<void>;
   noteAccepted?: (songId: string) => Promise<void>;
@@ -137,6 +149,10 @@ export type OwnedMusicGptInput = {
   artistId?: string;
   /** Already checked against the artist the caller is allowed to use. */
   artistVoiceSlug?: string | null;
+  /** Saved vocalIdentity, or legacy preset text. */
+  artistVocalStyle?: string | null;
+  /** Per-song override from the create form. */
+  vocalStyleRaw?: unknown;
   songId: string | null;
   songTitle?: string;
   createOptionsRaw?: unknown;
@@ -195,25 +211,39 @@ export async function startOwnedMusicGptGeneration(
     if (!prompt) {
       return { ok: false, status: 400, error: 'Prompt is required' };
     }
+    if (prompt.length > SONG_PROMPT_MAX) {
+      return { ok: false, status: 400, error: 'Keep the prompt to 1,000 characters.' };
+    }
+    if (typeof input.lyrics === 'string' && input.lyrics.trim().length > SONG_LYRICS_MAX) {
+      return { ok: false, status: 400, error: 'Lyrics cannot exceed 5,000 characters.' };
+    }
     assertNoObjectionableContent(prompt, resolved.lyrics, songTitle);
     if (VOICE_FEATURE_CREDIT !== 0) {
       throw new Error('Voice feature must not add a credit');
     }
-    let musicPrompt = prompt;
+    const cap = await (deps.checkCap ?? checkMusicGptDailyCap)(userId);
+    if (!cap.ok) {
+      return { ok: false, status: 429, error: cap.error };
+    }
+    const musicPrompt = prompt;
     let gender = resolved.gender;
     const sungSlug = !resolved.make_instrumental && isVoiceSlug(artistVoiceSlug) ? artistVoiceSlug : null;
-    if (sungSlug) {
-      try {
-        const voiced = voicedRequest({ prompt, slug: sungSlug });
-        musicPrompt = voiced.prompt;
-        gender = voiced.gender;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        if (message === 'Voice is not ready' || message === 'Locked prompt is missing' || message === 'Unknown voice') {
-          return { ok: false, status: 409, error: "Couldn't use that voice." };
-        }
-        throw error;
-      }
+    const override =
+      input.vocalStyleRaw && typeof input.vocalStyleRaw === 'object' && !Array.isArray(input.vocalStyleRaw)
+        ? (input.vocalStyleRaw as { description?: unknown; gender?: unknown; register?: unknown; delivery?: unknown })
+        : null;
+    const composed = composeVocalStyle({
+      description:
+        (typeof override?.description === 'string' && override.description.trim()) ||
+        input.artistVocalStyle ||
+        vocalStyleFromArtist({ voiceSlug: sungSlug }),
+      gender: typeof override?.gender === 'string' ? override.gender : gender ?? legacyGenderFromSlug(sungSlug),
+      register: typeof override?.register === 'string' ? override.register : null,
+      delivery: typeof override?.delivery === 'string' ? override.delivery : null,
+    });
+    if (!resolved.make_instrumental) {
+      resolved.music_style = appendVocalStyle(resolved.music_style, composed.styleText);
+      if (composed.gender) gender = composed.gender;
     }
 
     const webhookUrl = callback.webhookUrl;
@@ -268,21 +298,24 @@ export async function startOwnedMusicGptGeneration(
     }
 
     const createMusic = deps.createMusic ?? createMusicGPTSong;
-    const response = await createMusic({
-      prompt: musicPrompt,
-      lyrics: resolved.lyrics,
-      music_style: resolved.music_style,
-      make_instrumental: resolved.make_instrumental,
-      ...(gender ? { gender } : {}),
-      webhook_url: webhookUrl,
-    });
+    const response = await withMusicGptRetry(() =>
+      createMusic({
+        prompt: musicPrompt,
+        lyrics: resolved.lyrics,
+        music_style: resolved.music_style,
+        make_instrumental: resolved.make_instrumental,
+        ...(gender ? { gender } : {}),
+        webhook_url: webhookUrl,
+      })
+    );
 
-    const taskId =
-      (response.task_id as string | undefined) ||
-      (response.taskId as string | undefined) ||
-      (response.job_id as string | undefined) ||
-      (response.id as string | undefined) ||
-      `musicgpt-${Date.now()}`;
+    let started: { taskId: string; conversionIds: string[]; etaSeconds: number | null };
+    try {
+      started = readMusicGptTaskStart(response as Record<string, unknown>);
+    } catch {
+      started = { taskId: `musicgpt-${Date.now()}`, conversionIds: [], etaSeconds: null };
+    }
+    const taskId = started.taskId;
 
     const conversionId1 = response.conversion_id_1 as string | undefined;
     const conversionId2 = response.conversion_id_2 as string | undefined;
@@ -358,6 +391,20 @@ export async function startOwnedMusicGptGeneration(
           if (!message.includes('Firebase Admin') && !message.includes('not initialized')) {
             console.error('[MusicGPT API Route] Could not save the song voice', error);
           }
+        }
+      }
+      try {
+        await (deps.saveCreateText ?? adminSaveSongCreateText)(songId, {
+          prompt,
+          lyrics: resolved.lyrics,
+          taskId,
+          conversionId: conversionIds[0] ?? null,
+          etaSeconds: started.etaSeconds,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (!message.includes('Firebase Admin') && !message.includes('not initialized')) {
+          console.error('[MusicGPT API Route] Could not save create text', error);
         }
       }
     }
@@ -450,7 +497,7 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
     const deps = generationDeps();
     const userId = await requireUser(request, { verifyToken: deps.verifyToken });
     const body = await request.json();
-    const { prompt, lyrics, artistContext, artistId, songId: songIdRaw, createOptions: createOptionsRaw } =
+    const { prompt, lyrics, artistContext, artistId, songId: songIdRaw, createOptions: createOptionsRaw, vocalStyle } =
       body as {
         prompt?: string;
         lyrics?: string;
@@ -458,9 +505,11 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         artistId?: string;
         songId?: unknown;
         createOptions?: unknown;
+        vocalStyle?: unknown;
       };
 
     let artistVoiceSlug: string | null = null;
+    let artistVocalStyle: string | null = null;
     if (typeof artistId === 'string' && artistId.trim()) {
       const artist = await (deps.getArtist ?? adminGetArtist)(artistId.trim());
       if (!artist) {
@@ -473,6 +522,10 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         );
       }
       artistVoiceSlug = isVoiceSlug(artist.voiceSlug) ? artist.voiceSlug : null;
+      artistVocalStyle = vocalStyleFromArtist({
+        vocalIdentity: artist.vocalIdentity,
+        voiceSlug: artist.voiceSlug,
+      });
     }
 
     const songIdResult = readOptionalSongId(songIdRaw);
@@ -503,6 +556,8 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         artistContext,
         artistId: typeof artistId === 'string' ? artistId : undefined,
         artistVoiceSlug,
+        artistVocalStyle,
+        vocalStyleRaw: vocalStyle,
         songId,
         songTitle,
         createOptionsRaw,

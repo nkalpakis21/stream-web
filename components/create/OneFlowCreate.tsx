@@ -38,7 +38,9 @@ import {
   updateArtistAvatar,
 } from '@/lib/services/artists';
 import { createGeneration } from '@/lib/services/generations';
-import type { PublicStreamstarVoice, VoiceSlug } from '@/lib/voices/streamstarVoices';
+import { emptyVocalStyle, type VocalStyleValue } from '@/components/create/VocalStyleFields';
+import { composeVocalStyle } from '@/lib/create/vocalStyle';
+import { rememberSongJob } from '@/components/songs/SongJobBar';
 import { abandonFailedSongCreate, createSong } from '@/lib/services/songs';
 import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
 import {
@@ -72,7 +74,7 @@ async function rememberFace(method: CreateFaceMethod): Promise<void> {
   }
 }
 
-export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreamstarVoice[] }) {
+export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
   const { user } = useAuth();
   const router = useRouter();
   const { connection } = useConnection();
@@ -94,7 +96,7 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
     initialSongCustomize(artistDefaults({ tempoMin: NEW_ARTIST_TEMPO.min, tempoMax: NEW_ARTIST_TEMPO.max }))
   );
   const nameRef = useRef('');
-  const [voiceSlug, setVoiceSlug] = useState<VoiceSlug | null>(null);
+  const [vocalStyle, setVocalStyle] = useState<VocalStyleValue>(emptyVocalStyle());
   const onCustomizeChange = useCallback((value: SongCustomizeValue) => {
     customizeRef.current = value;
   }, []);
@@ -185,7 +187,7 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
   nameRef.current = draft.name;
 
   const nameError = artistNameError(artistNameIssue(draft.name), nameTaken);
-  const ready = canSubmitCreate(draft.name, draft.prompt) && !nameTaken && voiceSlug != null;
+  const ready = canSubmitCreate(draft.name, draft.prompt) && !nameTaken;
 
   const patch = (next: Partial<CreateDraft>) => {
     setDraft(current => (current ? { ...current, ...next } : current));
@@ -388,11 +390,11 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
       setPromptError('Describe the first song.');
       return;
     }
-    if (draft.prompt.trim().length > 300) {
-      setPromptError('Keep the prompt to 300 characters.');
+    if (draft.prompt.trim().length > 1000) {
+      setPromptError('Keep the prompt to 1,000 characters.');
       return;
     }
-    if (nameTaken || !voiceSlug) return;
+    if (nameTaken) return;
 
     submitLock.current = true;
     setSubmitting(true);
@@ -464,8 +466,7 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
             name: trimmedName,
             styleDNA,
             lore: prompt,
-            vocalIdentity: null,
-            voiceSlug,
+            vocalIdentity: composeVocalStyle(vocalStyle).styleText || null,
             avatarURL: faceUrlRef.current,
             isPublic: true,
             pumpFun,
@@ -527,6 +528,13 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
               },
               lyrics: customLyrics || undefined,
               createOptions: toWireCreateOptions(chosen),
+              vocalStyle,
+            });
+            rememberSongJob({
+              songId,
+              title: titleFromPrompt(prompt),
+              artistName: trimmedName,
+              stage: 'generating',
             });
           },
           abandon: songId => abandonFailedSongCreate(songId, { prompt, lyrics: customLyrics }),
@@ -613,9 +621,8 @@ export function OneFlowCreate({ voices = [] }: { voices?: readonly PublicStreams
       canSubmit={ready}
       submitting={submitting}
       onSubmit={onSubmit}
-      voices={voices}
-      voiceSlug={voiceSlug}
-      onVoiceSelect={setVoiceSlug}
+      vocalStyle={vocalStyle}
+      onVocalStyleChange={setVocalStyle}
       fileInputRef={fileInputRef}
       onCustomizeChange={onCustomizeChange}
       requestDraft={requestDraft}

@@ -118,7 +118,9 @@ describe('song customize panel', () => {
     assert.match(html, /aria-pressed="true"[^>]*data-feel="Sad"/);
     assert.match(html, /usual/);
     assert.match(html, /placeholder="Write your words here"/);
-    assert.match(html, /Tip: label parts like \[Verse\] and \[Chorus\]/);
+    assert.match(html, /data-lyric-tags/);
+    assert.match(html, /\[Verse\]/);
+    assert.match(html, /\[Outro\]/);
     assert.match(html, /data-draft-button="true"[^>]*text-\[#E8E6F2\][^>]*>Write a draft for me/);
     assert.match(html, /data-draft-button="true"[^>]*bg-\[#14141C\]/);
     assert.match(html, /data-draft-button="true"[^>]*border-\[#2A2A38\]/);
@@ -196,21 +198,21 @@ describe('song customize panel', () => {
       createElement(SongCustomizePanel, {
         artistName: 'Nova',
         defaults,
-        value: { ...initialSongCustomize(defaults), words: 'mine', lyrics: 'a'.repeat(1840) },
+        value: { ...initialSongCustomize(defaults), words: 'mine', lyrics: 'a'.repeat(4840) },
         onChange: () => {},
         prompt: 'rain',
         initialExpanded: true,
       })
     );
     assert.match(counted, /data-lyrics-count="true"[^>]*#8B8896/);
-    assert.match(counted, /1,840 \/ 2,000/);
+    assert.match(counted, /4,840 \/ 5,000/);
     assert.equal(/data-lyrics-count="true"[^>]*#FF4D6A/.test(counted), false);
 
     const capped = renderToStaticMarkup(
       createElement(SongCustomizePanel, {
         artistName: 'Nova',
         defaults,
-        value: { ...initialSongCustomize(defaults), words: 'mine', lyrics: 'a'.repeat(2000) },
+        value: { ...initialSongCustomize(defaults), words: 'mine', lyrics: 'a'.repeat(5000) },
         onChange: () => {},
         prompt: 'rain',
         initialExpanded: true,
@@ -218,7 +220,7 @@ describe('song customize panel', () => {
       })
     );
     assert.match(capped, /data-lyrics-count="true"[^>]*color:#FF4D6A/);
-    assert.match(capped, /2,000 \/ 2,000/);
+    assert.match(capped, /5,000 \/ 5,000/);
     assert.match(capped, /Couldn(?:'|&#x27;)t write a draft\./);
 
     const quietCount = renderToStaticMarkup(

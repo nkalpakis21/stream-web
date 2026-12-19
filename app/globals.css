@@ -593,3 +593,13 @@ html[data-ss-signed-in]:not([data-ss-recover-settled]) .ss-not-found-pending {
     transform: rotate(360deg);
   }
 }
+
+@keyframes song-job-slide {
+  0% { transform: translateX(-60%); }
+  100% { transform: translateX(160%); }
+}
+
+.song-job-bar-fill {
+  width: 42%;
+  animation: song-job-slide 1.4s ease-in-out infinite;
+}

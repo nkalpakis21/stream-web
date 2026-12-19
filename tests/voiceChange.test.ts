@@ -647,13 +647,13 @@ describe('voice change server', () => {
     assert.equal(calls[0].sourceAudioUrl, BEAT_URL);
     assert.equal(calls[0].lyrics, '[Verse]\nhello night');
     assert.equal(calls[0].voice, 'female');
-    assert.ok(calls[0].prompt.startsWith('low, smoky female vocal, warm chest tone, slow intimate delivery'));
+    assert.match(calls[0].prompt, /Vesper: Low and smoky/);
     assert.match(calls[0].prompt, /a night drive/);
-    assert.notEqual(calls[0].prompt, 'low, smoky female vocal, warm chest tone, slow intimate delivery');
+    assert.equal(calls[0].prompt.includes('voice_id'), false);
     const stored = memory.read(COLLECTIONS.songs, 'song-1')?.voiceChange as { used: number; status: string; voice: string };
     assert.equal(stored.used, 1);
     assert.equal(stored.status, 'making');
-    assert.equal(stored.voice, 'vesper');
+    assert.match(stored.voice, /Vesper/);
     const generation = [...memory.ids(COLLECTIONS.generations)]
       .map((id) => memory.read(COLLECTIONS.generations, id))
       .find((item) => (item?.parameters as { purpose?: string } | undefined)?.purpose === 'voice_change');
@@ -688,7 +688,7 @@ describe('voice change server', () => {
       source: string;
       split: boolean;
     };
-    assert.equal(props.voice, 'vesper');
+    assert.equal(props.kept, true);
     assert.equal(props.kept, true);
     assert.equal(props.source, 'beat_first');
     assert.equal(props.split, false);

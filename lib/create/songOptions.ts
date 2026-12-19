@@ -6,7 +6,9 @@
  * are hints appended on top of that DNA. They never replace it.
  */
 
-export const SONG_LYRICS_MAX = 2000;
+import { SONG_LYRICS_MAX } from './limits';
+
+export { SONG_LYRICS_MAX };
 
 /** MusicGPT style text stays bounded. Matches the provider cap. */
 export const MUSIC_STYLE_MAX_LENGTH = 1000;

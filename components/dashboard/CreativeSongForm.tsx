@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
-import { HearBeatFirstLink } from '@/components/create/HearBeatFirstLink';
 import { SongCreatePreview, SongCustomizePanel } from '@/components/create/SongCustomizePanel';
 import { useSongCustomize } from '@/components/create/useSongCustomize';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
@@ -204,14 +203,14 @@ export function CreativeSongForm({
     }
 
     if (formData.prompt.length > 300 || formData.prompt.trim().length === 0) {
-      showToast('Please enter a valid prompt (max 300 characters)', 'error');
+      showToast('Please enter a valid prompt (max 1,000 characters)', 'error');
       return;
     }
 
     const chosen = customize.value;
     const customLyrics = chosen.instrumental || chosen.words !== 'mine' ? '' : chosen.lyrics.trim();
     if (customLyrics.length > SONG_LYRICS_MAX) {
-      showToast('Lyrics cannot exceed 2000 characters', 'error');
+      showToast('Lyrics cannot exceed 5,000 characters', 'error');
       return;
     }
 
@@ -471,7 +470,7 @@ export function CreativeSongForm({
               id="prompt"
               required
               rows={4}
-              maxLength={300}
+              maxLength={1000}
               value={formData.prompt}
               onChange={e => {
                 const value = e.target.value;
@@ -518,17 +517,11 @@ export function CreativeSongForm({
             onReset={customize.reset}
           />
 
-          <HearBeatFirstLink
-            instrumental={customize.value.instrumental}
-            disabled={loading}
-            onClick={hearBeatFirst}
-          />
-
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
               aria-busy={loading}
-              disabled={loading || formData.prompt.length > 300 || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
+              disabled={loading || formData.prompt.length > 1000 || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
             >
               {loading ? (
