@@ -8,7 +8,7 @@ import { isFalConfigured, generateCoverLoop, generateCoverPoster } from '@/lib/a
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { parseLyricsFromMetadata } from '@/lib/utils/lyrics';
-import { getArtistAdmin, getSongAdmin } from '@/lib/x/artistStore';
+import { getSongAdmin } from '@/lib/x/artistStore';
 import type { GenerationDocument, SongDocument } from '@/types/firestore';
 import { isFalCoverPipeline } from './config';
 import { isCoverModerationEnabled, readCoverModerationStatus } from './moderation';
@@ -159,15 +159,11 @@ export async function generateSongCover(
   }
 
   try {
-    const artist = await getArtistAdmin(song.artistId);
     const generation = await getLatestGeneration(song.id);
     const promptInput = {
       title: song.title,
       songPrompt: generationPromptText(generation),
       lyrics: generationLyricsText(generation),
-      genres: artist?.styleDNA?.genres,
-      moods: artist?.styleDNA?.moods,
-      influences: artist?.styleDNA?.influences,
     };
 
     let coverProvider = song.coverProvider || null;
@@ -186,11 +182,8 @@ export async function generateSongCover(
         coverMotionStatus: 'pending',
         coverMotionError: null,
       });
-      const lookUrl =
-        typeof artist?.avatarURL === 'string' ? artist.avatarURL.trim() : '';
       const poster = await generateCoverPoster({
         prompt: buildCoverPosterPrompt(promptInput),
-        referenceImageUrl: /^https?:\/\//i.test(lookUrl) ? lookUrl : undefined,
       });
       const posterBytes = await downloadRemoteBytes(poster.url);
       posterUrl = await uploadSongCoverObject({
