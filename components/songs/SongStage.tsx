@@ -142,8 +142,8 @@ export function SongStage({
         below={belowCover}
       />
       <div className="min-w-0">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 pr-1">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <h1 className="listen-h1 song-stage-title" data-entity="track">{songTitle}</h1>
               {titleClock ? (
@@ -151,14 +151,14 @@ export function SongStage({
               ) : null}
               <AiMark />
             </div>
-            <div className="mt-1.5 flex min-w-0 items-center">
+            <div className="mt-2 flex min-w-0 flex-row items-center">
               <MaybeArtistLink
                 artistId={artistId}
                 linkable={artistLinkable}
                 className={
                   artistLinkable
-                    ? 'inline-flex min-h-11 min-w-0 items-center gap-2 text-base text-primary underline-offset-4 hover:underline'
-                    : 'inline-flex min-h-11 min-w-0 items-center gap-2 text-base text-muted-foreground'
+                    ? 'inline-flex min-h-11 min-w-0 flex-row items-center gap-2 text-base text-primary underline-offset-4 hover:underline'
+                    : 'inline-flex min-h-11 min-w-0 flex-row items-center gap-2 text-base text-muted-foreground'
                 }
                 dataEntity="artist"
               >
@@ -169,11 +169,11 @@ export function SongStage({
                     size="row"
                   />
                 </span>
-                <span className="truncate">{artistName}</span>
+                <span className="truncate leading-5">{artistName}</span>
               </MaybeArtistLink>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="song-stage-actions flex h-12 shrink-0 flex-row items-center justify-end gap-1">
             {currentAudio ? (
               <button
                 type="button"
