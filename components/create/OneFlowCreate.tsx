@@ -162,11 +162,31 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
     router.push(authHref('/signin', '/create'));
   };
 
+  const applyGeneratedLook = (url: string, uid: string) => {
+    if (uploadInFlightRef.current) return;
+    faceUrlRef.current = url;
+    faceMethodRef.current = 'generate';
+    patch({ faceUrl: url, faceMethod: 'generate' });
+    setFaceError(null);
+    const artistId = artistRef.current?.id;
+    if (!artistId) return;
+    attachGenerateRef.current = false;
+    void (async () => {
+      await rememberFace('generate');
+      try {
+        await updateArtistAvatar(artistId, uid, url);
+      } catch (error) {
+        console.error('[create] attach face', error instanceof Error ? error.message : 'failed');
+      }
+    })();
+  };
+
   const maybeAttachGenerated = (uid: string) => {
     const artistId = artistRef.current?.id;
-    const url = pendingLooksRef.current?.[0];
+    const url =
+      faceMethodRef.current === 'generate' ? faceUrlRef.current : pendingLooksRef.current?.[0];
     if (!attachGenerateRef.current || !artistId || !url) return;
-    if (faceUrlRef.current || faceMethodRef.current === 'upload') return;
+    if (faceMethodRef.current === 'upload') return;
     attachGenerateRef.current = false;
     faceUrlRef.current = url;
     faceMethodRef.current = 'generate';
@@ -299,6 +319,8 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       .then(urls => {
         pendingLooksRef.current = urls;
         setLooks(urls);
+        const generated = urls[0];
+        if (generated) applyGeneratedLook(generated, uid);
         maybeAttachGenerated(uid);
       })
       .catch(error => {
@@ -312,25 +334,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
         generateInFlightRef.current = false;
         setGenerating(false);
       });
-  };
-
-  const onPickLook = (url: string) => {
-    faceUrlRef.current = url;
-    faceMethodRef.current = 'generate';
-    attachGenerateRef.current = false;
-    patch({ faceUrl: url, faceMethod: 'generate' });
-    setFaceError(null);
-    const artistId = artistRef.current?.id;
-    if (artistId && user) {
-      void (async () => {
-        await rememberFace('generate');
-        try {
-          await updateArtistAvatar(artistId, user.uid, url);
-        } catch (error) {
-          console.error('[create] attach face', error instanceof Error ? error.message : 'failed');
-        }
-      })();
-    }
   };
 
   const onSkip = () => {
@@ -480,7 +483,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       generating={generating}
       uploading={uploading}
       looks={looks}
-      onPickLook={onPickLook}
       onSkip={onSkip}
       faceError={faceError}
       coin={

@@ -391,7 +391,6 @@ describe('curated Streamstar voices', () => {
       generating: false,
       uploading: false,
       looks: [],
-      onPickLook: () => {},
       onSkip: () => {},
       faceError: null,
       coin: null,
