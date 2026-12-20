@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { SongCard } from '@/components/songs/SongCard';
 import { CreateSongCard } from '@/components/dashboard/CreateSongCard';
 import { CreativeSongForm } from '@/components/dashboard/CreativeSongForm';
@@ -23,6 +23,7 @@ export function SongsTab({
   preselectedArtistId,
   onSongCreated,
 }: SongsTabProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const beatSongId = searchParams.get('beatSong') || undefined;
   const focusFeel = searchParams.get('focus') === 'feel';
@@ -31,13 +32,22 @@ export function SongsTab({
   );
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Generate song</h2>
-        <p className="text-muted-foreground">
-          Pick an artist, add a title and prompt. The result is the player.
-        </p>
-      </div>
+    <div className={showForm ? 'mx-auto w-full max-w-[560px]' : 'space-y-8'}>
+      {showForm ? (
+        <div className="mb-5">
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
+          <h2 className="mt-1 font-playfair text-[28px] font-semibold tracking-tight text-[#F5F4F8]">
+            New song
+          </h2>
+        </div>
+      ) : (
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Generate song</h2>
+          <p className="text-muted-foreground">
+            Pick an artist, add a title and prompt. The result is the player.
+          </p>
+        </div>
+      )}
 
       {showForm && (
         <div className="animate-in fade-in slide-in-from-top-4 duration-300">
@@ -52,7 +62,12 @@ export function SongsTab({
 
       {!showForm && (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          <CreateSongCard onClick={() => setShowForm(true)} />
+          <CreateSongCard
+            onClick={() => {
+              setShowForm(true);
+              router.replace('/dashboard?tab=songs&new=1');
+            }}
+          />
           {songs.map(song => (
             <SongCard
               key={song.id}

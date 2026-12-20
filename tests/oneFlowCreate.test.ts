@@ -231,7 +231,9 @@ describe('create screen', () => {
     assert.match(html, /disabled/);
     assert.match(html, /That name is taken/);
     assert.match(html, /Launch a coin \(optional\)/);
-    assert.match(html, /md:grid-cols-\[220px_minmax\(0,1fr\)\]/);
+    assert.match(html, /max-w-\[560px\]/);
+    assert.match(html, /h-\[112px\]/);
+    assert.doesNotMatch(html, /md:grid-cols-\[220px_minmax\(0,1fr\)\]/);
     assert.doesNotMatch(html, /#C8F542/);
     assert.doesNotMatch(html, /lime/);
 

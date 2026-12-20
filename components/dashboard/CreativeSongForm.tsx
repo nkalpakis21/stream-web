@@ -321,40 +321,38 @@ export function CreativeSongForm({
   return (
     <div>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      <form onSubmit={handleSubmit} className="space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div>
-              <p className="block text-sm font-medium mb-2 text-foreground">Artist</p>
-              <ArtistPickList
-                artists={artists.map(artist => ({
-                  id: artist.id,
-                  name: artist.name,
-                  avatarURL: artist.avatarURL,
-                }))}
-                selectedId={formData.artistId}
-                onSelect={artistId => setFormData({ ...formData, artistId })}
-                disabled={loading}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="title" className="block text-sm font-medium mb-2 text-foreground">
-                Title
-              </label>
-              <input
-                id="title"
-                type="text"
-                required
-                value={formData.title}
-                onChange={e => setFormData({ ...formData, title: e.target.value })}
-                placeholder="Midnight Dreams"
-                className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
-              />
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <p className="mb-1.5 block text-sm font-medium text-foreground">Artist</p>
+            <ArtistPickList
+              artists={artists.map(artist => ({
+                id: artist.id,
+                name: artist.name,
+                avatarURL: artist.avatarURL,
+              }))}
+              selectedId={formData.artistId}
+              onSelect={artistId => setFormData({ ...formData, artistId })}
+              disabled={loading}
+            />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <label htmlFor="title" className="mb-1.5 block text-sm font-medium text-foreground">
+              Title
+            </label>
+            <input
+              id="title"
+              type="text"
+              required
+              value={formData.title}
+              onChange={e => setFormData({ ...formData, title: e.target.value })}
+              placeholder="Midnight Dreams"
+              className="h-12 w-full rounded-[12px] border border-white/10 bg-[#14141C] px-4 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
               <label htmlFor="prompt" className="block text-sm font-medium text-foreground">
                 Prompt
               </label>
@@ -373,7 +371,7 @@ export function CreativeSongForm({
             <textarea
               id="prompt"
               required
-              rows={4}
+              rows={3}
               maxLength={SONG_PROMPT_MAX}
               value={formData.prompt}
               onChange={e => {
@@ -383,7 +381,7 @@ export function CreativeSongForm({
                 }
               }}
               placeholder="Vibe and story of the song"
-              className={`w-full px-4 py-3 border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all resize-none ${
+              className={`w-full resize-none rounded-[12px] border bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
                 formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
                   : formData.prompt.length > SONG_PROMPT_MAX - 100
@@ -394,7 +392,7 @@ export function CreativeSongForm({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="mb-1.5 flex items-center justify-between">
               <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
                 Lyrics
               </label>
@@ -404,13 +402,13 @@ export function CreativeSongForm({
             </div>
             <textarea
               id="lyrics"
-              rows={5}
+              rows={4}
               maxLength={SONG_LYRICS_MAX}
               value={lyrics}
               disabled={loading}
               onChange={event => setLyrics(event.target.value.slice(0, SONG_LYRICS_MAX))}
               placeholder="Optional. Leave blank and the artist writes the lyrics."
-              className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none"
+              className="w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
             />
           </div>
 
@@ -418,12 +416,12 @@ export function CreativeSongForm({
             <SongCreateFailureNotice onRetry={() => { void submitSong(); }} disabled={loading} />
           ) : null}
 
-          <div className="pt-2">
+          <div>
             <button
               type="submit"
               aria-busy={loading}
               disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || lyrics.length > SONG_LYRICS_MAX}
-              className="group flex w-full items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
+              className="group flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] px-6 text-base font-semibold text-[#0A0A10] hover:opacity-90 disabled:cursor-not-allowed"
             >
               <Sparkles className="h-[18px] w-[18px] shrink-0 text-logo" aria-hidden />
               {loading ? (

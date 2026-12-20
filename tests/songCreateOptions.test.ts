@@ -387,6 +387,9 @@ describe('POST /api/generations/musicgpt create options', { concurrency: false }
     assert.equal(form.includes('Add lyrics'), false);
     assert.match(form, /placeholder="Midnight Dreams"/);
     assert.match(form, /placeholder="Vibe and story of the song"/);
+    assert.match(form, /rows=\{3\}/);
+    assert.match(form, /rows=\{4\}/);
+    assert.match(form, /space-y-4/);
     assert.equal(form.includes('Cancel'), false);
     assert.match(form, /Sparkles/);
     assert.match(form, /text-logo/);

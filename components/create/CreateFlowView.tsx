@@ -70,19 +70,19 @@ export function CreateFlowView({
   return (
     <form
       data-create-flow
-      className="mx-auto w-full max-w-3xl px-4 pb-8 pt-8 md:max-w-5xl"
+      className="mx-auto w-full max-w-[560px] px-4 pb-6 pt-6"
       onSubmit={event => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8]">
+      <h1 className="font-playfair text-[28px] font-semibold tracking-tight text-[#F5F4F8]">
         Create artist
       </h1>
-      <p className="mt-2 text-sm text-[#8B8896]">Name your artist. A face is optional.</p>
+      <p className="mt-1.5 text-sm text-[#8B8896]">Name your artist. A face is optional.</p>
 
-      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-12">
-        <div className="relative mx-auto h-[160px] w-[160px] md:mx-0">
+      <div className="mt-5 flex flex-col items-center">
+        <div className="relative h-[112px] w-[112px]">
           <div
             className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full ${
               uploading || generating ? 'opacity-40' : ''
@@ -95,13 +95,13 @@ export function CreateFlowView({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={faceUrl} alt="" className="h-full w-full object-cover" />
             ) : initials ? (
-              <span className="text-[40px] font-semibold text-[#E8E6F2]" data-face-initials>
+              <span className="text-[32px] font-semibold text-[#E8E6F2]" data-face-initials>
                 {initials}
               </span>
             ) : (
               <svg
                 viewBox="0 0 24 24"
-                className="h-10 w-10"
+                className="h-9 w-9"
                 aria-hidden
                 data-face-placeholder
               >
@@ -120,18 +120,19 @@ export function CreateFlowView({
               aria-label="Remove photo"
               disabled={uploading || generating || submitting}
               onClick={onSkip}
-              className="absolute -right-1 -top-1 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#14141C] text-[#F5F4F8] disabled:opacity-40"
+              className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#14141C] text-[#F5F4F8] disabled:opacity-40"
             >
-              <span aria-hidden className="text-[16px] leading-none">
+              <span aria-hidden className="text-[15px] leading-none">
                 ×
               </span>
             </button>
           ) : null}
         </div>
+      </div>
 
-        <div className="space-y-6">
+      <div className="mt-5 space-y-4">
           <div>
-            <label htmlFor="artist-name" className="mb-2 block text-sm font-medium text-[#F5F4F8]">
+            <label htmlFor="artist-name" className="mb-1.5 block text-sm font-medium text-[#F5F4F8]">
               Name
             </label>
             <input
@@ -200,7 +201,7 @@ export function CreateFlowView({
 
           {framingSrc ? (
             <div>
-              <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={280} disabled={uploading} />
+              <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={240} disabled={uploading} />
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -244,7 +245,7 @@ export function CreateFlowView({
               <button
                 type="button"
                 onClick={onGenerate}
-                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
               >
                 <Sparkles className="h-[18px] w-[18px] text-logo" aria-hidden />
                 {generating ? 'Generating…' : 'Generate AI photo'}
@@ -266,10 +267,9 @@ export function CreateFlowView({
               </p>
             ) : null}
           </div>
-        </div>
       </div>
 
-      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-8 border-t border-[#2A2A38] bg-[#0A0A10]/95 p-4 md:bottom-0">
+      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-5 border-t border-[#2A2A38] bg-[#0A0A10]/95 px-4 py-3 md:bottom-0">
         {submitError ? (
           <p role="alert" className="mb-3 text-sm text-[#FF4D6A]">
             {submitError}
