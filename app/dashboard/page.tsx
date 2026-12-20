@@ -31,6 +31,9 @@ function DashboardContent() {
   // Get active tab from URL or default to 'overview'
   const activeTab = (searchParams.get('tab') as DashboardTab) || 'overview';
   const artistId = searchParams.get('artistId'); // For song creation flow
+  const songCreateOpen =
+    activeTab === 'songs' &&
+    (searchParams.get('new') === '1' || Boolean(artistId) || Boolean(searchParams.get('beatSong')));
 
   useEffect(() => {
     if (authLoading) return;
@@ -95,23 +98,29 @@ function DashboardContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-6 lg:pt-14 lg:pb-10">
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-2 text-foreground">
-            Studio
-          </h1>
-          <p className="text-muted-foreground">
-            Create artists and generate songs.
-          </p>
-        </div>
+      <main
+        className={`mx-auto px-4 sm:px-6 lg:px-8 ${
+          songCreateOpen ? 'max-w-[560px] pt-6 pb-6' : 'max-w-7xl pt-10 pb-6 lg:pt-14 lg:pb-10'
+        }`}
+      >
+        {songCreateOpen ? null : (
+          <div className="mb-8">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-2 text-foreground">
+              Studio
+            </h1>
+            <p className="text-muted-foreground">
+              Create artists and generate songs.
+            </p>
+          </div>
+        )}
 
         {/* Desktop Tab Navigation */}
-        <div className="mb-8 overflow-x-auto">
+        <div className={`${songCreateOpen ? 'mb-4' : 'mb-8'} overflow-x-auto`}>
           <DashboardTabs activeTab={activeTab} onTabChange={handleTabChange} />
         </div>
 
         {/* Content Area */}
-        <div className="min-h-[60vh]">
+        <div className={songCreateOpen ? undefined : 'min-h-[60vh]'}>
           {activeTab === 'overview' && (
             <OverviewTab
               songs={songs}

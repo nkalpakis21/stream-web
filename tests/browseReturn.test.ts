@@ -54,5 +54,9 @@ describe('browse return after song create', () => {
     assert.equal(studio.indexOf('>Artist</p>') < studio.indexOf('htmlFor="title"'), true);
     assert.equal(studio.includes('Add lyrics'), false);
     assert.equal(studio.includes('Cancel'), false);
+    const songsTab = readFileSync('components/dashboard/SongsTab.tsx', 'utf8');
+    assert.match(songsTab, /Studio/);
+    assert.match(songsTab, /New song/);
+    assert.match(songsTab, /max-w-\[560px\]/);
   });
 });
