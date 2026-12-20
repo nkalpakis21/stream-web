@@ -51,5 +51,8 @@ describe('browse return after song create', () => {
     assert.equal(studio.includes('Artist *'), false);
     assert.equal(studio.includes('Prompt *'), false);
     assert.equal(studio.includes('rounded-xl border border-border bg-gradient-to-br'), false);
+    assert.equal(studio.indexOf('>Artist</p>') < studio.indexOf('htmlFor="title"'), true);
+    assert.equal(studio.includes('Add lyrics'), false);
+    assert.equal(studio.includes('Cancel'), false);
   });
 });

@@ -383,7 +383,14 @@ describe('POST /api/generations/musicgpt create options', { concurrency: false }
     assert.equal(form.includes('SongCustomizePanel'), false);
     assert.equal(form.includes('Make it yours'), false);
     assert.equal(form.includes('createOptions'), false);
-    assert.match(form, /Add lyrics/);
+    assert.match(form, /Optional\. Leave blank and the artist writes the lyrics\./);
+    assert.equal(form.includes('Add lyrics'), false);
+    assert.match(form, /placeholder="Midnight Dreams"/);
+    assert.match(form, /placeholder="Vibe and story of the song"/);
+    assert.equal(form.includes('Cancel'), false);
+    assert.match(form, /Sparkles/);
+    assert.match(form, /text-logo/);
+    assert.match(form, /w-full/);
     assert.match(form, /lyrics: customLyrics/);
     assert.equal(form.includes('createOptions'), false);
   });

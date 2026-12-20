@@ -60,6 +60,7 @@ module.exports = {
         mute: "var(--mute)",
         heat: "var(--heat)",
         down: "var(--down)",
+        logo: "var(--listen-logo, var(--logo))",
         "accent-ink": "var(--accent-ink)",
         "accent-cta": "var(--listen-accent-cta, var(--accent))",
         chart: {

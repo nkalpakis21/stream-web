@@ -17,6 +17,8 @@ html.listen {
   /* STR-60 — ice chrome + ice CTA fills; lime is money metadata only. */
   --accent: #E8E6F2;
   --accent-ink: #0A0A10;
+  /* Streamstar mark purple from public/icon.svg. */
+  --logo: #6D5CFF;
   --heat: #C8F542;
   --accent-cta: var(--accent);
   --down: #FF4D6A;
@@ -41,6 +43,7 @@ html.listen {
   --listen-mute: var(--mute);
   --listen-accent: var(--accent);
   --listen-accent-ink: var(--accent-ink);
+  --listen-logo: var(--logo);
   --listen-heat: var(--heat);
   --listen-accent-cta: var(--accent-cta);
   --listen-down: var(--down);
