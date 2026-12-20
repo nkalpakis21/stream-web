@@ -191,9 +191,13 @@ describe('create screen', () => {
     assert.match(html, /data-face-initials/);
     assert.match(html, />J</);
     assert.doesNotMatch(html, />JI</);
+    assert.match(html, /Upload Photo/);
+    assert.match(html, /AI Photo/);
     assert.match(html, /Upload photo/);
-    assert.match(html, /Generate/);
-    assert.ok(html.indexOf('Look prompt') < html.indexOf('Upload photo'));
+    assert.ok(html.indexOf('htmlFor="artist-name"') < html.indexOf('Upload Photo'));
+    assert.ok(html.indexOf('artist-name') < html.indexOf('Upload Photo'));
+    assert.doesNotMatch(html, /Look prompt/);
+    assert.doesNotMatch(html, /Generate AI photo/);
     assert.doesNotMatch(html, /First song/);
     assert.doesNotMatch(html, /Vocal style/);
     assert.doesNotMatch(html, /Late night/);
@@ -207,6 +211,9 @@ describe('create screen', () => {
     assert.match(html, /#0A0A10/);
     assert.match(html, /#14141C/);
     assert.match(html, /Create artist/);
+    assert.match(html, /Generate artist/);
+    assert.match(html, /text-logo/);
+    assert.doesNotMatch(html, />Create artist<\/button>/);
     assert.match(html, /Name your artist. A face is optional./);
     assert.match(html, /disabled/);
     assert.match(html, /That name is taken/);
@@ -245,6 +252,8 @@ describe('create screen', () => {
     );
     assert.match(empty, /data-face-placeholder/);
     assert.doesNotMatch(empty, /data-face-initials/);
+    assert.match(empty, /Look prompt/);
+    assert.match(empty, /Generating…/);
     assert.equal((empty.match(/data-look-skeleton/g) || []).length, 1);
     assert.match(empty, /motion-safe:animate-pulse/);
     assert.match(empty, /rounded-\[12px\]/);
@@ -278,6 +287,7 @@ describe('create screen', () => {
       })
     );
     assert.match(uploading, /Uploading…/);
+    assert.match(uploading, /Upload Photo/);
     assert.match(uploading, /data-face-busy="true"/);
     assert.match(uploading, /opacity-40/);
     assert.doesNotMatch(uploading, />Use photo</);
