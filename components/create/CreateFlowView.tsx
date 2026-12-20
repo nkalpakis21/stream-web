@@ -82,36 +82,51 @@ export function CreateFlowView({
       <p className="mt-2 text-sm text-[#8B8896]">Name your artist. A face is optional.</p>
 
       <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-12">
-        <div
-          className={`mx-auto flex h-[160px] w-[160px] items-center justify-center overflow-hidden rounded-full md:mx-0 ${
-            uploading || generating ? 'opacity-40' : ''
-          }`}
-          style={{ background: '#14141C' }}
-          data-face-disc
-          data-face-busy={uploading || generating ? 'true' : undefined}
-        >
+        <div className="relative mx-auto h-[160px] w-[160px] md:mx-0">
+          <div
+            className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full ${
+              uploading || generating ? 'opacity-40' : ''
+            }`}
+            style={{ background: '#14141C' }}
+            data-face-disc
+            data-face-busy={uploading || generating ? 'true' : undefined}
+          >
+            {faceUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={faceUrl} alt="" className="h-full w-full object-cover" />
+            ) : initials ? (
+              <span className="text-[40px] font-semibold text-[#E8E6F2]" data-face-initials>
+                {initials}
+              </span>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-10 w-10"
+                aria-hidden
+                data-face-placeholder
+              >
+                <circle cx="12" cy="8" r="3.25" fill="#E8E6F2" fillOpacity="0.4" />
+                <path
+                  fill="#E8E6F2"
+                  fillOpacity="0.4"
+                  d="M6.2 18.2c.7-2.6 2.9-4.2 5.8-4.2s5.1 1.6 5.8 4.2c.2.6-.3 1.3-.9 1.3H7.1c-.6 0-1.1-.7-.9-1.3z"
+                />
+              </svg>
+            )}
+          </div>
           {faceUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={faceUrl} alt="" className="h-full w-full object-cover" />
-          ) : initials ? (
-            <span className="text-[40px] font-semibold text-[#E8E6F2]" data-face-initials>
-              {initials}
-            </span>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-10 w-10"
-              aria-hidden
-              data-face-placeholder
+            <button
+              type="button"
+              aria-label="Remove photo"
+              disabled={uploading || generating || submitting}
+              onClick={onSkip}
+              className="absolute -right-1 -top-1 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#14141C] text-[#F5F4F8] disabled:opacity-40"
             >
-              <circle cx="12" cy="8" r="3.25" fill="#E8E6F2" fillOpacity="0.4" />
-              <path
-                fill="#E8E6F2"
-                fillOpacity="0.4"
-                d="M6.2 18.2c.7-2.6 2.9-4.2 5.8-4.2s5.1 1.6 5.8 4.2c.2.6-.3 1.3-.9 1.3H7.1c-.6 0-1.1-.7-.9-1.3z"
-              />
-            </svg>
-          )}
+              <span aria-hidden className="text-[16px] leading-none">
+                ×
+              </span>
+            </button>
+          ) : null}
         </div>
 
         <div className="space-y-6">
@@ -241,12 +256,6 @@ export function CreateFlowView({
             <p role="alert" className="text-sm text-[#FF4D6A]">
               {faceError}
             </p>
-          ) : null}
-
-          {faceUrl ? (
-            <button type="button" onClick={onSkip} className="text-sm text-[#8B8896]">
-              Use initials
-            </button>
           ) : null}
 
           <div>
