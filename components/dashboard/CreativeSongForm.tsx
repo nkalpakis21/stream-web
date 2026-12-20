@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { Sparkles } from 'lucide-react';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
@@ -48,7 +49,6 @@ export function SongCreateFailureNotice({
 interface CreativeSongFormProps {
   preselectedArtistId?: string;
   onSuccess?: (songId: string) => void;
-  onCancel?: () => void;
   /** Resume a beat on this song. Change the feel lands here. */
   beatSongId?: string;
   focusFeel?: boolean;
@@ -61,7 +61,6 @@ function trimmedLyrics(value: string): string {
 export function CreativeSongForm({
   preselectedArtistId,
   onSuccess,
-  onCancel,
   beatSongId,
 }: CreativeSongFormProps) {
   const { user } = useAuth();
@@ -80,7 +79,6 @@ export function CreativeSongForm({
     provider: 'musicgpt',
   });
   const [lyrics, setLyrics] = useState('');
-  const [lyricsOpen, setLyricsOpen] = useState(false);
 
   const loadArtists = useCallback(async () => {
     if (!user) return;
@@ -221,7 +219,6 @@ export function CreativeSongForm({
         provider: 'musicgpt',
       });
       setLyrics('');
-      setLyricsOpen(false);
 
       onSuccess?.(created.id);
       router.push(browseReturnHref());
@@ -327,21 +324,6 @@ export function CreativeSongForm({
       <form onSubmit={handleSubmit} className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div>
-              <label htmlFor="title" className="block text-sm font-medium mb-2 text-foreground">
-                Title
-              </label>
-              <input
-                id="title"
-                type="text"
-                required
-                value={formData.title}
-                onChange={e => setFormData({ ...formData, title: e.target.value })}
-                placeholder="e.g., Midnight Dreams"
-                className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
-              />
-            </div>
-
-            <div>
               <p className="block text-sm font-medium mb-2 text-foreground">Artist</p>
               <ArtistPickList
                 artists={artists.map(artist => ({
@@ -352,6 +334,21 @@ export function CreativeSongForm({
                 selectedId={formData.artistId}
                 onSelect={artistId => setFormData({ ...formData, artistId })}
                 disabled={loading}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="title" className="block text-sm font-medium mb-2 text-foreground">
+                Title
+              </label>
+              <input
+                id="title"
+                type="text"
+                required
+                value={formData.title}
+                onChange={e => setFormData({ ...formData, title: e.target.value })}
+                placeholder="Midnight Dreams"
+                className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
               />
             </div>
           </div>
@@ -385,7 +382,7 @@ export function CreativeSongForm({
                   setFormData({ ...formData, prompt: value });
                 }
               }}
-              placeholder="Mood, feel, what the song should do…"
+              placeholder="Vibe and story of the song"
               className={`w-full px-4 py-3 border rounded-xl bg-background/50 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all resize-none ${
                 formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
@@ -397,67 +394,47 @@ export function CreativeSongForm({
           </div>
 
           <div>
-            {lyricsOpen || lyrics.trim() ? (
-              <>
-                <div className="flex items-center justify-between mb-2">
-                  <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
-                    Lyrics
-                  </label>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {lyrics.length} / {SONG_LYRICS_MAX}
-                  </span>
-                </div>
-                <textarea
-                  id="lyrics"
-                  rows={5}
-                  maxLength={SONG_LYRICS_MAX}
-                  value={lyrics}
-                  disabled={loading}
-                  onChange={event => setLyrics(event.target.value.slice(0, SONG_LYRICS_MAX))}
-                  placeholder="Optional. Leave blank and the artist writes the lyrics."
-                  className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none"
-                />
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setLyricsOpen(true)}
-                className="text-sm font-medium text-[#E8E6F2]"
-              >
-                Add lyrics
-              </button>
-            )}
+            <div className="flex items-center justify-between mb-2">
+              <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
+                Lyrics
+              </label>
+              <span className="text-xs font-medium text-muted-foreground">
+                {lyrics.length} / {SONG_LYRICS_MAX}
+              </span>
+            </div>
+            <textarea
+              id="lyrics"
+              rows={5}
+              maxLength={SONG_LYRICS_MAX}
+              value={lyrics}
+              disabled={loading}
+              onChange={event => setLyrics(event.target.value.slice(0, SONG_LYRICS_MAX))}
+              placeholder="Optional. Leave blank and the artist writes the lyrics."
+              className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none"
+            />
           </div>
 
           {generationFailed ? (
             <SongCreateFailureNotice onRetry={() => { void submitSong(); }} disabled={loading} />
           ) : null}
 
-          <div className="flex gap-3 pt-2">
+          <div className="pt-2">
             <button
               type="submit"
               aria-busy={loading}
               disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || lyrics.length > SONG_LYRICS_MAX}
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
+              className="group flex w-full items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
             >
+              <Sparkles className="h-[18px] w-[18px] shrink-0 text-logo" aria-hidden />
               {loading ? (
-                <span className="flex items-center justify-center gap-2">
+                <span className="flex items-center justify-center gap-2 opacity-70">
                   <SoundWaveLoader size="sm" />
                   Generating...
                 </span>
               ) : (
-                'Generate song'
+                <span className="group-disabled:opacity-70">Generate song</span>
               )}
             </button>
-            {onCancel && (
-              <button
-                type="button"
-                onClick={onCancel}
-                className="px-6 py-3 border border-border rounded-xl hover:bg-muted/50 transition-all font-medium text-foreground"
-              >
-                Cancel
-              </button>
-            )}
           </div>
       </form>
     </div>

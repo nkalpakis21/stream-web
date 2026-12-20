@@ -46,7 +46,6 @@ export function SongsTab({
             beatSongId={beatSongId}
             focusFeel={focusFeel}
             onSuccess={() => onSongCreated?.()}
-            onCancel={() => setShowForm(false)}
           />
         </div>
       )}
