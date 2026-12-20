@@ -363,12 +363,7 @@ export function CreativeSongForm({
 
   if (artists.length === 0) {
     return (
-      <div className="text-center py-12 rounded-xl border border-border bg-card">
-        <div className="w-16 h-16 rounded-xl bg-muted flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-        </div>
+      <div className="py-8">
         <p className="text-muted-foreground mb-4">Create an artist first, then generate a song.</p>
         <button
           type="button"
@@ -382,42 +377,13 @@ export function CreativeSongForm({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-card via-card to-accent/5 shadow-lg">
+    <div>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      {/* Decorative gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-transparent pointer-events-none" />
-      
-      <div className="relative p-6 sm:p-8">
-        {/* Header */}
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent/20 to-accent/10 flex items-center justify-center">
-              <svg className="w-6 h-6 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-foreground">Generate song</h3>
-              <p className="text-sm text-muted-foreground">One generation. Then you listen.</p>
-            </div>
-          </div>
-          {onCancel && (
-            <button
-              onClick={onCancel}
-              className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-muted/50 transition-colors text-muted-foreground hover:text-foreground"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <form onSubmit={handleSubmit} className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div>
               <label htmlFor="title" className="block text-sm font-medium mb-2 text-foreground">
-                Title *
+                Title
               </label>
               <input
                 id="title"
@@ -431,7 +397,7 @@ export function CreativeSongForm({
             </div>
 
             <div>
-              <p className="block text-sm font-medium mb-2 text-foreground">Artist *</p>
+              <p className="block text-sm font-medium mb-2 text-foreground">Artist</p>
               <ArtistPickList
                 artists={artists.map(artist => ({
                   id: artist.id,
@@ -448,7 +414,7 @@ export function CreativeSongForm({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label htmlFor="prompt" className="block text-sm font-medium text-foreground">
-                Prompt *
+                Prompt
               </label>
               <span
                 className={`text-xs font-medium transition-colors ${
@@ -539,8 +505,7 @@ export function CreativeSongForm({
               </button>
             )}
           </div>
-        </form>
-      </div>
+      </form>
     </div>
   );
 }

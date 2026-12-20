@@ -1,5 +1,5 @@
 /**
- * One-screen create: name, optional face, and the first song prompt.
+ * One-screen create: name and an optional face.
  * The draft lives in localStorage so a failed submit or a sign-in round-trip
  * keeps every field.
  */
@@ -180,6 +180,6 @@ export function submittedFace(input: {
   return 'none';
 }
 
-export function canSubmitCreate(name: string, prompt: string): boolean {
-  return artistNameIssue(name) === null && prompt.trim().length > 0 && prompt.trim().length <= SONG_PROMPT_MAX;
+export function canSubmitCreate(name: string): boolean {
+  return artistNameIssue(name) === null;
 }

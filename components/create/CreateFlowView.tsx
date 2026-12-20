@@ -1,21 +1,8 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { PhotoFrameEditor, type PhotoFrameEditorHandle } from '@/components/artists/PhotoFrameEditor';
-import {
-  SongCreatePreview,
-  SongCustomizePanel,
-  type LyricsDraftRequest,
-} from '@/components/create/SongCustomizePanel';
-import { useSongCustomize } from '@/components/create/useSongCustomize';
-import { VocalStyleFields, type VocalStyleValue } from '@/components/create/VocalStyleFields';
-import { NEW_ARTIST_TEMPO, type SongCustomizeValue } from '@/lib/create/songOptions';
 import { getInitials } from '@/lib/utils/avatar';
-import {
-  CREATE_MOODS,
-  SONG_PROMPT_MAX,
-  SONG_PROMPT_PLACEHOLDER,
-} from '@/lib/create/oneFlow';
 
 const fieldClass =
   'w-full rounded-[12px] border border-white/10 bg-[#14141C] px-4 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]';
@@ -24,11 +11,6 @@ export function CreateFlowView({
   name,
   onNameChange,
   nameError,
-  prompt,
-  onPromptChange,
-  promptError,
-  activeMood,
-  onMood,
   lookPrompt,
   onLookPromptChange,
   faceUrl,
@@ -50,19 +32,10 @@ export function CreateFlowView({
   submitting,
   onSubmit,
   fileInputRef,
-  onCustomizeChange,
-  requestDraft,
-  vocalStyle,
-  onVocalStyleChange,
 }: {
   name: string;
   onNameChange: (value: string) => void;
   nameError: string | null;
-  prompt: string;
-  onPromptChange: (value: string) => void;
-  promptError: string | null;
-  activeMood: string | null;
-  onMood: (id: string, prompt: string) => void;
   lookPrompt: string;
   onLookPromptChange: (value: string) => void;
   faceUrl: string | null;
@@ -84,21 +57,8 @@ export function CreateFlowView({
   submitting: boolean;
   onSubmit: () => void;
   fileInputRef: RefObject<HTMLInputElement>;
-  onCustomizeChange?: (value: SongCustomizeValue) => void;
-  requestDraft?: LyricsDraftRequest;
-  vocalStyle?: VocalStyleValue;
-  onVocalStyleChange?: (value: VocalStyleValue) => void;
 }) {
   const frameRef = useRef<PhotoFrameEditorHandle>(null);
-  const customize = useSongCustomize({
-    name,
-    tempoMin: NEW_ARTIST_TEMPO.min,
-    tempoMax: NEW_ARTIST_TEMPO.max,
-    moods: [],
-  });
-  useEffect(() => {
-    onCustomizeChange?.(customize.value);
-  }, [customize.value, onCustomizeChange]);
   const trimmedName = name.trim();
   const initials = trimmedName ? getInitials(trimmedName) : '';
   return (
@@ -113,7 +73,7 @@ export function CreateFlowView({
       <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8]">
         Create artist
       </h1>
-      <p className="mt-2 text-sm text-[#8B8896]">Name and a first song. A face is optional.</p>
+      <p className="mt-2 text-sm text-[#8B8896]">Name your artist. A face is optional.</p>
 
       <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-12">
         <div>
@@ -147,14 +107,6 @@ export function CreateFlowView({
                 />
               </svg>
             )}
-          </div>
-
-          <div className="mt-4">
-            <VocalStyleFields
-              value={vocalStyle ?? { description: '', gender: null, register: null, delivery: null }}
-              onChange={value => onVocalStyleChange?.(value)}
-              disabled={submitting}
-            />
           </div>
 
           <label className="mt-4 block text-xs text-[#8B8896]" htmlFor="look-prompt">
@@ -298,59 +250,6 @@ export function CreateFlowView({
           </div>
 
           <div>
-            <label htmlFor="first-song" className="mb-2 block text-sm font-medium text-[#F5F4F8]">
-              First song
-            </label>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {CREATE_MOODS.map(mood => {
-                const selected = activeMood === mood.id;
-                return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onMood(mood.id, mood.prompt)}
-                    className={`min-h-11 rounded-[12px] border px-3 py-2 text-sm ${
-                      selected
-                        ? 'border-[#E8E6F2] bg-[#E8E6F2] text-[#0A0A10]'
-                        : 'border-white/15 bg-transparent text-[#F5F4F8]'
-                    }`}
-                  >
-                    {mood.label}
-                  </button>
-                );
-              })}
-            </div>
-            <textarea
-              id="first-song"
-              rows={3}
-              maxLength={SONG_PROMPT_MAX}
-              value={prompt}
-              onChange={event => onPromptChange(event.target.value)}
-              placeholder={SONG_PROMPT_PLACEHOLDER}
-              aria-invalid={promptError ? true : undefined}
-              className={`${fieldClass} min-h-[4.5rem] py-3`}
-            />
-            {promptError ? (
-              <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
-                {promptError}
-              </p>
-            ) : null}
-            <div className="mt-4">
-              <SongCustomizePanel
-                artistName={trimmedName}
-                defaults={customize.defaults}
-                value={customize.value}
-                onChange={customize.setValue}
-                prompt={prompt}
-                requestDraft={requestDraft}
-                disabled={submitting}
-                voiceDisplay={null}
-              />
-            </div>
-          </div>
-
-          <div>
             {coin}
             {coinError ? (
               <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
@@ -362,12 +261,6 @@ export function CreateFlowView({
       </div>
 
       <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-8 border-t border-[#2A2A38] bg-[#0A0A10]/95 p-4 md:bottom-0">
-        <SongCreatePreview
-          artistName={trimmedName}
-          defaults={customize.defaults}
-          value={customize.value}
-          onReset={customize.reset}
-        />
         {submitError ? (
           <p role="alert" className="mb-3 text-sm text-[#FF4D6A]">
             {submitError}
