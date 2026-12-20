@@ -315,7 +315,11 @@ describe('create screen', () => {
     assert.equal((generated.match(/cdn\.example\/look\.jpg/g) || []).length, 1);
     assert.doesNotMatch(generated, /data-look-grid/);
     assert.doesNotMatch(generated, /Select look/);
-    assert.match(generated, /Use initials/);
+    assert.doesNotMatch(generated, /Use initials/);
+    assert.match(generated, /aria-label="Remove photo"/);
+    assert.match(generated, /×/);
+    assert.doesNotMatch(html, /Remove photo/);
+    assert.doesNotMatch(empty, /Remove photo/);
 
     const uploading = renderToStaticMarkup(
       createElement(CreateFlowView, {
