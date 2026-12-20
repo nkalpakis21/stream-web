@@ -193,11 +193,16 @@ describe('create screen', () => {
     assert.doesNotMatch(html, />JI</);
     assert.match(html, /Upload Photo/);
     assert.match(html, /AI Photo/);
-    assert.match(html, /Upload photo/);
+    assert.doesNotMatch(html, />Upload photo</);
     assert.ok(html.indexOf('htmlFor="artist-name"') < html.indexOf('Upload Photo'));
     assert.ok(html.indexOf('artist-name') < html.indexOf('Upload Photo'));
     assert.doesNotMatch(html, /Look prompt/);
     assert.doesNotMatch(html, /Generate AI photo/);
+    assert.match(html, /aria-expanded="false"/);
+    const view = readFileSync(new URL('../components/create/CreateFlowView.tsx', import.meta.url), 'utf8');
+    assert.match(view, /fileInputRef\.current\?\.click\(\)/);
+    assert.match(view, /setAiOpen\(false\)/);
+    assert.equal(view.includes('Upload photo'), false);
     assert.doesNotMatch(html, /First song/);
     assert.doesNotMatch(html, /Vocal style/);
     assert.doesNotMatch(html, /Late night/);
@@ -254,6 +259,7 @@ describe('create screen', () => {
     assert.doesNotMatch(empty, /data-face-initials/);
     assert.match(empty, /Look prompt/);
     assert.match(empty, /Generating…/);
+    assert.match(empty, /aria-expanded="true"/);
     assert.equal((empty.match(/data-look-skeleton/g) || []).length, 1);
     assert.match(empty, /motion-safe:animate-pulse/);
     assert.match(empty, /rounded-\[12px\]/);

@@ -1,11 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ImagePlus, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { PhotoFrameEditor, type PhotoFrameEditorHandle } from '@/components/artists/PhotoFrameEditor';
 import { getInitials } from '@/lib/utils/avatar';
-
-type PhotoTab = 'upload' | 'ai';
 
 const fieldClass =
   'w-full rounded-[12px] border border-white/10 bg-[#14141C] px-4 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]';
@@ -64,10 +62,13 @@ export function CreateFlowView({
   const frameRef = useRef<PhotoFrameEditorHandle>(null);
   const trimmedName = name.trim();
   const initials = trimmedName ? getInitials(trimmedName) : '';
-  const [photoTab, setPhotoTab] = useState<PhotoTab>(generating || looks.length > 0 ? 'ai' : 'upload');
+  const [aiOpen, setAiOpen] = useState(generating || looks.length > 0);
   useEffect(() => {
-    if (framingSrc) setPhotoTab('upload');
+    if (framingSrc) setAiOpen(false);
   }, [framingSrc]);
+  useEffect(() => {
+    if (generating || looks.length > 0) setAiOpen(true);
+  }, [generating, looks.length]);
   return (
     <form
       data-create-flow
@@ -138,91 +139,82 @@ export function CreateFlowView({
             ) : null}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Photo source"
-            className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#14141C] p-1"
-          >
+          <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#14141C] p-1">
             <button
               type="button"
-              role="tab"
-              aria-selected={photoTab === 'upload'}
-              onClick={() => setPhotoTab('upload')}
-              className={`h-11 rounded-[10px] text-sm font-semibold ${
-                photoTab === 'upload' ? 'bg-[#E8E6F2] text-[#0A0A10]' : 'text-[#8B8896]'
+              onClick={() => {
+                setAiOpen(false);
+                fileInputRef.current?.click();
+              }}
+              className={`flex h-11 items-center justify-center gap-2 rounded-[10px] text-sm font-semibold ${
+                aiOpen ? 'text-[#8B8896]' : 'bg-[#E8E6F2] text-[#0A0A10]'
               }`}
             >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden fill="none">
+                <path
+                  d="M4.5 8.5h2.2l1.1-2h8.4l1.1 2H19.5A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-8A1.5 1.5 0 0 1 4.5 8.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="14" r="3.1" stroke="currentColor" strokeWidth="1.7" />
+                <path d="M18.2 3.2v4.2M16.1 5.3h4.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
               Upload Photo
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={photoTab === 'ai'}
-              onClick={() => setPhotoTab('ai')}
+              aria-expanded={aiOpen}
+              onClick={() => setAiOpen(open => !open)}
               className={`h-11 rounded-[10px] text-sm font-semibold ${
-                photoTab === 'ai' ? 'bg-[#E8E6F2] text-[#0A0A10]' : 'text-[#8B8896]'
+                aiOpen ? 'bg-[#E8E6F2] text-[#0A0A10]' : 'text-[#8B8896]'
               }`}
             >
               AI Photo
             </button>
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="sr-only"
+            onChange={event => {
+              const file = event.target.files?.[0] ?? null;
+              onPickFile(file);
+              event.target.value = '';
+            }}
+          />
 
-          {photoTab === 'upload' ? (
+          {framingSrc ? (
             <div>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
-              >
-                <ImagePlus className="h-[18px] w-[18px]" aria-hidden />
-                Upload photo
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="sr-only"
-                onChange={event => {
-                  const file = event.target.files?.[0] ?? null;
-                  onPickFile(file);
-                  event.target.value = '';
-                }}
-              />
-              {framingSrc ? (
-                <div className="mt-4">
-                  <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={280} disabled={uploading} />
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      disabled={uploading}
-                      className="h-12 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10] disabled:opacity-40"
-                      onClick={() => {
-                        if (uploading) return;
-                        void frameRef.current?.exportJpeg().then(blob => {
-                          if (blob) onUsePhoto(blob);
-                        });
-                      }}
-                    >
-                      {uploading ? 'Uploading…' : 'Use photo'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={uploading}
-                      className="h-12 rounded-[12px] border border-white/15 text-sm text-[#F5F4F8] disabled:opacity-40"
-                      onClick={onCancelFrame}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              {faceError ? (
-                <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
-                  {faceError}
-                </p>
-              ) : null}
+              <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={280} disabled={uploading} />
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={uploading}
+                  className="h-12 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10] disabled:opacity-40"
+                  onClick={() => {
+                    if (uploading) return;
+                    void frameRef.current?.exportJpeg().then(blob => {
+                      if (blob) onUsePhoto(blob);
+                    });
+                  }}
+                >
+                  {uploading ? 'Uploading…' : 'Use photo'}
+                </button>
+                <button
+                  type="button"
+                  disabled={uploading}
+                  className="h-12 rounded-[12px] border border-white/15 text-sm text-[#F5F4F8] disabled:opacity-40"
+                  onClick={onCancelFrame}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
-          ) : (
+          ) : null}
+
+          {aiOpen ? (
             <div>
               <label className="block text-xs text-[#8B8896]" htmlFor="look-prompt">
                 Look prompt, optional
@@ -244,13 +236,14 @@ export function CreateFlowView({
                 <Sparkles className="h-[18px] w-[18px] text-logo" aria-hidden />
                 {generating ? 'Generating…' : 'Generate AI photo'}
               </button>
-              {faceError ? (
-                <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
-                  {faceError}
-                </p>
-              ) : null}
             </div>
-          )}
+          ) : null}
+
+          {faceError ? (
+            <p role="alert" className="text-sm text-[#FF4D6A]">
+              {faceError}
+            </p>
+          ) : null}
 
           {generating || looks.length > 0 ? (
             <div
