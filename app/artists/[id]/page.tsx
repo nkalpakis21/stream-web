@@ -262,7 +262,15 @@ async function ArtistPageBody({
             </div>
           ) : (
             <div className="rounded-xl border-2 border-dashed border-border bg-muted/30 p-12 text-center">
-              <EmptyAction message="No songs yet." href="/discover" label="Discover" />
+              {ownerView ? (
+                <EmptyAction
+                  message="No songs yet."
+                  href={`/dashboard?tab=songs&new=1&artistId=${encodeURIComponent(view.id)}`}
+                  label="Create song"
+                />
+              ) : (
+                <EmptyAction message="No songs yet." href="/discover" label="Discover" />
+              )}
             </div>
           )}
         </section>

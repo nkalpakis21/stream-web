@@ -12,7 +12,6 @@ import {
   parseCreateDraft,
   submittedFace,
   titleFromPrompt,
-  SONG_PROMPT_PLACEHOLDER,
 } from '../lib/create/oneFlow';
 import { legacyArtistCreateHref, studioHrefFromCreateSearch } from '../lib/create/paths';
 import { elapsedMsSinceSubmit, firstSongReadyProps } from '../lib/server/songReady';
@@ -39,23 +38,29 @@ describe('one-flow create helpers', () => {
     assert.equal(artistNameError('length', false), 'Use 2 to 32 characters.');
     assert.equal(artistNameError('charset', false), 'Use letters, numbers, spaces, hyphens, or underscores.');
     assert.equal(artistNameError(null, true), 'That name is taken.');
-    assert.equal(canSubmitCreate('Jimmy', 'a rainy chorus'), true);
-    assert.equal(canSubmitCreate('J', 'a rainy chorus'), false);
-    assert.equal(canSubmitCreate('Jimmy', '  '), false);
+    assert.equal(canSubmitCreate('Jimmy'), true);
+    assert.equal(canSubmitCreate('J'), false);
+    assert.equal(canSubmitCreate('  '), false);
   });
 
-  it('keeps create disabled for an empty name, an empty prompt, or a taken name', () => {
-    const ready = (name: string, prompt: string, nameTaken: boolean) =>
-      canSubmitCreate(name, prompt) && !nameTaken;
-    assert.equal(ready('', 'a rainy chorus', false), false);
-    assert.equal(ready('J', 'a rainy chorus', false), false);
-    assert.equal(ready('Jimmy', '', false), false);
-    assert.equal(ready('Jimmy', '   ', false), false);
-    assert.equal(ready('Jimmy', 'a rainy chorus', true), false);
-    assert.equal(ready('Jimmy', 'a rainy chorus', false), true);
+  it('keeps create disabled for an empty name or a taken name', () => {
+    const ready = (name: string, nameTaken: boolean) => canSubmitCreate(name) && !nameTaken;
+    assert.equal(ready('', false), false);
+    assert.equal(ready('J', false), false);
+    assert.equal(ready('Jimmy', true), false);
+    assert.equal(ready('Jimmy', false), true);
     const source = readFileSync(new URL('../components/create/OneFlowCreate.tsx', import.meta.url), 'utf8');
-    assert.match(source, /canSubmitCreate\(draft\.name, draft\.prompt\) && !nameTaken/);
+    const view = readFileSync(new URL('../components/create/CreateFlowView.tsx', import.meta.url), 'utf8');
+    assert.match(source, /canSubmitCreate\(draft\.name\) && !nameTaken/);
+    assert.match(source, /lore: ''/);
+    assert.match(source, /vocalIdentity: null/);
+    assert.equal(source.includes('createSong'), false);
+    assert.equal(source.includes('runSongCreateAttempt'), false);
     assert.equal(source.includes('voiceSlug != null'), false);
+    assert.equal(view.includes('First song'), false);
+    assert.equal(view.includes('Vocal style'), false);
+    assert.equal(view.includes('SongCustomizePanel'), false);
+    assert.equal(view.includes('SongCreatePreview'), false);
   });
 
   it('records generate while a look is still running, and none for a skip', () => {
@@ -154,17 +159,12 @@ describe('one-flow create helpers', () => {
 });
 
 describe('create screen', () => {
-  it('renders the face, moods, and ice submit button without lime', () => {
+  it('renders the face, name, and ice submit button without lime', () => {
     const html = renderToStaticMarkup(
       createElement(CreateFlowView, {
         name: 'Jimmy',
         onNameChange: () => {},
         nameError: 'That name is taken.',
-        prompt: '',
-        onPromptChange: () => {},
-        promptError: null,
-        activeMood: null,
-        onMood: () => {},
         lookPrompt: '',
         onLookPromptChange: () => {},
         faceUrl: null,
@@ -193,11 +193,10 @@ describe('create screen', () => {
     assert.doesNotMatch(html, />JI</);
     assert.match(html, /Upload photo/);
     assert.match(html, /Generate/);
-    assert.match(html, /min-h-11/);
-    assert.match(html, /Late night/);
-    assert.match(html, /Sunrise/);
-    assert.match(html, /Storm/);
     assert.ok(html.indexOf('Look prompt') < html.indexOf('Upload photo'));
+    assert.doesNotMatch(html, /First song/);
+    assert.doesNotMatch(html, /Vocal style/);
+    assert.doesNotMatch(html, /Late night/);
     assert.match(html, /border-\[#2A2A38\]/);
     assert.equal((html.match(/That name is taken/g) || []).length, 1);
     assert.match(html, /rounded-\[12px\]/);
@@ -208,9 +207,9 @@ describe('create screen', () => {
     assert.match(html, /#0A0A10/);
     assert.match(html, /#14141C/);
     assert.match(html, /Create artist/);
+    assert.match(html, /Name your artist. A face is optional./);
     assert.match(html, /disabled/);
     assert.match(html, /That name is taken/);
-    assert.match(html, new RegExp(SONG_PROMPT_PLACEHOLDER.slice(0, 24)));
     assert.match(html, /Launch a coin \(optional\)/);
     assert.match(html, /md:grid-cols-\[220px_minmax\(0,1fr\)\]/);
     assert.doesNotMatch(html, /#C8F542/);
@@ -221,11 +220,6 @@ describe('create screen', () => {
         name: '',
         onNameChange: () => {},
         nameError: null,
-        prompt: '',
-        onPromptChange: () => {},
-        promptError: null,
-        activeMood: null,
-        onMood: () => {},
         lookPrompt: '',
         onLookPromptChange: () => {},
         faceUrl: null,
@@ -260,11 +254,6 @@ describe('create screen', () => {
         name: 'Jimmy',
         onNameChange: () => {},
         nameError: null,
-        prompt: 'rain',
-        onPromptChange: () => {},
-        promptError: null,
-        activeMood: null,
-        onMood: () => {},
         lookPrompt: '',
         onLookPromptChange: () => {},
         faceUrl: null,

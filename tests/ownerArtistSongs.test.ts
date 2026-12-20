@@ -195,6 +195,9 @@ describe('artist page song visibility', () => {
     const empty = page.indexOf('No songs yet.');
     assert.equal(selected > 0 && selected < empty, true);
     assert.match(page, /songs\.length > 0/);
+    assert.match(page, /ownerView \?/);
+    assert.match(page, /Create song/);
+    assert.match(page, /dashboard\?tab=songs&new=1&artistId=/);
   });
 
   it('drops deleted songs and songs owned by someone else', () => {

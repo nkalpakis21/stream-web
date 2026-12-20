@@ -37,14 +37,19 @@ describe('browse return after song create', () => {
     assert.equal(browseReturnHref(memoryStorage()), '/');
   });
 
-  it('leaves create as soon as generation starts and registers the job bar', () => {
+  it('leaves artist create after the artist exists and keeps song create on the job bar', () => {
     const oneFlow = readFileSync('components/create/OneFlowCreate.tsx', 'utf8');
     const studio = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
-    assert.match(oneFlow, /rememberSongJob\(/);
+    assert.equal(oneFlow.includes('rememberSongJob('), false);
     assert.match(oneFlow, /browseReturnHref\(\)/);
     assert.equal(oneFlow.includes('router.push(`/artists/${songArtistId}`)'), false);
     assert.match(studio, /rememberSongJob\(/);
     assert.match(studio, /browseReturnHref\(\)/);
     assert.equal(studio.includes('router.push(`/songs/${created.id}`)'), false);
+    assert.equal(studio.includes('One generation. Then you listen.'), false);
+    assert.equal(studio.includes('Title *'), false);
+    assert.equal(studio.includes('Artist *'), false);
+    assert.equal(studio.includes('Prompt *'), false);
+    assert.equal(studio.includes('rounded-xl border border-border bg-gradient-to-br'), false);
   });
 });

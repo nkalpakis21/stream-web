@@ -25,6 +25,8 @@ describe('generic Create routing', () => {
     assert.match(sheet, /CREATE_ARTIST_HREF/);
     assert.match(sheet, /New song/);
     assert.match(sheet, /New artist/);
+    assert.match(sheet, /Name and an optional face/);
+    assert.equal(sheet.includes('first song'), false);
     assert.match(sheet, /rounded-\[12px\]/);
     assert.doesNotMatch(sheet, /#C8F542|lime/);
   });
