@@ -4,13 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
-import { SongCreatePreview, SongCustomizePanel } from '@/components/create/SongCustomizePanel';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
-import { useSongCustomize } from '@/components/create/useSongCustomize';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
-import { requestLyricsDraft } from '@/lib/create/lyricsDraftClient';
-import { SONG_PROMPT_MAX } from '@/lib/create/limits';
-import { SONG_LYRICS_MAX, toWireCreateOptions } from '@/lib/create/songOptions';
+import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
 import { getUserArtists } from '@/lib/services/artists';
@@ -18,7 +14,6 @@ import { abandonFailedSongCreate, createSong } from '@/lib/services/songs';
 import { createGeneration } from '@/lib/services/generations';
 import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
 import type { AIArtistDocument } from '@/types/firestore';
-import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { rememberSongJob } from '@/components/songs/SongJobBar';
 import { browseReturnHref } from '@/lib/create/browseReturn';
@@ -59,12 +54,15 @@ interface CreativeSongFormProps {
   focusFeel?: boolean;
 }
 
+function trimmedLyrics(value: string): string {
+  return value.trim().slice(0, SONG_LYRICS_MAX);
+}
+
 export function CreativeSongForm({
   preselectedArtistId,
   onSuccess,
   onCancel,
   beatSongId,
-  focusFeel = false,
 }: CreativeSongFormProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -73,7 +71,6 @@ export function CreativeSongForm({
   const submitLock = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
   const [artists, setArtists] = useState<AIArtistDocument[]>([]);
-  const [voices, setVoices] = useState<PublicStreamstarVoice[]>([]);
   const [loadingArtists, setLoadingArtists] = useState(true);
   const { toasts, showToast, dismissToast } = useToast();
   const [formData, setFormData] = useState({
@@ -82,23 +79,8 @@ export function CreativeSongForm({
     prompt: '',
     provider: 'musicgpt',
   });
-  const selectedForStyle = artists.find(artist => artist.id === formData.artistId) ?? null;
-  const customize = useSongCustomize(
-    selectedForStyle
-      ? {
-          id: selectedForStyle.id,
-          name: selectedForStyle.name,
-          moods: selectedForStyle.styleDNA?.moods ?? [],
-          tempoMin: selectedForStyle.styleDNA?.tempoRange?.min,
-          tempoMax: selectedForStyle.styleDNA?.tempoRange?.max,
-        }
-      : null
-  );
-  const requestDraft = useCallback(
-    (input: { sessionId: string; prompt: string; artistId?: string | null }) =>
-      requestLyricsDraft(input),
-    []
-  );
+  const [lyrics, setLyrics] = useState('');
+  const [lyricsOpen, setLyricsOpen] = useState(false);
 
   const loadArtists = useCallback(async () => {
     if (!user) return;
@@ -125,26 +107,6 @@ export function CreativeSongForm({
   }, [user, loadArtists]);
 
   useEffect(() => {
-    let cancel = false;
-    void fetch('/api/voices')
-      .then(response => (response.ok ? response.json() : null))
-      .then(data => {
-        if (cancel || !data || !Array.isArray(data.voices)) return;
-        setVoices(data.voices as PublicStreamstarVoice[]);
-      })
-      .catch(() => {});
-    return () => {
-      cancel = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!focusFeel) return;
-    const node = document.getElementById('song-feel');
-    node?.scrollIntoView({ block: 'center' });
-  }, [focusFeel, formData.artistId]);
-
-  useEffect(() => {
     if (!user || !beatSongId) return;
     let cancelled = false;
     void getSong(beatSongId).then((song) => {
@@ -155,10 +117,6 @@ export function CreativeSongForm({
         artistId: song.artistId || prev.artistId,
         prompt: song.createPrompt || prev.prompt,
       }));
-      customize.setValue({
-        ...customize.value,
-        instrumental: false,
-      });
     });
     return () => {
       cancelled = true;
@@ -166,16 +124,6 @@ export function CreativeSongForm({
     // Prefill once when the resume id arrives. Later edits stay local.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, beatSongId]);
-
-  useEffect(() => {
-    if (!beatSongId) return;
-    customize.setValue({
-      ...customize.value,
-      instrumental: false,
-    });
-    // Re-apply after the artist defaults reset the panel.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customize.resetKey]);
 
   const submitSong = async () => {
     if (submitLock.current) return;
@@ -197,9 +145,8 @@ export function CreativeSongForm({
       return;
     }
 
-    const chosen = customize.value;
-    const customLyrics = chosen.instrumental || chosen.words !== 'mine' ? '' : chosen.lyrics.trim();
-    if (customLyrics.length > SONG_LYRICS_MAX) {
+    const customLyrics = trimmedLyrics(lyrics);
+    if (lyrics.trim().length > SONG_LYRICS_MAX) {
       showToast('Lyrics cannot exceed 5,000 characters', 'error');
       return;
     }
@@ -224,7 +171,7 @@ export function CreativeSongForm({
             isPublic: true,
             idempotencyKey,
             prompt: formData.prompt,
-            lyrics: customLyrics,
+            ...(customLyrics ? { lyrics: customLyrics } : {}),
           });
           return { id: result.song.id, reused: result.reused };
         },
@@ -249,8 +196,7 @@ export function CreativeSongForm({
               lore: artistVersion.lore,
               vocalIdentity: artistVersion.vocalIdentity ?? selectedArtist.vocalIdentity ?? null,
             },
-            lyrics: customLyrics || undefined,
-            createOptions: toWireCreateOptions(chosen),
+            ...(customLyrics ? { lyrics: customLyrics } : {}),
           });
           rememberSongJob({
             songId,
@@ -274,7 +220,8 @@ export function CreativeSongForm({
         prompt: '',
         provider: 'musicgpt',
       });
-      customize.reset();
+      setLyrics('');
+      setLyricsOpen(false);
 
       onSuccess?.(created.id);
       router.push(browseReturnHref());
@@ -302,8 +249,6 @@ export function CreativeSongForm({
 
   const hearBeatFirst = () => {
     if (!user || loading) return;
-    const chosen = customize.value;
-    if (chosen.instrumental) return;
     if (!formData.artistId || !formData.title.trim() || !formData.prompt.trim()) {
       showToast('Add a title, artist, and prompt first.', 'error');
       return;
@@ -451,39 +396,48 @@ export function CreativeSongForm({
             />
           </div>
 
-          <SongCustomizePanel
-            key={customize.resetKey}
-            artistName={selectedForStyle?.name}
-            artistId={selectedForStyle?.id}
-            defaults={customize.defaults}
-            voiceDisplay={(() => {
-              const card = voices.find(voice => voice.slug === selectedForStyle?.voiceSlug);
-              return card ? { name: card.name, descriptor: card.descriptor } : null;
-            })()}
-            value={customize.value}
-            onChange={customize.setValue}
-            prompt={formData.prompt}
-            requestDraft={requestDraft}
-            disabled={loading}
-            initialExpanded={focusFeel}
-          />
+          <div>
+            {lyricsOpen || lyrics.trim() ? (
+              <>
+                <div className="flex items-center justify-between mb-2">
+                  <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
+                    Lyrics
+                  </label>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {lyrics.length} / {SONG_LYRICS_MAX}
+                  </span>
+                </div>
+                <textarea
+                  id="lyrics"
+                  rows={5}
+                  maxLength={SONG_LYRICS_MAX}
+                  value={lyrics}
+                  disabled={loading}
+                  onChange={event => setLyrics(event.target.value.slice(0, SONG_LYRICS_MAX))}
+                  placeholder="Optional. Leave blank and the artist writes the lyrics."
+                  className="w-full px-4 py-3 border border-border rounded-xl bg-background/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none"
+                />
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLyricsOpen(true)}
+                className="text-sm font-medium text-[#E8E6F2]"
+              >
+                Add lyrics
+              </button>
+            )}
+          </div>
 
           {generationFailed ? (
             <SongCreateFailureNotice onRetry={() => { void submitSong(); }} disabled={loading} />
           ) : null}
 
-          <SongCreatePreview
-            artistName={selectedForStyle?.name}
-            defaults={customize.defaults}
-            value={customize.value}
-            onReset={customize.reset}
-          />
-
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
               aria-busy={loading}
-              disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || customize.value.lyrics.length > SONG_LYRICS_MAX}
+              disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || lyrics.length > SONG_LYRICS_MAX}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-accent-cta to-accent-cta/90 text-accent-ink rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
             >
               {loading ? (
