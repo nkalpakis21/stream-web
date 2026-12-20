@@ -217,7 +217,7 @@ export function CreateFlowView({
           {aiOpen ? (
             <div>
               <label className="block text-xs text-[#8B8896]" htmlFor="look-prompt">
-                Look prompt, optional
+                Artist look and feel
               </label>
               <input
                 id="look-prompt"

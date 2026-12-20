@@ -123,6 +123,15 @@ export function clearCreateDraft(): void {
   }
 }
 
+export const LOOK_PROMPT_LABEL = 'Artist look and feel';
+export const GENERATE_LOOK_ERROR = 'Enter an artist look and feel before generating a photo.';
+export const GENERATE_NAME_ERROR = 'Enter a name before generating a face.';
+
+/** True when Generate AI photo has no look-and-feel text. */
+export function lookPromptMissing(lookPrompt: string): boolean {
+  return lookPrompt.trim().length === 0;
+}
+
 /** Null when the trimmed name can be submitted. */
 export function artistNameIssue(name: string): 'empty' | 'length' | 'charset' | null {
   const trimmed = name.trim();

@@ -8,7 +8,10 @@ import { CreateFlowView } from '../components/create/CreateFlowView';
 import {
   artistNameError,
   artistNameIssue,
+  GENERATE_LOOK_ERROR,
+  LOOK_PROMPT_LABEL,
   canSubmitCreate,
+  lookPromptMissing,
   parseCreateDraft,
   submittedFace,
   titleFromPrompt,
@@ -41,6 +44,11 @@ describe('one-flow create helpers', () => {
     assert.equal(canSubmitCreate('Jimmy'), true);
     assert.equal(canSubmitCreate('J'), false);
     assert.equal(canSubmitCreate('  '), false);
+    assert.equal(LOOK_PROMPT_LABEL, 'Artist look and feel');
+    assert.equal(GENERATE_LOOK_ERROR, 'Enter an artist look and feel before generating a photo.');
+    assert.equal(lookPromptMissing(''), true);
+    assert.equal(lookPromptMissing('   '), true);
+    assert.equal(lookPromptMissing('Silver hair, neon jacket'), false);
   });
 
   it('keeps create disabled for an empty name or a taken name', () => {
@@ -196,6 +204,7 @@ describe('create screen', () => {
     assert.doesNotMatch(html, />Upload photo</);
     assert.ok(html.indexOf('htmlFor="artist-name"') < html.indexOf('Upload Photo'));
     assert.ok(html.indexOf('artist-name') < html.indexOf('Upload Photo'));
+    assert.doesNotMatch(html, /Artist look and feel/);
     assert.doesNotMatch(html, /Look prompt/);
     assert.doesNotMatch(html, /Generate AI photo/);
     assert.match(html, /aria-expanded="false"/);
@@ -257,7 +266,14 @@ describe('create screen', () => {
     );
     assert.match(empty, /data-face-placeholder/);
     assert.doesNotMatch(empty, /data-face-initials/);
-    assert.match(empty, /Look prompt/);
+    assert.match(empty, /Artist look and feel/);
+    assert.doesNotMatch(empty, /Look prompt, optional/);
+    const source = readFileSync(new URL('../components/create/OneFlowCreate.tsx', import.meta.url), 'utf8');
+    assert.match(source, /lookPromptMissing\(draft\.lookPrompt\)/);
+    assert.match(source, /GENERATE_LOOK_ERROR/);
+    const generateAt = source.indexOf('const onGenerate');
+    assert.ok(source.indexOf('GENERATE_NAME_ERROR', generateAt) < source.indexOf('GENERATE_LOOK_ERROR', generateAt));
+    assert.equal(canSubmitCreate('Jimmy'), true);
     assert.match(empty, /Generating…/);
     assert.match(empty, /aria-expanded="true"/);
     assert.equal((empty.match(/data-look-skeleton/g) || []).length, 1);

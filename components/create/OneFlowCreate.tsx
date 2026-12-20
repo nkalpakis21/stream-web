@@ -12,9 +12,12 @@ import { NEW_ARTIST_TEMPO } from '@/lib/create/songOptions';
 import { authHref } from '@/lib/auth/returnTo';
 import { webPlatformHeaders } from '@/lib/funnel/platform';
 import {
+  GENERATE_LOOK_ERROR,
+  GENERATE_NAME_ERROR,
   artistNameError,
   artistNameIssue,
   canSubmitCreate,
+  lookPromptMissing,
   clearCreateDraft,
   readCreateDraft,
   submittedFace,
@@ -251,7 +254,11 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       return;
     }
     if (artistNameIssue(draft.name)) {
-      setFaceError('Enter a name before generating a face.');
+      setFaceError(GENERATE_NAME_ERROR);
+      return;
+    }
+    if (lookPromptMissing(draft.lookPrompt)) {
+      setFaceError(GENERATE_LOOK_ERROR);
       return;
     }
     setFaceError(null);
