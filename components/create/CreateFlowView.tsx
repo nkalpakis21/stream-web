@@ -23,7 +23,6 @@ export function CreateFlowView({
   generating,
   uploading,
   looks,
-  onPickLook,
   onSkip,
   faceError,
   coin,
@@ -48,7 +47,6 @@ export function CreateFlowView({
   generating: boolean;
   uploading: boolean;
   looks: string[];
-  onPickLook: (url: string) => void;
   onSkip: () => void;
   faceError: string | null;
   coin: ReactNode;
@@ -86,11 +84,11 @@ export function CreateFlowView({
       <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-12">
         <div
           className={`mx-auto flex h-[160px] w-[160px] items-center justify-center overflow-hidden rounded-full md:mx-0 ${
-            uploading ? 'opacity-40' : ''
+            uploading || generating ? 'opacity-40' : ''
           }`}
           style={{ background: '#14141C' }}
           data-face-disc
-          data-face-busy={uploading ? 'true' : undefined}
+          data-face-busy={uploading || generating ? 'true' : undefined}
         >
           {faceUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -243,41 +241,6 @@ export function CreateFlowView({
             <p role="alert" className="text-sm text-[#FF4D6A]">
               {faceError}
             </p>
-          ) : null}
-
-          {generating || looks.length > 0 ? (
-            <div
-              className={`grid gap-3 ${
-                generating || looks.length === 1 ? 'max-w-[220px] grid-cols-1' : 'grid-cols-2'
-              }`}
-              data-look-grid
-            >
-              {generating
-                ? (
-                    <div
-                      data-look-skeleton
-                      className="aspect-square rounded-[12px] bg-[#1C1C28] motion-safe:animate-pulse"
-                    />
-                  )
-                : looks.map((url, index) => {
-                    const selected = faceUrl === url;
-                    return (
-                      <button
-                        key={url}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={`Select look ${index + 1}`}
-                        onClick={() => onPickLook(url)}
-                        className={`aspect-square overflow-hidden rounded-[12px] ring-2 ${
-                          selected ? 'ring-[#E8E6F2]' : 'ring-transparent'
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="h-full w-full object-cover" />
-                      </button>
-                    );
-                  })}
-            </div>
           ) : null}
 
           {faceUrl ? (

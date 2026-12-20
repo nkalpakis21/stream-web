@@ -184,7 +184,6 @@ describe('create screen', () => {
         generating: false,
         uploading: false,
         looks: [],
-        onPickLook: () => {},
         onSkip: () => {},
         faceError: null,
         coin: createElement('p', null, 'Launch a coin (optional)'),
@@ -252,7 +251,6 @@ describe('create screen', () => {
         generating: true,
         uploading: false,
         looks: [],
-        onPickLook: () => {},
         onSkip: () => {},
         faceError: null,
         coin: null,
@@ -276,9 +274,48 @@ describe('create screen', () => {
     assert.equal(canSubmitCreate('Jimmy'), true);
     assert.match(empty, /Generating…/);
     assert.match(empty, /aria-expanded="true"/);
-    assert.equal((empty.match(/data-look-skeleton/g) || []).length, 1);
-    assert.match(empty, /motion-safe:animate-pulse/);
+    assert.doesNotMatch(empty, /data-look-grid/);
+    assert.doesNotMatch(empty, /data-look-skeleton/);
+    assert.doesNotMatch(empty, /Select look/);
+    assert.match(empty, /data-face-busy="true"/);
     assert.match(empty, /rounded-\[12px\]/);
+    assert.match(source, /applyGeneratedLook\(generated, uid\)/);
+    assert.match(source, /patch\(\{ faceUrl: url, faceMethod: 'generate' \}\)/);
+    assert.equal(source.includes('onPickLook'), false);
+    assert.equal(view.includes('data-look-grid'), false);
+
+    const generated = renderToStaticMarkup(
+      createElement(CreateFlowView, {
+        name: 'Jimmy',
+        onNameChange: () => {},
+        nameError: null,
+        lookPrompt: 'Silver hair, neon jacket',
+        onLookPromptChange: () => {},
+        faceUrl: 'https://cdn.example/look.jpg',
+        framingSrc: null,
+        onPickFile: () => {},
+        onUsePhoto: () => {},
+        onCancelFrame: () => {},
+        onGenerate: () => {},
+        generating: false,
+        uploading: false,
+        looks: ['https://cdn.example/look.jpg'],
+        onSkip: () => {},
+        faceError: null,
+        coin: null,
+        coinError: null,
+        submitError: null,
+        canSubmit: true,
+        submitting: false,
+        onSubmit: () => {},
+        fileInputRef: createRef<HTMLInputElement>(),
+      })
+    );
+    assert.match(generated, /src="https:\/\/cdn.example\/look.jpg"/);
+    assert.equal((generated.match(/cdn\.example\/look\.jpg/g) || []).length, 1);
+    assert.doesNotMatch(generated, /data-look-grid/);
+    assert.doesNotMatch(generated, /Select look/);
+    assert.match(generated, /Use initials/);
 
     const uploading = renderToStaticMarkup(
       createElement(CreateFlowView, {
@@ -296,7 +333,6 @@ describe('create screen', () => {
         generating: false,
         uploading: true,
         looks: [],
-        onPickLook: () => {},
         onSkip: () => {},
         faceError: null,
         coin: null,
