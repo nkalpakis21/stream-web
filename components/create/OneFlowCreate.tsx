@@ -31,7 +31,7 @@ import {
   getArtist,
   updateArtistAvatar,
 } from '@/lib/services/artists';
-import { browseReturnHref } from '@/lib/create/browseReturn';
+import { studioSongHref } from '@/lib/create/paths';
 import {
   confirmArtistPumpFunLaunch,
   resolvePumpFunForArtistCreate,
@@ -444,9 +444,13 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
         }
 
         if (!artistId) throw new Error('Could not create the artist.');
+        const ready = await getArtist(artistId);
+        if (!ready || ready.ownerId !== uid || !ready.currentVersionId) {
+          throw new Error('Could not create the artist.');
+        }
         maybeAttachGenerated(uid);
         clearCreateDraft();
-        router.push(browseReturnHref());
+        router.push(studioSongHref(ready.id));
       } catch (error) {
         if (isAuthFailure(undefined, error)) {
           goSignIn();

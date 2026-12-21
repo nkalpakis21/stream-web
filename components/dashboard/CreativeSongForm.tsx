@@ -10,7 +10,7 @@ import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
-import { getUserArtists } from '@/lib/services/artists';
+import { getArtist, getUserArtists } from '@/lib/services/artists';
 import { abandonFailedSongCreate, createSong } from '@/lib/services/songs';
 import { createGeneration } from '@/lib/services/generations';
 import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
@@ -83,7 +83,13 @@ export function CreativeSongForm({
   const loadArtists = useCallback(async () => {
     if (!user) return;
     try {
-      const userArtists = await getUserArtists(user.uid);
+      let userArtists = await getUserArtists(user.uid);
+      if (preselectedArtistId && !userArtists.some(artist => artist.id === preselectedArtistId)) {
+        const created = await getArtist(preselectedArtistId);
+        if (created && created.ownerId === user.uid && !created.deletedAt) {
+          userArtists = [created, ...userArtists.filter(artist => artist.id !== created.id)];
+        }
+      }
       setArtists(userArtists);
       if (userArtists.length > 0) {
         const artistToSelect = preselectedArtistId 
