@@ -6,6 +6,7 @@ import {
   CREATE_SONG_HREF,
   createEntryTarget,
   STUDIO_NEW_SONG_HREF,
+  studioSongHref,
 } from '../lib/create/paths';
 
 describe('generic Create routing', () => {
@@ -20,6 +21,8 @@ describe('generic Create routing', () => {
     assert.equal(CREATE_ARTIST_HREF, '/create');
     assert.equal(STUDIO_NEW_SONG_HREF, '/dashboard?tab=songs&new=1');
     assert.equal(CREATE_SONG_HREF, STUDIO_NEW_SONG_HREF);
+    assert.equal(studioSongHref('artist-1'), '/dashboard?tab=songs&new=1&artistId=artist-1');
+    assert.equal(studioSongHref(), CREATE_SONG_HREF);
     const sheet = readFileSync('components/create/CreateEntrySheet.tsx', 'utf8');
     assert.match(sheet, /STUDIO_NEW_SONG_HREF/);
     assert.match(sheet, /CREATE_ARTIST_HREF/);

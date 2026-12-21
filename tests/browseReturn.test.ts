@@ -41,7 +41,8 @@ describe('browse return after song create', () => {
     const oneFlow = readFileSync('components/create/OneFlowCreate.tsx', 'utf8');
     const studio = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
     assert.equal(oneFlow.includes('rememberSongJob('), false);
-    assert.match(oneFlow, /browseReturnHref\(\)/);
+    assert.match(oneFlow, /studioSongHref\(/);
+    assert.equal(oneFlow.includes('browseReturnHref'), false);
     assert.equal(oneFlow.includes('router.push(`/artists/${songArtistId}`)'), false);
     assert.match(studio, /rememberSongJob\(/);
     assert.match(studio, /browseReturnHref\(\)/);

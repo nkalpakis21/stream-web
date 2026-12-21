@@ -46,6 +46,13 @@ export function legacyArtistCreateHref(search: string | SearchLike | null | unde
  * Old `/create?step=` links. Artist steps stay on `/create`.
  * A song step still opens the studio song form and keeps `artistId`.
  */
+/** Create Song, optionally with the artist that should already be selected. */
+export function studioSongHref(artistId?: string | null): string {
+  const id = artistId?.trim() ?? '';
+  if (!id) return CREATE_SONG_HREF;
+  return `${CREATE_SONG_HREF}&artistId=${encodeURIComponent(id)}`;
+}
+
 export function studioHrefFromCreateSearch(
   search: string | SearchLike | null | undefined
 ): string {
