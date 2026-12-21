@@ -105,6 +105,11 @@ export async function verifyIdToken(idToken: string): Promise<admin.auth.Decoded
   return app.auth().verifyIdToken(idToken);
 }
 
+/** Admin Auth. Used to read a public display name when the user doc has none. */
+export function getAdminAuth(): admin.auth.Auth {
+  return getAdminApp().auth();
+}
+
 let firestoreOverride: admin.firestore.Firestore | null = null;
 
 /**

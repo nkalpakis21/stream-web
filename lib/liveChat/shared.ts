@@ -134,6 +134,22 @@ export function isGenericLiveChatName(value: string | null | undefined): boolean
   return !name || name === LIVE_CHAT_GENERIC_NAME || name === 'Listener';
 }
 
+const LIVE_CHAT_AUTHOR_ID = /^[A-Za-z0-9_-]{1,128}$/;
+export const LIVE_CHAT_AUTHOR_LOOKUP_CAP = 40;
+
+/** Comma-separated author ids for the public live-chat name lookup. */
+export function liveChatAuthorIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  const ids: string[] = [];
+  for (const part of raw.split(',')) {
+    const id = part.trim();
+    if (!LIVE_CHAT_AUTHOR_ID.test(id) || ids.includes(id)) continue;
+    ids.push(id);
+    if (ids.length >= LIVE_CHAT_AUTHOR_LOOKUP_CAP) break;
+  }
+  return ids;
+}
+
 export function resolvedLiveChatName(
   message: { authorName?: string | null; senderName?: string | null; senderHandle?: string | null },
   profile?: { displayName?: string | null; handle?: string | null } | null

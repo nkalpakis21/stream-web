@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { NextRequest } from 'next/server';
+import { GET as authorsGet } from '../app/api/chat/authors/route';
 import { POST as sendPost } from '../app/api/chat/send/route';
 import { GET as pinnedGet } from '../app/api/cron/home-pinned/route';
 import {
@@ -253,6 +254,14 @@ describe('live chat flag, viewers, and pins', () => {
 });
 
 describe('live chat routes', () => {
+  it('returns no author faces when the lookup has no usable ids', async () => {
+    const response = await authorsGet(
+      new NextRequest('https://streamstar.xyz/api/chat/authors?ids=../x,')
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { authors: {} });
+  });
+
   it('requires auth to send', async () => {
     const response = await sendPost(
       new NextRequest('https://streamstar.xyz/api/chat/send', {

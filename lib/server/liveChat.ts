@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpError } from '@/lib/api/requireAuth';
 import { COLLECTIONS } from '@/lib/firebase/collections';
-import { getAdminDb } from '@/lib/firebase/admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { isAdminUid } from '@/lib/server/adminUids';
 import { isSafeId } from '@/lib/server/notificationModel';
 import {
@@ -76,6 +76,15 @@ function uidList(value: unknown): string[] {
   return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
 }
 
+async function authDisplayName(uid: string): Promise<string | null> {
+  try {
+    const record = await getAdminAuth().getUser(uid);
+    return cleanSenderField(record.displayName);
+  } catch {
+    return null;
+  }
+}
+
 async function authorFace(uid: string): Promise<{
   name: string;
   senderName: string | null;
@@ -83,7 +92,11 @@ async function authorFace(uid: string): Promise<{
   photoURL: string | null;
 }> {
   const snap = await getAdminDb().collection(COLLECTIONS.users).doc(uid).get();
-  const senderName = cleanSenderField(snap.get('displayName'));
+  const profileName = cleanSenderField(snap.get('displayName'));
+  // Mobile sign-in stores the person's name on Firebase Auth. The public
+  // user doc is often created later with only terms fields, so other
+  // viewers cannot read that Auth name from Firestore.
+  const senderName = profileName || (await authDisplayName(uid));
   const senderHandle = formatLiveChatHandle(
     cleanSenderField(snap.get('username') ?? snap.get('handle'))
   );
@@ -93,6 +106,20 @@ async function authorFace(uid: string): Promise<{
     senderHandle,
     photoURL: httpsUrl(snap.get('photoURL')),
   };
+}
+
+/** Public sender faces for live chat. Display name, then Auth name, then handle. */
+export async function liveChatAuthorFaces(
+  uids: readonly string[]
+): Promise<Record<string, { displayName: string | null; handle: string | null }>> {
+  const authors: Record<string, { displayName: string | null; handle: string | null }> = {};
+  await Promise.all(
+    uids.map(async uid => {
+      const face = await authorFace(uid);
+      authors[uid] = { displayName: face.senderName, handle: face.senderHandle };
+    })
+  );
+  return authors;
 }
 
 export async function sendLiveChatMessage(
