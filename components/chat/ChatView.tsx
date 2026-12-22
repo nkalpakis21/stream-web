@@ -21,6 +21,7 @@ import {
   MESSAGES_TRY_AGAIN,
   directPairBlocked,
   messageTapOpensMenu,
+  DM_LISTENER_NAME,
   otherParticipant,
   type DmReportReason,
 } from '@/lib/dm/safety';
@@ -96,6 +97,29 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
   // Fetch user data as fallback (for non-artist conversations or error states)
   const { usersData } = useUsersData(uniqueSenderIds);
+  const [authors, setAuthors] = useState<
+    Record<string, { displayName?: string | null; photoURL?: string | null }>
+  >({});
+  const authorKey = uniqueSenderIds.filter(id => id && id !== user?.uid).slice(0, 40).join(',');
+
+  useEffect(() => {
+    if (!authorKey) {
+      setAuthors({});
+      return;
+    }
+    let cancelled = false;
+    void fetch(`/api/chat/authors?ids=${encodeURIComponent(authorKey)}`)
+      .then(async response => (response.ok ? response.json() : { authors: {} }))
+      .then((body: { authors?: Record<string, { displayName?: string | null; photoURL?: string | null }> }) => {
+        if (!cancelled) setAuthors(body.authors ?? {});
+      })
+      .catch(() => {
+        if (!cancelled) setAuthors({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authorKey]);
 
   // Fetch conversation to determine if it's a group chat
   useEffect(() => {
@@ -457,34 +481,30 @@ export function ChatView({ conversationId }: ChatViewProps) {
           const hasArtists = artistIds.length > 0;
           
           // Get sender display name - prefer artist name, fallback to user name
+          const author = authors[message.senderId];
+          const senderUser = usersData.get(message.senderId);
+          const peerName = author?.displayName?.trim() || senderUser?.displayName?.trim() || DM_LISTENER_NAME;
+          const viewerOwnsSenderArtist = Boolean(
+            user && senderArtist && senderArtist.ownerId === user.uid
+          );
           let senderName: string;
           if (isOwn) {
             senderName = 'You';
-          } else if (hasArtists && senderArtist) {
-            // Show artist name if available
+          } else if (senderArtist && !viewerOwnsSenderArtist) {
             senderName = senderArtist.name;
-          } else if (hasArtists && !senderArtist) {
-            // Error state: sender doesn't own any artist in conversation (shouldn't happen)
-            senderName = `Error: User ${message.senderId.substring(0, 8)}...`;
           } else {
-            // Fallback to user display name for non-artist conversations
-            const senderUser = usersData.get(message.senderId);
-            if (senderUser) {
-              senderName = senderUser.displayName || `User ${message.senderId.substring(0, 8)}...`;
-            } else {
-              senderName = `User ${message.senderId.substring(0, 8)}...`;
-            }
+            senderName = peerName;
           }
 
-          // Get sender avatar - prefer artist avatar, fallback to user avatar
           const getSenderAvatar = () => {
-            if (isOwn) {
-              // For own messages, optionally show avatar or just name
-              return null;
-            }
-            
-            if (hasArtists && senderArtist) return <DmAvatar name={senderArtist.name} />;
-            return <DmAvatar name={senderName} />;
+            if (isOwn) return null;
+            if (senderArtist && !viewerOwnsSenderArtist) return <DmAvatar name={senderArtist.name} />;
+            return (
+              <DmAvatar
+                name={senderName}
+                photoURL={author?.photoURL || senderUser?.photoURL || null}
+              />
+            );
           };
 
           const senderAvatar = getSenderAvatar();

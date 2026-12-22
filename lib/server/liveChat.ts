@@ -76,12 +76,15 @@ function uidList(value: unknown): string[] {
   return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
 }
 
-async function authDisplayName(uid: string): Promise<string | null> {
+async function authPublicFace(uid: string): Promise<{ displayName: string | null; photoURL: string | null }> {
   try {
     const record = await getAdminAuth().getUser(uid);
-    return cleanSenderField(record.displayName);
+    return {
+      displayName: cleanSenderField(record.displayName),
+      photoURL: httpsUrl(record.photoURL),
+    };
   } catch {
-    return null;
+    return { displayName: null, photoURL: null };
   }
 }
 
@@ -93,10 +96,12 @@ async function authorFace(uid: string): Promise<{
 }> {
   const snap = await getAdminDb().collection(COLLECTIONS.users).doc(uid).get();
   const profileName = cleanSenderField(snap.get('displayName'));
-  // Mobile sign-in stores the person's name on Firebase Auth. The public
-  // user doc is often created later with only terms fields, so other
-  // viewers cannot read that Auth name from Firestore.
-  const senderName = profileName || (await authDisplayName(uid));
+  const profilePhoto = httpsUrl(snap.get('photoURL'));
+  // Mobile sign-in stores the person's name and photo on Firebase Auth.
+  // The public user doc is often created later with only terms fields.
+  const auth =
+    profileName && profilePhoto ? { displayName: null, photoURL: null } : await authPublicFace(uid);
+  const senderName = profileName || auth.displayName;
   const senderHandle = formatLiveChatHandle(
     cleanSenderField(snap.get('username') ?? snap.get('handle'))
   );
@@ -104,19 +109,19 @@ async function authorFace(uid: string): Promise<{
     name: liveChatSenderLabel({ displayName: senderName, handle: senderHandle }),
     senderName,
     senderHandle,
-    photoURL: httpsUrl(snap.get('photoURL')),
+    photoURL: profilePhoto || auth.photoURL,
   };
 }
 
 /** Public sender faces for live chat. Display name, then Auth name, then handle. */
 export async function liveChatAuthorFaces(
   uids: readonly string[]
-): Promise<Record<string, { displayName: string | null; handle: string | null }>> {
-  const authors: Record<string, { displayName: string | null; handle: string | null }> = {};
+): Promise<Record<string, { displayName: string | null; handle: string | null; photoURL: string | null }>> {
+  const authors: Record<string, { displayName: string | null; handle: string | null; photoURL: string | null }> = {};
   await Promise.all(
     uids.map(async uid => {
       const face = await authorFace(uid);
-      authors[uid] = { displayName: face.senderName, handle: face.senderHandle };
+      authors[uid] = { displayName: face.senderName, handle: face.senderHandle, photoURL: face.photoURL };
     })
   );
   return authors;

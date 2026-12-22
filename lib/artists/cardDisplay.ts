@@ -9,6 +9,8 @@ export interface ArtistCardDisplay {
   photoUrl: string | null;
   /** True only when the artist page is public. Private artists render as text. */
   isPublic: boolean;
+  /** Present on chat lookups so the owner is not labeled with their own artist. */
+  ownerId?: string | null;
 }
 
 /** One denied or missing artist drops only that id. Every song stays in the list. */
