@@ -60,6 +60,7 @@ export function ListenPlayer({
   showCoin = true,
 }: ListenPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const scrubbing = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -78,6 +79,7 @@ export function ListenPlayer({
     if (!audio) return;
 
     const updateTime = () => {
+      if (scrubbing.current) return;
       const time = audio.currentTime;
       setCurrentTime(time);
       window.dispatchEvent(
@@ -156,9 +158,35 @@ export function ListenPlayer({
     [duration]
   );
 
-  const onScrubClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!hasTrack) return;
-    seekTo(seekFromClientX(e.currentTarget, e.clientX, duration));
+  const previewScrub = (el: HTMLElement, clientX: number) => {
+    if (!hasTrack || duration <= 0) return;
+    setCurrentTime(seekFromClientX(el, clientX, duration));
+  };
+
+  const finishScrub = (el: HTMLElement, clientX: number) => {
+    if (!hasTrack || duration <= 0) {
+      scrubbing.current = false;
+      return;
+    }
+    seekTo(seekFromClientX(el, clientX, duration));
+    scrubbing.current = false;
+  };
+
+  const onScrubPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!hasTrack || duration <= 0) return;
+    scrubbing.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    previewScrub(e.currentTarget, e.clientX);
+  };
+
+  const onScrubPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!scrubbing.current) return;
+    previewScrub(e.currentTarget, e.clientX);
+  };
+
+  const onScrubPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!scrubbing.current) return;
+    finishScrub(e.currentTarget, e.clientX);
   };
 
   return (
@@ -168,7 +196,10 @@ export function ListenPlayer({
       <button
         type="button"
         className="listen-player-edge"
-        onClick={onScrubClick}
+        onPointerDown={onScrubPointerDown}
+        onPointerMove={onScrubPointerMove}
+        onPointerUp={onScrubPointerUp}
+        onPointerCancel={onScrubPointerUp}
         disabled={!hasTrack || duration <= 0}
         aria-label="Seek"
       >
@@ -249,7 +280,10 @@ export function ListenPlayer({
           <button
             type="button"
             className="listen-player-scrub"
-            onClick={onScrubClick}
+            onPointerDown={onScrubPointerDown}
+            onPointerMove={onScrubPointerMove}
+            onPointerUp={onScrubPointerUp}
+            onPointerCancel={onScrubPointerUp}
             disabled={!hasTrack || duration <= 0}
             aria-label="Seek"
           >
