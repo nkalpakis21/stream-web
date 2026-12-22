@@ -167,7 +167,7 @@ describe('Chat nav dot source', () => {
     assert.match(model, /total: safeDms \+ safeActivity/);
     assert.match(hook, /unreadDirectThreadCount/);
     assert.match(nav, /useUnreadDmCount\(\)/);
-    assert.match(nav, /showChatNavDot\(dmUnread\)/);
+    assert.match(nav, /dmNavLabel\(dmUnread\)/);
     assert.match(nav, /<DmUnreadBadge count=\{dmUnread\} \/>/);
     assert.doesNotMatch(nav, /\/api\/notifications\/badge/);
     assert.doesNotMatch(menu, /\/api\/notifications\/badge/);
@@ -185,12 +185,12 @@ describe('Chat nav dot source', () => {
       ''
     );
     const lit = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 1 }));
-    assert.match(lit, /data-inbox-dot=""/);
-    assert.match(lit, /width:10px/);
-    assert.match(lit, /height:10px/);
-    assert.match(lit, /background:#FF4D6A/i);
-    assert.match(lit, /border:2px solid #0A0A10/i);
-    assert.doesNotMatch(lit, />1</);
+    assert.match(lit, /data-dm-unread-badge=""/);
+    assert.match(lit, />1</);
+    assert.match(lit, /#6D5CFF/i);
+    assert.match(lit, /#FFFFFF/i);
+    const cap = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 120 }));
+    assert.match(cap, />99\+</);
     const threads = [
       { id: 'empty', type: 'direct' as const, participants: ['alice', 'bob'], lastMessageAt: null },
       { id: 'blocked', type: 'direct' as const, participants: ['alice', 'cara'], lastMessageAt: 5 },

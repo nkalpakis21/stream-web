@@ -116,13 +116,12 @@ describe('DM safety view', () => {
   it('caps the nav badge at 99+ and files reports on the shared collection', () => {
     assert.equal(renderToStaticMarkup(createElement(DmUnreadBadge, { count: 0 })), '');
     const three = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 3 }));
-    assert.match(three, /data-inbox-dot=""/);
-    assert.doesNotMatch(three, />3</);
+    assert.match(three, /data-dm-unread-badge=""/);
+    assert.match(three, />3</);
+    assert.match(three, /#6D5CFF/i);
     const cap = renderToStaticMarkup(createElement(DmUnreadBadge, { count: 120 }));
-    assert.match(cap, /data-inbox-dot=""/);
-    assert.doesNotMatch(cap, /99\+/);
-    assert.match(nav, /Chat, unread/);
-    assert.doesNotMatch(nav, /dmNavLabel/);
+    assert.match(cap, />99\+</);
+    assert.match(nav, /dmNavLabel/);
     const dot = renderToStaticMarkup(createElement(InboxUnreadDot, { unread: true, corner: true }));
     assert.match(dot, /data-inbox-dot=""/);
     assert.match(dot, /width:10px/);
