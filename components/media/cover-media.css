@@ -1,11 +1,11 @@
 /* STR-52 CoverMedia. Square fill; poster underneath, muted loop on top. */
-/* Clip poster + loop on the same 12px cover radius. */
+/* Clip poster + loop on the same 8px cover radius. */
 
 .cover-media {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: var(--radius-cover, 12px);
+  border-radius: var(--radius-cover, 8px);
   container-type: size;
 }
 
