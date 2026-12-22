@@ -24,7 +24,7 @@ html.listen {
   --down: #FF4D6A;
   --radius: 12px;
   /* Song covers. Chrome stays --radius 12px. */
-  --radius-cover: 12px;
+  --radius-cover: 8px;
   --header-h: 56px;
   --player-h: 80px;
   --player-m: 56px;
@@ -420,7 +420,7 @@ html.listen .lyrics-listen {
     --input: 20 5.9% 90%;
     --ring: 250 32% 93%;
     --radius: 12px;
-    --radius-cover: 12px;
+    --radius-cover: 8px;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
