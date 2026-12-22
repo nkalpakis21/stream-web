@@ -32,6 +32,7 @@ function asArtistDisplay(
     name,
     photoUrl: publicArtistPhotoUrl(lockedLookUrl, data.avatarURL),
     isPublic: data.isPublic === true && !data.deletedAt,
+    ownerId: typeof data.ownerId === 'string' && data.ownerId ? data.ownerId : null,
   };
 }
 

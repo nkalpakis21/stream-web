@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
  * GET /api/chat/authors?ids=uid,uid
  * Public sender names for Home live chat. The public user doc often has no
  * displayName, while Firebase Auth does. Clients cannot read another user's
- * Auth profile, so this returns only displayName and handle.
+ * Auth profile, so this returns displayName, handle, and photoURL.
  */
 export async function GET(request: NextRequest) {
   const ids = liveChatAuthorIds(request.nextUrl.searchParams.get('ids'));

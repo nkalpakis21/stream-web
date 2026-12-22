@@ -14,6 +14,7 @@ function asDisplay(value: unknown): ArtistCardDisplay | null {
     name,
     photoUrl: photo || null,
     isPublic: record.isPublic === true,
+    ownerId: typeof record.ownerId === 'string' && record.ownerId ? record.ownerId : null,
   };
 }
 
