@@ -199,6 +199,57 @@ html.listen [data-entity='artist'] {
 }
 
 /* Share is the trailing control. Pull the 44px hit so the icon meets the cover edge. */
+.song-stage-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.song-stage-scrub-time {
+  flex: 0 0 auto;
+  min-width: 36px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mute, #8b8896);
+}
+
+.song-stage-scrub-hit {
+  position: relative;
+  flex: 1 1 auto;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.song-stage-scrub-hit:disabled {
+  cursor: default;
+}
+
+.song-stage-scrub-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(232, 230, 242, 0.18);
+  pointer-events: none;
+}
+
+.song-stage-scrub-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #e8e6f2);
+}
+
 .song-stage-actions {
   margin-right: -12px;
 }

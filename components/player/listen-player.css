@@ -24,10 +24,10 @@
 
   .listen-player-edge {
   position: absolute;
-  top: -14px;
+  top: -20px;
   left: 0;
   right: 0;
-  height: 30px;
+  height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -38,7 +38,7 @@
 .listen-player-edge::before {
   content: '';
   position: absolute;
-  top: 14px;
+  top: 20px;
   left: 0;
   right: 0;
   height: 2px;
@@ -51,7 +51,7 @@
 
 .listen-player-edge-fill {
   position: absolute;
-  top: 14px;
+  top: 20px;
   left: 0;
   display: block;
   height: 2px;

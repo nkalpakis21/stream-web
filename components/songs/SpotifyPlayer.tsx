@@ -35,6 +35,7 @@ export function SpotifyPlayer({
   const audioRef = useRef<HTMLAudioElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const scrubbing = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -49,6 +50,7 @@ export function SpotifyPlayer({
     if (!audio) return;
 
     const updateTime = () => {
+      if (scrubbing.current) return;
       const time = audio.currentTime;
       setCurrentTime(time);
       // Dispatch custom event for lyrics synchronization
@@ -287,14 +289,26 @@ export function SpotifyPlayer({
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const audio = audioRef.current;
-    if (!audio) return;
+  const seekFromPointer = (el: HTMLElement, clientX: number) => {
+    if (duration <= 0) return 0;
+    const rect = el.getBoundingClientRect();
+    const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+    return Math.min(duration, Math.max(0, ratio * duration));
+  };
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const percentage = x / rect.width;
-    audio.currentTime = percentage * duration;
+  const previewProgress = (el: HTMLElement, clientX: number) => {
+    if (duration <= 0) return;
+    setCurrentTime(seekFromPointer(el, clientX));
+  };
+
+  const finishProgress = (el: HTMLElement, clientX: number) => {
+    if (!scrubbing.current) return;
+    scrubbing.current = false;
+    const audio = audioRef.current;
+    if (!audio || duration <= 0) return;
+    const next = seekFromPointer(el, clientX);
+    audio.currentTime = next;
+    setCurrentTime(next);
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -318,13 +332,31 @@ export function SpotifyPlayer({
       <div className="max-w-7xl mx-auto px-4 py-3">
         {/* Progress Bar */}
         <div
-          className="h-1 bg-muted cursor-pointer hover:h-1.5 transition-all mb-3 rounded-xl overflow-hidden"
-          onClick={handleProgressClick}
+          className="relative mb-3 flex h-11 cursor-pointer items-center touch-none"
+          role="slider"
+          aria-label="Song progress"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(0, Math.floor(duration))}
+          aria-valuenow={Math.floor(currentTime)}
+          onPointerDown={event => {
+            if (duration <= 0) return;
+            scrubbing.current = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            previewProgress(event.currentTarget, event.clientX);
+          }}
+          onPointerMove={event => {
+            if (!scrubbing.current) return;
+            previewProgress(event.currentTarget, event.clientX);
+          }}
+          onPointerUp={event => finishProgress(event.currentTarget, event.clientX)}
+          onPointerCancel={event => finishProgress(event.currentTarget, event.clientX)}
         >
-          <div
-            className="h-full bg-accent transition-all rounded-xl"
-            style={{ width: `${progressPercentage}%` }}
-          />
+          <div className="h-1 w-full overflow-hidden rounded-xl bg-muted">
+            <div
+              className="h-full rounded-xl bg-accent"
+              style={{ width: `${progressPercentage}%` }}
+            />
+          </div>
         </div>
 
         {/* Main Player Controls */}
