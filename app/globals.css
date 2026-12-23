@@ -17,12 +17,14 @@ html.listen {
   /* STR-60 — ice chrome + ice CTA fills; lime is money metadata only. */
   --accent: #E8E6F2;
   --accent-ink: #0A0A10;
+  /* Streamstar mark purple from public/icon.svg. */
+  --logo: #6D5CFF;
   --heat: #C8F542;
   --accent-cta: var(--accent);
   --down: #FF4D6A;
   --radius: 12px;
   /* Song covers. Chrome stays --radius 12px. */
-  --radius-cover: 12px;
+  --radius-cover: 8px;
   --header-h: 56px;
   --player-h: 80px;
   --player-m: 56px;
@@ -41,6 +43,7 @@ html.listen {
   --listen-mute: var(--mute);
   --listen-accent: var(--accent);
   --listen-accent-ink: var(--accent-ink);
+  --listen-logo: var(--logo);
   --listen-heat: var(--heat);
   --listen-accent-cta: var(--accent-cta);
   --listen-down: var(--down);
@@ -196,6 +199,57 @@ html.listen [data-entity='artist'] {
 }
 
 /* Share is the trailing control. Pull the 44px hit so the icon meets the cover edge. */
+.song-stage-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.song-stage-scrub-time {
+  flex: 0 0 auto;
+  min-width: 36px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mute, #8b8896);
+}
+
+.song-stage-scrub-hit {
+  position: relative;
+  flex: 1 1 auto;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.song-stage-scrub-hit:disabled {
+  cursor: default;
+}
+
+.song-stage-scrub-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(232, 230, 242, 0.18);
+  pointer-events: none;
+}
+
+.song-stage-scrub-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #e8e6f2);
+}
+
 .song-stage-actions {
   margin-right: -12px;
 }
@@ -417,7 +471,7 @@ html.listen .lyrics-listen {
     --input: 20 5.9% 90%;
     --ring: 250 32% 93%;
     --radius: 12px;
-    --radius-cover: 12px;
+    --radius-cover: 8px;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;

@@ -15,6 +15,7 @@
 
 .listen-player-inner {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -22,16 +23,28 @@
   padding: 0 12px;
 }
 
-.listen-player-edge {
+  .listen-player-edge {
   position: absolute;
-  top: 0;
+  top: -22px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.listen-player-edge::before {
+  content: '';
+  position: absolute;
+  top: 22px;
   left: 0;
   right: 0;
   height: 2px;
-  padding: 0;
-  border: 0;
   background: var(--line, #2a2a38);
-  cursor: pointer;
 }
 
 .listen-player-edge:disabled {
@@ -39,8 +52,11 @@
 }
 
 .listen-player-edge-fill {
+  position: absolute;
+  top: 22px;
+  left: 0;
   display: block;
-  height: 100%;
+  height: 2px;
   background: var(--accent, #e8e6f2);
 }
 
@@ -50,7 +66,7 @@
   width: 40px;
   height: 40px;
   overflow: hidden;
-  border-radius: var(--radius-cover, 12px);
+  border-radius: 12px;
   background: var(--surface-2, #1c1c28);
 }
 
@@ -244,12 +260,13 @@
   .listen-player-scrub {
     position: relative;
     flex: 1 1 auto;
-    height: 16px;
+    height: 44px;
     margin: 0;
     padding: 0;
     border: 0;
     background: transparent;
     cursor: pointer;
+    touch-action: none;
   }
 
   .listen-player-scrub:disabled {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -8,24 +8,19 @@ import { LaunchCoinToggle } from '@/components/artists/LaunchCoinToggle';
 import { CreateFlowView } from '@/components/create/CreateFlowView';
 import { getFreshIdToken, isAuthFailure, userFacingApiError } from '@/lib/api/clientAuth';
 import { reportCreateMilestone } from '@/lib/analytics/reportCreate';
-import { requestLyricsDraft } from '@/lib/create/lyricsDraftClient';
-import {
-  NEW_ARTIST_TEMPO,
-  artistDefaults,
-  initialSongCustomize,
-  toWireCreateOptions,
-  type SongCustomizeValue,
-} from '@/lib/create/songOptions';
+import { NEW_ARTIST_TEMPO } from '@/lib/create/songOptions';
 import { authHref } from '@/lib/auth/returnTo';
 import { webPlatformHeaders } from '@/lib/funnel/platform';
 import {
+  GENERATE_LOOK_ERROR,
+  GENERATE_NAME_ERROR,
   artistNameError,
   artistNameIssue,
   canSubmitCreate,
+  lookPromptMissing,
   clearCreateDraft,
   readCreateDraft,
   submittedFace,
-  titleFromPrompt,
   writeCreateDraft,
   type CreateDraft,
   type CreateFaceMethod,
@@ -34,16 +29,9 @@ import {
   checkArtistNameAvailable,
   createArtist,
   getArtist,
-  getArtistVersion,
   updateArtistAvatar,
 } from '@/lib/services/artists';
-import { createGeneration } from '@/lib/services/generations';
-import { emptyVocalStyle, type VocalStyleValue } from '@/components/create/VocalStyleFields';
-import { composeVocalStyle } from '@/lib/create/vocalStyle';
-import { rememberSongJob } from '@/components/songs/SongJobBar';
-import { browseReturnHref } from '@/lib/create/browseReturn';
-import { abandonFailedSongCreate, createSong } from '@/lib/services/songs';
-import { runSongCreateAttempt, SongCreateFailed } from '@/lib/songs/songCreate';
+import { studioSongHref } from '@/lib/create/paths';
 import {
   confirmArtistPumpFunLaunch,
   resolvePumpFunForArtistCreate,
@@ -82,7 +70,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
   const { publicKey, connected, signTransaction, sendTransaction } = useWallet();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const startedRef = useRef(false);
-  const idempotencyKeyRef = useRef<string | null>(null);
   const submitLock = useRef(false);
   const faceUrlRef = useRef<string | null>(null);
   const faceMethodRef = useRef<CreateFaceMethod | null>(null);
@@ -93,35 +80,13 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
   const pendingLooksRef = useRef<string[] | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const nameCheckRef = useRef(0);
-  const customizeRef = useRef<SongCustomizeValue>(
-    initialSongCustomize(artistDefaults({ tempoMin: NEW_ARTIST_TEMPO.min, tempoMax: NEW_ARTIST_TEMPO.max }))
-  );
-  const nameRef = useRef('');
-  const [vocalStyle, setVocalStyle] = useState<VocalStyleValue>(emptyVocalStyle());
-  const onCustomizeChange = useCallback((value: SongCustomizeValue) => {
-    customizeRef.current = value;
-  }, []);
-  const requestDraft = useCallback(
-    (input: { sessionId: string; prompt: string; artistId?: string | null }) =>
-      requestLyricsDraft({
-        ...input,
-        style: input.artistId
-          ? undefined
-          : {
-              name: nameRef.current,
-            },
-      }),
-    []
-  );
 
   const [draft, setDraft] = useState<CreateDraft | null>(null);
   const [nameTaken, setNameTaken] = useState(false);
-  const [activeMood, setActiveMood] = useState<string | null>(null);
   const [framingSrc, setFramingSrc] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [looks, setLooks] = useState<string[]>([]);
   const [faceError, setFaceError] = useState<string | null>(null);
-  const [promptError, setPromptError] = useState<string | null>(null);
   const [coinError, setCoinError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -185,10 +150,9 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
   }, [draft]);
 
   if (!draft) return <div className="min-h-[50vh]" />;
-  nameRef.current = draft.name;
 
   const nameError = artistNameError(artistNameIssue(draft.name), nameTaken);
-  const ready = canSubmitCreate(draft.name, draft.prompt) && !nameTaken;
+  const ready = canSubmitCreate(draft.name) && !nameTaken;
 
   const patch = (next: Partial<CreateDraft>) => {
     setDraft(current => (current ? { ...current, ...next } : current));
@@ -198,11 +162,31 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
     router.push(authHref('/signin', '/create'));
   };
 
+  const applyGeneratedLook = (url: string, uid: string) => {
+    if (uploadInFlightRef.current) return;
+    faceUrlRef.current = url;
+    faceMethodRef.current = 'generate';
+    patch({ faceUrl: url, faceMethod: 'generate' });
+    setFaceError(null);
+    const artistId = artistRef.current?.id;
+    if (!artistId) return;
+    attachGenerateRef.current = false;
+    void (async () => {
+      await rememberFace('generate');
+      try {
+        await updateArtistAvatar(artistId, uid, url);
+      } catch (error) {
+        console.error('[create] attach face', error instanceof Error ? error.message : 'failed');
+      }
+    })();
+  };
+
   const maybeAttachGenerated = (uid: string) => {
     const artistId = artistRef.current?.id;
-    const url = pendingLooksRef.current?.[0];
+    const url =
+      faceMethodRef.current === 'generate' ? faceUrlRef.current : pendingLooksRef.current?.[0];
     if (!attachGenerateRef.current || !artistId || !url) return;
-    if (faceUrlRef.current || faceMethodRef.current === 'upload') return;
+    if (faceMethodRef.current === 'upload') return;
     attachGenerateRef.current = false;
     faceUrlRef.current = url;
     faceMethodRef.current = 'generate';
@@ -290,7 +274,11 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       return;
     }
     if (artistNameIssue(draft.name)) {
-      setFaceError('Enter a name before generating a face.');
+      setFaceError(GENERATE_NAME_ERROR);
+      return;
+    }
+    if (lookPromptMissing(draft.lookPrompt)) {
+      setFaceError(GENERATE_LOOK_ERROR);
       return;
     }
     setFaceError(null);
@@ -309,7 +297,7 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
           name: draft.name.trim(),
           lore: '',
           genres: [],
-          moods: activeMood ? [activeMood] : [],
+          moods: [],
           influences: [],
           lookNotes: draft.lookPrompt.trim() || undefined,
         }),
@@ -331,6 +319,8 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       .then(urls => {
         pendingLooksRef.current = urls;
         setLooks(urls);
+        const generated = urls[0];
+        if (generated) applyGeneratedLook(generated, uid);
         maybeAttachGenerated(uid);
       })
       .catch(error => {
@@ -344,25 +334,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
         generateInFlightRef.current = false;
         setGenerating(false);
       });
-  };
-
-  const onPickLook = (url: string) => {
-    faceUrlRef.current = url;
-    faceMethodRef.current = 'generate';
-    attachGenerateRef.current = false;
-    patch({ faceUrl: url, faceMethod: 'generate' });
-    setFaceError(null);
-    const artistId = artistRef.current?.id;
-    if (artistId && user) {
-      void (async () => {
-        await rememberFace('generate');
-        try {
-          await updateArtistAvatar(artistId, user.uid, url);
-        } catch (error) {
-          console.error('[create] attach face', error instanceof Error ? error.message : 'failed');
-        }
-      })();
-    }
   };
 
   const onSkip = () => {
@@ -387,24 +358,14 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
     if (issue === 'charset') {
       return;
     }
-    if (!draft.prompt.trim()) {
-      setPromptError('Describe the first song.');
-      return;
-    }
-    if (draft.prompt.trim().length > 1000) {
-      setPromptError('Keep the prompt to 1,000 characters.');
-      return;
-    }
     if (nameTaken) return;
 
     submitLock.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    setPromptError(null);
     setCoinError(null);
 
     const trimmedName = draft.name.trim();
-    const prompt = draft.prompt.trim();
     const face = submittedFace({
       method: faceMethodRef.current,
       hasUrl: Boolean(faceUrlRef.current),
@@ -414,13 +375,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
     if (generateInFlightRef.current && !faceUrlRef.current) {
       attachGenerateRef.current = true;
     }
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-    }
-    const idempotencyKey = idempotencyKeyRef.current;
     const uid = user.uid;
 
     void (async () => {
@@ -441,11 +395,10 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
         }
 
         let artistId = artistRef.current?.id ?? null;
-        let versionId = artistRef.current?.versionId ?? null;
         if (!artistId || artistRef.current?.name.toLowerCase() !== trimmedName.toLowerCase()) {
           const styleDNA: StyleDNA = {
             genres: [],
-            moods: activeMood ? [activeMood] : [],
+            moods: [],
             tempoRange: { min: NEW_ARTIST_TEMPO.min, max: NEW_ARTIST_TEMPO.max },
             influences: [],
           };
@@ -456,7 +409,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
             coinName: draft.coinName.trim() || trimmedName,
             ticker: draft.ticker,
             imageUrl: faceUrlRef.current,
-            description: prompt,
             wallet: pumpWallet,
             connection,
             getIdToken: () => getFreshIdToken(user),
@@ -466,8 +418,8 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
           const artist = await createArtist(uid, {
             name: trimmedName,
             styleDNA,
-            lore: prompt,
-            vocalIdentity: composeVocalStyle(vocalStyle).styleText || null,
+            lore: '',
+            vocalIdentity: null,
             avatarURL: faceUrlRef.current,
             isPublic: true,
             pumpFun,
@@ -481,7 +433,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
             }
           }
           artistId = artist.id;
-          versionId = artist.currentVersionId;
           artistRef.current = { id: artist.id, versionId: artist.currentVersionId, name: trimmedName };
           patch({ artistId: artist.id, artistVersionId: artist.currentVersionId });
         } else if (artistId) {
@@ -490,74 +441,23 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
             artistRef.current = null;
             throw new Error('That artist is no longer available. Try again.');
           }
-          versionId = existing.currentVersionId;
         }
 
-        if (!artistId || !versionId) throw new Error('Could not create the artist.');
-        const songArtistId = artistId;
-        const songVersionId = versionId;
+        if (!artistId) throw new Error('Could not create the artist.');
+        const ready = await getArtist(artistId);
+        if (!ready || ready.ownerId !== uid || !ready.currentVersionId) {
+          throw new Error('Could not create the artist.');
+        }
         maybeAttachGenerated(uid);
-        const chosen = customizeRef.current;
-        const customLyrics =
-          chosen.instrumental || chosen.words !== 'mine' ? '' : chosen.lyrics.trim();
-
-        const created = await runSongCreateAttempt({
-          createSong: async () => {
-            const result = await createSong(uid, {
-              artistId: songArtistId,
-              artistVersionId: songVersionId,
-              title: titleFromPrompt(prompt),
-              isPublic: true,
-              idempotencyKey,
-              prompt,
-              lyrics: customLyrics,
-            });
-            return { id: result.song.id, reused: result.reused };
-          },
-          createGeneration: async songId => {
-            const artistVersion = await getArtistVersion(songVersionId);
-            if (!artistVersion) throw new Error('Artist version not found');
-            await createGeneration(songId, songVersionId, {
-              prompt: { structured: {}, freeText: prompt },
-              parameters: { quality: 'medium' },
-              provider: 'musicgpt',
-              artistId: songArtistId,
-              artistContext: {
-                styleDNA: artistVersion.styleDNA,
-                lore: artistVersion.lore,
-                vocalIdentity: artistVersion.vocalIdentity,
-              },
-              lyrics: customLyrics || undefined,
-              createOptions: toWireCreateOptions(chosen),
-              vocalStyle,
-            });
-            rememberSongJob({
-              songId,
-              title: titleFromPrompt(prompt),
-              artistName: trimmedName,
-              stage: 'generating',
-            });
-          },
-          abandon: songId => abandonFailedSongCreate(songId, { prompt, lyrics: customLyrics }),
-        });
-
-        idempotencyKeyRef.current = null;
         clearCreateDraft();
-        router.push(browseReturnHref());
-        void created;
+        router.push(studioSongHref(ready.id));
       } catch (error) {
         if (isAuthFailure(undefined, error)) {
           goSignIn();
           return;
         }
-        const failed = error instanceof SongCreateFailed ? error : null;
-        if (!failed || !failed.keepIdempotencyKey) idempotencyKeyRef.current = null;
         console.error('[create]', error instanceof Error ? error.message : 'failed');
-        setSubmitError(
-          failed?.stage === 'generation'
-            ? "Couldn't start the song. Try again."
-            : "Couldn't create the artist. Try again."
-        );
+        setSubmitError("Couldn't create the artist. Try again.");
       } finally {
         submitLock.current = false;
         setSubmitting(false);
@@ -570,19 +470,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       name={draft.name}
       onNameChange={value => patch({ name: value })}
       nameError={nameError}
-      prompt={draft.prompt}
-      onPromptChange={value => {
-        setActiveMood(null);
-        setPromptError(null);
-        patch({ prompt: value });
-      }}
-      promptError={promptError}
-      activeMood={activeMood}
-      onMood={(id, text) => {
-        setActiveMood(id);
-        setPromptError(null);
-        patch({ prompt: text });
-      }}
       lookPrompt={draft.lookPrompt}
       onLookPromptChange={value => patch({ lookPrompt: value })}
       faceUrl={draft.faceUrl}
@@ -600,12 +487,11 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       generating={generating}
       uploading={uploading}
       looks={looks}
-      onPickLook={onPickLook}
       onSkip={onSkip}
       faceError={faceError}
       coin={
         <LaunchCoinToggle
-          variant="flat"
+          variant="create"
           checked={draft.launchCoin}
           onChange={value => patch({ launchCoin: value })}
           artistName={draft.name}
@@ -622,11 +508,7 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       canSubmit={ready}
       submitting={submitting}
       onSubmit={onSubmit}
-      vocalStyle={vocalStyle}
-      onVocalStyleChange={setVocalStyle}
       fileInputRef={fileInputRef}
-      onCustomizeChange={onCustomizeChange}
-      requestDraft={requestDraft}
     />
   );
 }

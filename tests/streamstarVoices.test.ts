@@ -380,11 +380,6 @@ describe('curated Streamstar voices', () => {
       name: 'Jimmy',
       onNameChange: () => {},
       nameError: null,
-      prompt: 'a night drive',
-      onPromptChange: () => {},
-      promptError: null,
-      activeMood: null,
-      onMood: () => {},
       lookPrompt: '',
       onLookPromptChange: () => {},
       faceUrl: null,
@@ -396,7 +391,6 @@ describe('curated Streamstar voices', () => {
       generating: false,
       uploading: false,
       looks: [],
-      onPickLook: () => {},
       onSkip: () => {},
       faceError: null,
       coin: null,
@@ -406,17 +400,14 @@ describe('curated Streamstar voices', () => {
       submitting: false,
       onSubmit: () => {},
       fileInputRef: createRef<HTMLInputElement>(),
-      voices,
-      onVoiceSelect: () => {},
     };
-    const closed = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, vocalStyle: { description: '', gender: null, register: null, delivery: null }, onVocalStyleChange: () => {} }));
-    assert.match(closed, /data-vocal-style-fields/);
-    assert.match(closed, /Vocal style/);
+    const closed = renderToStaticMarkup(createElement(CreateFlowView, createProps));
+    assert.equal(closed.includes('Vocal style'), false);
+    assert.equal(closed.includes('data-vocal-style-fields'), false);
     assert.equal(closed.includes('Pick a voice'), false);
     assert.equal(closed.includes('data-voice-trigger'), false);
-    const filled = renderToStaticMarkup(createElement(CreateFlowView, { ...createProps, vocalStyle: { description: 'Calla: Bright and clear', gender: null, register: null, delivery: null }, onVocalStyleChange: () => {} }));
-    assert.match(filled, /Calla: Bright and clear/);
-    assert.equal(filled.includes('Pick a voice'), false);
+    const ownerVoice = readFileSync(path.join(ROOT, 'components/artists/ArtistVoiceSection.tsx'), 'utf8');
+    assert.match(ownerVoice, /Vocal style/);
 
     const createSheet = renderToStaticMarkup(
       createElement(VoiceSheet, {

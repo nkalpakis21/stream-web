@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useBlocks } from '@/components/providers/BlocksProvider';
-import { listedDirectThreads, chatRowLabel } from '@/lib/dm/safety';
+import { listedDirectThreads, chatRowLabel, dmConversationFace, otherParticipant } from '@/lib/dm/safety';
 import { useUnreadThreadIds } from '@/hooks/useUnreadDmCount';
 import { InboxUnreadDot } from '@/components/navigation/InboxUnreadDot';
 import { collection, query, where, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
@@ -79,6 +79,40 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
   }, [listed, user]);
 
   const { displayNames } = useUsersDisplayNames(directConversationParticipantIds);
+
+  const peerIds = useMemo(() => {
+    if (!user) return [];
+    const ids = new Set<string>();
+    for (const conv of listed) {
+      if (conv.type !== 'direct') continue;
+      const other = otherParticipant(conv.participants, user.uid);
+      if (other) ids.add(other);
+    }
+    return [...ids].slice(0, 40);
+  }, [listed, user]);
+  const peerKey = peerIds.join(',');
+  const [authors, setAuthors] = useState<
+    Record<string, { displayName?: string | null; photoURL?: string | null }>
+  >({});
+
+  useEffect(() => {
+    if (!peerKey) {
+      setAuthors({});
+      return;
+    }
+    let cancelled = false;
+    void fetch(`/api/chat/authors?ids=${encodeURIComponent(peerKey)}`)
+      .then(async response => (response.ok ? response.json() : { authors: {} }))
+      .then((body: { authors?: Record<string, { displayName?: string | null; photoURL?: string | null }> }) => {
+        if (!cancelled) setAuthors(body.authors ?? {});
+      })
+      .catch(() => {
+        if (!cancelled) setAuthors({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [peerKey]);
 
   // Load initial conversations
   useEffect(() => {
@@ -191,21 +225,26 @@ export function ChatList({ selectedConversationId, onSelectConversation, onNewCh
       ) : (
       <div className="flex-1 overflow-y-auto">
         {listed.map(conv => {
-          // For artist conversations, show artist name
-          let displayName: string;
-          let avatarElement: React.ReactNode;
-          
-          if (conv.artistId && artists.has(conv.artistId)) {
-            displayName = artists.get(conv.artistId)!.name;
-          } else if (conv.type === 'direct') {
-            const otherParticipants = conv.participants.filter(id => id !== user?.uid);
-            displayName = otherParticipants[0]
-              ? (displayNames.get(otherParticipants[0]) || `User ${otherParticipants[0].substring(0, 8)}...`)
-              : 'Unknown User';
-          } else {
-            displayName = conv.title || `Group (${conv.participants.length})`;
-          }
-          avatarElement = <DmAvatar name={displayName} size={40} />;
+          const other = user ? otherParticipant(conv.participants, user.uid) : null;
+          const artist = conv.artistId ? artists.get(conv.artistId) : undefined;
+          const author = other ? authors[other] : undefined;
+          const face =
+            conv.type === 'direct' && user
+              ? dmConversationFace({
+                  selfUid: user.uid,
+                  otherUid: other,
+                  artistId: conv.artistId,
+                  artistName: artist?.name,
+                  artistPhoto: artist?.photoUrl,
+                  artistOwnerId: artist?.ownerId,
+                  peerName: author?.displayName || (other ? displayNames.get(other) : null),
+                  peerPhoto: author?.photoURL,
+                })
+              : null;
+          const displayName = face?.title || conv.title || `Group (${conv.participants.length})`;
+          const avatarElement = (
+            <DmAvatar name={displayName} size={40} photoURL={face?.photoURL} />
+          );
 
           const unread = unreadIds.has(conv.id);
 

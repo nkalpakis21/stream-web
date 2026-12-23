@@ -15,6 +15,7 @@ import { artistFaceSources } from '@/lib/images/artistFace';
 import { PlayCount } from '@/components/songs/PlayCount';
 import { shouldStartVersion } from '@/lib/utils/playTracking';
 import { SongCoverStack } from '@/components/songs/SongCoverStack';
+import { SongStageScrubber } from '@/components/songs/SongStageScrubber';
 
 interface VersionOption {
   id: string;
@@ -127,6 +128,7 @@ export function SongStage({
               sharePage
               className="w-full"
             />
+            <SongStageScrubber songId={songId} durationSeconds={durationSeconds} />
             {ownerCoverNotice ? (
               <div className="mt-3">
                 <CoverModerationNotice

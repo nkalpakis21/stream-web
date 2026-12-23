@@ -9,6 +9,7 @@ import {
   isGenericLiveChatName,
   liveChatEnabled,
   liveChatFallbackOn,
+  liveChatSenderLabel,
   messageVisible,
   presenceAllowed,
   replyInsert,
@@ -259,6 +260,33 @@ export function useLiveChat() {
           }
         })
       );
+      const unresolved = found
+        .filter(([, profile]) => isGenericLiveChatName(liveChatSenderLabel(profile)))
+        .map(([uid]) => uid);
+      if (unresolved.length > 0) {
+        try {
+          const response = await fetch(`/api/chat/authors?ids=${encodeURIComponent(unresolved.join(','))}`);
+          if (response.ok) {
+            const body = (await response.json()) as {
+              authors?: Record<string, { displayName?: string | null; handle?: string | null }>;
+            };
+            for (let i = 0; i < found.length; i += 1) {
+              const [uid, profile] = found[i];
+              const face = body.authors?.[uid];
+              if (!face) continue;
+              found[i] = [
+                uid,
+                {
+                  displayName: face.displayName || profile.displayName,
+                  handle: face.handle || profile.handle,
+                },
+              ];
+            }
+          }
+        } catch {
+          // Keep the Firestore profile. A missing Auth name stays generic.
+        }
+      }
       if (cancelled) return;
       setProfiles(current => {
         const next = { ...current };

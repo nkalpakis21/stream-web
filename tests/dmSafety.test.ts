@@ -26,6 +26,7 @@ import {
   chatRowLabel,
   messageTapOpensMenu,
   showInboxDot,
+  dmConversationFace,
   unreadDirectThreadCount,
   withTimeout,
   type UnreadThread,
@@ -179,6 +180,49 @@ describe('blocked DM pair', () => {
     );
     assert.equal(isDmSendBlockedByRules(new Error('Conversation not found')), false);
     assert.equal(isDmSendBlockedByRules(null), false);
+  });
+});
+
+describe('artist DM faces', () => {
+  it('shows the artist to a fan and the other person to the owner', () => {
+    const fan = dmConversationFace({
+      selfUid: 'nick',
+      otherUid: 'rachel',
+      artistId: 'rachel-artist',
+      artistName: 'Rachel',
+      artistPhoto: 'https://cdn.example/rachel.jpg',
+      artistOwnerId: 'rachel',
+      peerName: 'Nick Kalpakis',
+      peerPhoto: 'https://cdn.example/nick.jpg',
+    });
+    assert.equal(fan.title, 'Rachel');
+    assert.equal(fan.photoURL, 'https://cdn.example/rachel.jpg');
+    assert.equal(fan.href, '/artists/rachel-artist');
+
+    const owner = dmConversationFace({
+      selfUid: 'rachel',
+      otherUid: 'nick',
+      artistId: 'rachel-artist',
+      artistName: 'Rachel',
+      artistPhoto: 'https://cdn.example/rachel.jpg',
+      artistOwnerId: 'rachel',
+      peerName: 'Nick Kalpakis',
+      peerPhoto: 'https://cdn.example/nick.jpg',
+    });
+    assert.equal(owner.title, 'Nick Kalpakis');
+    assert.equal(owner.photoURL, 'https://cdn.example/nick.jpg');
+    assert.equal(owner.href, '/users/nick');
+    assert.equal(
+      dmConversationFace({
+        selfUid: 'rachel',
+        otherUid: 'nick',
+        artistId: 'rachel-artist',
+        artistName: 'Rachel',
+        artistOwnerId: 'rachel',
+        peerName: '  ',
+      }).title,
+      'A Streamstar listener'
+    );
   });
 });
 

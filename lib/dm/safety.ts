@@ -136,6 +136,40 @@ export function otherParticipant(participants: readonly string[], selfUid: strin
   return participants.find(id => id !== selfUid) ?? null;
 }
 
+export const DM_LISTENER_NAME = 'A Streamstar listener';
+
+/** The artist label is for fans. The owner sees the other person. */
+export function viewerOwnsArtist(ownerId: string | null | undefined, selfUid: string | null | undefined): boolean {
+  return Boolean(ownerId && selfUid && ownerId === selfUid);
+}
+
+export function dmConversationFace(input: {
+  selfUid: string;
+  otherUid: string | null;
+  artistId?: string | null;
+  artistName?: string | null;
+  artistPhoto?: string | null;
+  artistOwnerId?: string | null;
+  peerName?: string | null;
+  peerPhoto?: string | null;
+}): { title: string; photoURL: string | null; href: string | null } {
+  const artistName = input.artistName?.trim() ?? '';
+  const useArtist = Boolean(artistName) && !viewerOwnsArtist(input.artistOwnerId, input.selfUid);
+  if (useArtist) {
+    return {
+      title: artistName,
+      photoURL: input.artistPhoto ?? null,
+      href: input.artistId ? `/artists/${input.artistId}` : null,
+    };
+  }
+  const peerName = input.peerName?.trim() ?? '';
+  return {
+    title: peerName || DM_LISTENER_NAME,
+    photoURL: input.peerPhoto ?? null,
+    href: input.otherUid ? `/users/${input.otherUid}` : null,
+  };
+}
+
 /**
  * Viewer block list only. A missing side is treated as blocked, matching iOS
  * `isDmBlocked`. The other person's list is not readable; rules deny the send.

@@ -15,7 +15,7 @@ export function ArtistsTab({ artists, songs = [], displays }: ArtistsTabProps) {
       <div>
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Your artists</h2>
         <p className="text-muted-foreground">
-          A new artist and their first song start on one screen.
+          A new artist starts with a name. A face is optional.
         </p>
       </div>
 
@@ -36,7 +36,7 @@ export function ArtistsTab({ artists, songs = [], displays }: ArtistsTabProps) {
           <div className="max-w-md mx-auto">
             <h3 className="text-xl font-semibold mb-2">No artists yet</h3>
             <p className="text-muted-foreground">
-              Start with a name and a first song. A face is optional.
+              Start with a name. A face is optional.
             </p>
           </div>
         </div>

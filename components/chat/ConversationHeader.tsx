@@ -14,7 +14,8 @@ import type { ConversationDocument, UserDocument } from '@/types/firestore';
 import { Edit2, Check, X, Loader2 } from 'lucide-react';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { getFreshIdToken } from '@/lib/api/clientAuth';
-import { otherParticipant } from '@/lib/dm/safety';
+import { dmConversationFace, otherParticipant } from '@/lib/dm/safety';
+import Link from 'next/link';
 import './dm-actions.css';
 
 interface ConversationHeaderProps {
@@ -27,6 +28,7 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
   const { blockedUids } = useBlocks();
   const [conversation, setConversation] = useState<ConversationDocument | null>(null);
   const [participantNames, setParticipantNames] = useState<Map<string, string>>(new Map());
+  const [peerPhoto, setPeerPhoto] = useState<string | null>(null);
   const [artist, setArtist] = useState<ArtistCardDisplay | null>(null);
   const [groupArtists, setGroupArtists] = useState<ArtistCardDisplay[]>([]);
   const [title, setTitle] = useState<string>('');
@@ -74,15 +76,29 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
             const userDoc = await getDoc(userRef);
             if (userDoc.exists()) {
               const participant = userDoc.data() as UserDocument;
-              names.set(
-                participantId,
-                participant.displayName || `User ${participantId.substring(0, 8)}...`
-              );
-            } else {
-              names.set(participantId, `User ${participantId.substring(0, 8)}...`);
+              if (participant.displayName?.trim()) names.set(participantId, participant.displayName.trim());
             }
-          } catch (error) {
-            names.set(participantId, `User ${participantId.substring(0, 8)}...`);
+          } catch {
+            // Auth lookup below fills a missing public name.
+          }
+        }
+        const others = conv.participants.filter(id => id !== user?.uid).slice(0, 40);
+        if (others.length > 0) {
+          try {
+            const response = await fetch(`/api/chat/authors?ids=${encodeURIComponent(others.join(','))}`);
+            if (response.ok) {
+              const body = (await response.json()) as {
+                authors?: Record<string, { displayName?: string | null; photoURL?: string | null }>;
+              };
+              for (const id of others) {
+                const face = body.authors?.[id];
+                const authName = face?.displayName?.trim();
+                if (authName && !names.get(id)) names.set(id, authName);
+                if (id === others[0] && face?.photoURL) setPeerPhoto(face.photoURL);
+              }
+            }
+          } catch {
+            // Keep the Firestore name when the authors lookup fails.
           }
         }
         setParticipantNames(names);
@@ -109,7 +125,6 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
     );
   }
 
-  const otherParticipants = conversation.participants.filter(id => id !== user?.uid);
   const isCreator = conversation.createdBy === user?.uid;
   const directOtherUid =
     conversation.type === 'direct' && user ? otherParticipant(conversation.participants, user.uid) : null;
@@ -117,18 +132,27 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
     onBlockUser && directOtherUid && conversation.participants.length === 2 && !blockedUids.has(directOtherUid)
   );
   
-  // Use artist name if available, otherwise fall back to participant names
-  let displayName: string;
-  let avatarElement: React.ReactNode;
-  
-  if (artist) {
-    displayName = artist.name;
-  } else if (conversation.type === 'direct') {
-    displayName = participantNames.get(otherParticipants[0] || '') || 'Unknown User';
-  } else {
-    displayName = conversation.title || `Group Chat (${conversation.participants.length})`;
-  }
-  avatarElement = <DmAvatar name={displayName} size={40} />;
+  const directFace =
+    conversation.type === 'direct' && user
+      ? dmConversationFace({
+          selfUid: user.uid,
+          otherUid: directOtherUid,
+          artistId: artist?.id ?? conversation.artistId,
+          artistName: artist?.name,
+          artistPhoto: artist?.photoUrl,
+          artistOwnerId: artist?.ownerId,
+          peerName: directOtherUid ? participantNames.get(directOtherUid) : null,
+          peerPhoto,
+        })
+      : null;
+  const displayName =
+    directFace?.title ||
+    conversation.title ||
+    `Group Chat (${conversation.participants.length})`;
+  const avatarElement = (
+    <DmAvatar name={displayName} size={40} photoURL={directFace?.photoURL ?? artist?.photoUrl ?? null} />
+  );
+  const profileHref = directFace?.href ?? null;
 
   const handleSaveTitle = async () => {
     if (!user || savingTitle) return;
@@ -207,7 +231,13 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <div className="border-b border-border p-4">
         <div className="flex items-center gap-3 mb-2">
-          {avatarElement}
+          {profileHref ? (
+            <Link href={profileHref} aria-label={displayName}>
+              {avatarElement}
+            </Link>
+          ) : (
+            avatarElement
+          )}
           <div className="flex-1 min-w-0">
             {conversation.type === 'group' && editingTitle ? (
               <div className="flex items-center gap-2">
@@ -244,7 +274,13 @@ export function ConversationHeader({ conversationId, onBlockUser }: Conversation
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold">{displayName}</h2>
+                {profileHref ? (
+                  <Link href={profileHref} className="min-w-0">
+                    <h2 className="truncate text-lg font-semibold">{displayName}</h2>
+                  </Link>
+                ) : (
+                  <h2 className="text-lg font-semibold">{displayName}</h2>
+                )}
                 {conversation.type === 'group' && isCreator && !editingTitle && (
                   <button
                     onClick={() => setEditingTitle(true)}

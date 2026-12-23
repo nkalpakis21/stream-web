@@ -1,5 +1,6 @@
 import './render-setup';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import { Timestamp } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
@@ -326,6 +327,75 @@ describe('POST /api/generations/musicgpt create options', { concurrency: false }
     assert.equal(seen[0].lyrics, 'la');
     assert.match(String(seen[0].music_style), /instrumental night drive/);
     assert.equal(String(seen[0].music_style).includes('Fast'), false);
+  });
+
+  it('generates with omitted create options, with and without lyrics', async () => {
+    setEnv('WEBHOOK_BASE_URL', 'https://configured.example');
+    setEnv('MUSICGPT_WEBHOOK_SECRET', 'webhook-secret');
+    setEnv('MUSICGPT_API_VERSION', 'v2');
+    const seen: Array<Record<string, unknown>> = [];
+    setMusicGptGenerationDepsForTests({
+      verifyToken: async () => ({ uid: 'alice' }),
+      createMusic: async input => {
+        seen.push({ ...input });
+        return { task_id: 'task-plain', conversion_id_1: 'c1', conversion_id_2: 'c2' };
+      },
+      saveTaskBinding: async () => {},
+    });
+
+    const bare = await POST(
+      new NextRequest('https://configured.example/api/generations/musicgpt', {
+        method: 'POST',
+        headers: { authorization: 'Bearer good', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          prompt: 'a night drive',
+          artistContext: dna,
+          makeInstrumental: true,
+          voiceSlug: 'calla',
+          vocalStyle: 'bright',
+          vocalGender: 'female',
+          lyricsMode: 'mine',
+        }),
+      })
+    );
+    assert.equal(bare.status, 200);
+    assert.equal(seen[0].make_instrumental, false);
+    assert.equal(seen[0].lyrics, undefined);
+    assert.equal('gender' in seen[0], false);
+
+    const withLyrics = await POST(
+      new NextRequest('https://configured.example/api/generations/musicgpt', {
+        method: 'POST',
+        headers: { authorization: 'Bearer good', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          prompt: 'a night drive',
+          lyrics: '  sing this line  ',
+          artistContext: dna,
+        }),
+      })
+    );
+    assert.equal(withLyrics.status, 200);
+    assert.equal(seen[1].make_instrumental, false);
+    assert.equal(seen[1].lyrics, 'sing this line');
+    assert.equal('gender' in seen[1], false);
+
+    const form = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
+    assert.equal(form.includes('SongCustomizePanel'), false);
+    assert.equal(form.includes('Make it yours'), false);
+    assert.equal(form.includes('createOptions'), false);
+    assert.match(form, /Optional\. Leave blank and the artist writes the lyrics\./);
+    assert.equal(form.includes('Add lyrics'), false);
+    assert.match(form, /placeholder="Midnight Dreams"/);
+    assert.match(form, /placeholder="Vibe and story of the song"/);
+    assert.match(form, /rows=\{3\}/);
+    assert.match(form, /rows=\{4\}/);
+    assert.match(form, /space-y-5/);
+    assert.equal(form.includes('Cancel'), false);
+    assert.match(form, /Sparkles/);
+    assert.match(form, /text-logo/);
+    assert.match(form, /w-full/);
+    assert.match(form, /lyrics: customLyrics/);
+    assert.equal(form.includes('createOptions'), false);
   });
 
   it('saves createOptions and records which options were used', async () => {

@@ -79,7 +79,7 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
           >
             <p className="text-base font-semibold text-foreground">New artist</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Name, an optional face, and the first song.
+              Name and an optional face.
             </p>
           </button>
         </div>

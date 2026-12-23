@@ -1,21 +1,9 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Sparkles } from 'lucide-react';
 import { PhotoFrameEditor, type PhotoFrameEditorHandle } from '@/components/artists/PhotoFrameEditor';
-import {
-  SongCreatePreview,
-  SongCustomizePanel,
-  type LyricsDraftRequest,
-} from '@/components/create/SongCustomizePanel';
-import { useSongCustomize } from '@/components/create/useSongCustomize';
-import { VocalStyleFields, type VocalStyleValue } from '@/components/create/VocalStyleFields';
-import { NEW_ARTIST_TEMPO, type SongCustomizeValue } from '@/lib/create/songOptions';
 import { getInitials } from '@/lib/utils/avatar';
-import {
-  CREATE_MOODS,
-  SONG_PROMPT_MAX,
-  SONG_PROMPT_PLACEHOLDER,
-} from '@/lib/create/oneFlow';
 
 const fieldClass =
   'w-full rounded-[12px] border border-white/10 bg-[#14141C] px-4 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]';
@@ -24,11 +12,6 @@ export function CreateFlowView({
   name,
   onNameChange,
   nameError,
-  prompt,
-  onPromptChange,
-  promptError,
-  activeMood,
-  onMood,
   lookPrompt,
   onLookPromptChange,
   faceUrl,
@@ -40,7 +23,6 @@ export function CreateFlowView({
   generating,
   uploading,
   looks,
-  onPickLook,
   onSkip,
   faceError,
   coin,
@@ -50,19 +32,10 @@ export function CreateFlowView({
   submitting,
   onSubmit,
   fileInputRef,
-  onCustomizeChange,
-  requestDraft,
-  vocalStyle,
-  onVocalStyleChange,
 }: {
   name: string;
   onNameChange: (value: string) => void;
   nameError: string | null;
-  prompt: string;
-  onPromptChange: (value: string) => void;
-  promptError: string | null;
-  activeMood: string | null;
-  onMood: (id: string, prompt: string) => void;
   lookPrompt: string;
   onLookPromptChange: (value: string) => void;
   faceUrl: string | null;
@@ -74,7 +47,6 @@ export function CreateFlowView({
   generating: boolean;
   uploading: boolean;
   looks: string[];
-  onPickLook: (url: string) => void;
   onSkip: () => void;
   faceError: string | null;
   coin: ReactNode;
@@ -84,58 +56,52 @@ export function CreateFlowView({
   submitting: boolean;
   onSubmit: () => void;
   fileInputRef: RefObject<HTMLInputElement>;
-  onCustomizeChange?: (value: SongCustomizeValue) => void;
-  requestDraft?: LyricsDraftRequest;
-  vocalStyle?: VocalStyleValue;
-  onVocalStyleChange?: (value: VocalStyleValue) => void;
 }) {
   const frameRef = useRef<PhotoFrameEditorHandle>(null);
-  const customize = useSongCustomize({
-    name,
-    tempoMin: NEW_ARTIST_TEMPO.min,
-    tempoMax: NEW_ARTIST_TEMPO.max,
-    moods: [],
-  });
-  useEffect(() => {
-    onCustomizeChange?.(customize.value);
-  }, [customize.value, onCustomizeChange]);
   const trimmedName = name.trim();
   const initials = trimmedName ? getInitials(trimmedName) : '';
+  const [aiOpen, setAiOpen] = useState(generating || looks.length > 0);
+  useEffect(() => {
+    if (framingSrc) setAiOpen(false);
+  }, [framingSrc]);
+  useEffect(() => {
+    if (generating || looks.length > 0) setAiOpen(true);
+  }, [generating, looks.length]);
   return (
     <form
       data-create-flow
-      className="mx-auto w-full max-w-3xl px-4 pb-8 pt-8 md:max-w-5xl"
+      className="mx-auto w-full max-w-[680px] px-4 pb-8 pt-8 sm:px-6"
       onSubmit={event => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8]">
+      <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[36px]">
         Create artist
       </h1>
-      <p className="mt-2 text-sm text-[#8B8896]">Name and a first song. A face is optional.</p>
+      <p className="mt-2 text-sm leading-5 text-[#8B8896]">Name your artist. A face is optional.</p>
 
-      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-12">
-        <div>
+      <div className="mt-8 flex flex-col items-center">
+        <div className="relative h-[128px] w-[128px] sm:h-[144px] sm:w-[144px]">
           <div
-            className={`mx-auto flex h-[160px] w-[160px] items-center justify-center overflow-hidden rounded-full md:mx-0 ${
-              uploading ? 'opacity-40' : ''
+            className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full ${
+              uploading || generating ? 'opacity-40' : ''
             }`}
             style={{ background: '#14141C' }}
             data-face-disc
-            data-face-busy={uploading ? 'true' : undefined}
+            data-face-busy={uploading || generating ? 'true' : undefined}
           >
             {faceUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={faceUrl} alt="" className="h-full w-full object-cover" />
             ) : initials ? (
-              <span className="text-[40px] font-semibold text-[#E8E6F2]" data-face-initials>
+              <span className="text-[32px] font-semibold text-[#E8E6F2]" data-face-initials>
                 {initials}
               </span>
             ) : (
               <svg
                 viewBox="0 0 24 24"
-                className="h-10 w-10"
+                className="h-9 w-9"
                 aria-hidden
                 data-face-placeholder
               >
@@ -148,42 +114,77 @@ export function CreateFlowView({
               </svg>
             )}
           </div>
-
-          <div className="mt-4">
-            <VocalStyleFields
-              value={vocalStyle ?? { description: '', gender: null, register: null, delivery: null }}
-              onChange={value => onVocalStyleChange?.(value)}
-              disabled={submitting}
-            />
-          </div>
-
-          <label className="mt-4 block text-xs text-[#8B8896]" htmlFor="look-prompt">
-            Look prompt, optional
-          </label>
-          <input
-            id="look-prompt"
-            type="text"
-            maxLength={200}
-            value={lookPrompt}
-            onChange={event => onLookPromptChange(event.target.value)}
-            placeholder="Silver hair, neon jacket"
-            className={`${fieldClass} mt-1 h-12`}
-          />
-
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          {faceUrl ? (
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="h-12 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
+              aria-label="Remove photo"
+              disabled={uploading || generating || submitting}
+              onClick={onSkip}
+              className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#14141C] text-[#F5F4F8] disabled:opacity-40"
             >
-              Upload photo
+              <span aria-hidden className="text-[15px] leading-none">
+                ×
+              </span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="artist-name" className="mb-1.5 block text-sm font-medium text-[#F5F4F8]">
+              Name
+            </label>
+            <input
+              id="artist-name"
+              type="text"
+              value={name}
+              maxLength={32}
+              autoComplete="off"
+              onChange={event => onNameChange(event.target.value)}
+              placeholder="Jimmy"
+              aria-invalid={nameError ? true : undefined}
+              className={`${fieldClass} h-12`}
+            />
+            {nameError ? (
+              <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
+                {nameError}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#14141C] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAiOpen(false);
+                fileInputRef.current?.click();
+              }}
+              className={`flex h-11 items-center justify-center gap-2 rounded-[10px] text-sm font-semibold ${
+                aiOpen ? 'text-[#8B8896]' : 'bg-[#E8E6F2] text-[#0A0A10]'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden fill="none">
+                <path
+                  d="M4.5 8.5h2.2l1.1-2h8.4l1.1 2H19.5A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-8A1.5 1.5 0 0 1 4.5 8.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="14" r="3.1" stroke="currentColor" strokeWidth="1.7" />
+                <path d="M18.2 3.2v4.2M16.1 5.3h4.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
+              Upload Photo
             </button>
             <button
               type="button"
-              onClick={onGenerate}
-              className="h-12 rounded-[12px] border border-[#E8E6F2] bg-transparent text-sm font-semibold text-[#E8E6F2]"
+              aria-expanded={aiOpen}
+              onClick={() => setAiOpen(open => !open)}
+              className={`h-11 rounded-[10px] text-sm font-semibold ${
+                aiOpen ? 'bg-[#E8E6F2] text-[#0A0A10]' : 'text-[#8B8896]'
+              }`}
             >
-              {generating ? 'Generating…' : 'Generate'}
+              AI Photo
             </button>
           </div>
           <input
@@ -199,8 +200,8 @@ export function CreateFlowView({
           />
 
           {framingSrc ? (
-            <div className="mt-4">
-              <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={280} disabled={uploading} />
+            <div>
+              <PhotoFrameEditor ref={frameRef} src={framingSrc} circular viewportPx={240} disabled={uploading} />
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -227,128 +228,36 @@ export function CreateFlowView({
             </div>
           ) : null}
 
-          {generating || looks.length > 0 ? (
-            <div
-              className={`mt-4 grid gap-3 ${
-                generating || looks.length === 1 ? 'max-w-[220px] grid-cols-1' : 'grid-cols-2'
-              }`}
-              data-look-grid
-            >
-              {generating
-                ? (
-                    <div
-                      data-look-skeleton
-                      className="aspect-square rounded-[12px] bg-[#1C1C28] motion-safe:animate-pulse"
-                    />
-                  )
-                : looks.map((url, index) => {
-                    const selected = faceUrl === url;
-                    return (
-                      <button
-                        key={url}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={`Select look ${index + 1}`}
-                        onClick={() => onPickLook(url)}
-                        className={`aspect-square overflow-hidden rounded-[12px] ring-2 ${
-                          selected ? 'ring-[#E8E6F2]' : 'ring-transparent'
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="h-full w-full object-cover" />
-                      </button>
-                    );
-                  })}
+          {aiOpen ? (
+            <div>
+              <label className="block text-xs text-[#8B8896]" htmlFor="look-prompt">
+                Artist look and feel
+              </label>
+              <input
+                id="look-prompt"
+                type="text"
+                maxLength={200}
+                value={lookPrompt}
+                onChange={event => onLookPromptChange(event.target.value)}
+                placeholder="Silver hair, neon jacket"
+                className={`${fieldClass} mt-1 h-12`}
+              />
+              <button
+                type="button"
+                onClick={onGenerate}
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
+              >
+                <Sparkles className="h-[18px] w-[18px] text-logo" aria-hidden />
+                {generating ? 'Generating…' : 'Generate AI photo'}
+              </button>
             </div>
           ) : null}
 
-          {faceUrl ? (
-            <button type="button" onClick={onSkip} className="mt-3 text-sm text-[#8B8896]">
-              Use initials
-            </button>
-          ) : null}
           {faceError ? (
-            <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
+            <p role="alert" className="text-sm text-[#FF4D6A]">
               {faceError}
             </p>
           ) : null}
-        </div>
-
-        <div className="space-y-6">
-          <div>
-            <label htmlFor="artist-name" className="mb-2 block text-sm font-medium text-[#F5F4F8]">
-              Name
-            </label>
-            <input
-              id="artist-name"
-              type="text"
-              value={name}
-              maxLength={32}
-              autoComplete="off"
-              onChange={event => onNameChange(event.target.value)}
-              placeholder="Jimmy"
-              aria-invalid={nameError ? true : undefined}
-              className={`${fieldClass} h-12`}
-            />
-            {nameError ? (
-              <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
-                {nameError}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor="first-song" className="mb-2 block text-sm font-medium text-[#F5F4F8]">
-              First song
-            </label>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {CREATE_MOODS.map(mood => {
-                const selected = activeMood === mood.id;
-                return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onMood(mood.id, mood.prompt)}
-                    className={`min-h-11 rounded-[12px] border px-3 py-2 text-sm ${
-                      selected
-                        ? 'border-[#E8E6F2] bg-[#E8E6F2] text-[#0A0A10]'
-                        : 'border-white/15 bg-transparent text-[#F5F4F8]'
-                    }`}
-                  >
-                    {mood.label}
-                  </button>
-                );
-              })}
-            </div>
-            <textarea
-              id="first-song"
-              rows={3}
-              maxLength={SONG_PROMPT_MAX}
-              value={prompt}
-              onChange={event => onPromptChange(event.target.value)}
-              placeholder={SONG_PROMPT_PLACEHOLDER}
-              aria-invalid={promptError ? true : undefined}
-              className={`${fieldClass} min-h-[4.5rem] py-3`}
-            />
-            {promptError ? (
-              <p role="alert" className="mt-2 text-sm text-[#FF4D6A]">
-                {promptError}
-              </p>
-            ) : null}
-            <div className="mt-4">
-              <SongCustomizePanel
-                artistName={trimmedName}
-                defaults={customize.defaults}
-                value={customize.value}
-                onChange={customize.setValue}
-                prompt={prompt}
-                requestDraft={requestDraft}
-                disabled={submitting}
-                voiceDisplay={null}
-              />
-            </div>
-          </div>
 
           <div>
             {coin}
@@ -358,16 +267,9 @@ export function CreateFlowView({
               </p>
             ) : null}
           </div>
-        </div>
       </div>
 
-      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-8 border-t border-[#2A2A38] bg-[#0A0A10]/95 p-4 md:bottom-0">
-        <SongCreatePreview
-          artistName={trimmedName}
-          defaults={customize.defaults}
-          value={customize.value}
-          onReset={customize.reset}
-        />
+      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-6 border-t border-[#2A2A38] bg-[#0A0A10]/95 px-4 py-3 sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
         {submitError ? (
           <p role="alert" className="mb-3 text-sm text-[#FF4D6A]">
             {submitError}
@@ -377,9 +279,14 @@ export function CreateFlowView({
           type="submit"
           disabled={!canSubmit || submitting}
           aria-busy={submitting}
-          className="h-[52px] w-full rounded-[12px] bg-[#E8E6F2] text-base font-semibold text-[#0A0A10] disabled:opacity-40"
+          className="group flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] px-6 text-base font-semibold text-[#0A0A10] disabled:cursor-not-allowed"
         >
-          {submitting ? 'Creating…' : 'Create artist'}
+          <Sparkles className="h-[18px] w-[18px] shrink-0 text-logo" aria-hidden />
+          {submitting ? (
+            <span className="opacity-70">Creating…</span>
+          ) : (
+            <span className="group-disabled:opacity-70">Generate artist</span>
+          )}
         </button>
       </div>
     </form>

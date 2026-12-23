@@ -1,5 +1,5 @@
 /**
- * One-screen create: name, optional face, and the first song prompt.
+ * One-screen create: name and an optional face.
  * The draft lives in localStorage so a failed submit or a sign-in round-trip
  * keeps every field.
  */
@@ -123,6 +123,15 @@ export function clearCreateDraft(): void {
   }
 }
 
+export const LOOK_PROMPT_LABEL = 'Artist look and feel';
+export const GENERATE_LOOK_ERROR = 'Enter an artist look and feel before generating a photo.';
+export const GENERATE_NAME_ERROR = 'Enter a name before generating a face.';
+
+/** True when Generate AI photo has no look-and-feel text. */
+export function lookPromptMissing(lookPrompt: string): boolean {
+  return lookPrompt.trim().length === 0;
+}
+
 /** Null when the trimmed name can be submitted. */
 export function artistNameIssue(name: string): 'empty' | 'length' | 'charset' | null {
   const trimmed = name.trim();
@@ -180,6 +189,6 @@ export function submittedFace(input: {
   return 'none';
 }
 
-export function canSubmitCreate(name: string, prompt: string): boolean {
-  return artistNameIssue(name) === null && prompt.trim().length > 0 && prompt.trim().length <= SONG_PROMPT_MAX;
+export function canSubmitCreate(name: string): boolean {
+  return artistNameIssue(name) === null;
 }
