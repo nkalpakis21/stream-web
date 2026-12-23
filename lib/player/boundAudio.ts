@@ -12,6 +12,11 @@ export function bindPlayerAudio(audio: HTMLAudioElement | null): void {
   boundAudio = audio;
 }
 
+/** The song-page scrubber reads duration from the same element the listen player owns. */
+export function playerAudioElement(): HTMLAudioElement | null {
+  return boundAudio;
+}
+
 /** The provider registers this so a preview can stop the mini-player in the same click. */
 export function bindPlayerPause(pause: (() => void) | null): void {
   boundPause = pause;
