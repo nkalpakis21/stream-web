@@ -69,6 +69,9 @@ describe('one-flow create helpers', () => {
     assert.equal(view.includes('Vocal style'), false);
     assert.equal(view.includes('SongCustomizePanel'), false);
     assert.equal(view.includes('SongCreatePreview'), false);
+    const coinCss = readFileSync(new URL('../components/artists/launch-coin.css', import.meta.url), 'utf8');
+    assert.match(coinCss, /\.create-coin-title[\s\S]*gap:\s*8px/);
+    assert.match(source, /variant="create"/);
   });
 
   it('records generate while a look is still running, and none for a skip', () => {
@@ -231,8 +234,8 @@ describe('create screen', () => {
     assert.match(html, /disabled/);
     assert.match(html, /That name is taken/);
     assert.match(html, /Launch a coin \(optional\)/);
-    assert.match(html, /max-w-\[560px\]/);
-    assert.match(html, /h-\[112px\]/);
+    assert.match(html, /max-w-\[680px\]/);
+    assert.match(html, /h-\[128px\]/);
     assert.doesNotMatch(html, /md:grid-cols-\[220px_minmax\(0,1fr\)\]/);
     assert.doesNotMatch(html, /#C8F542/);
     assert.doesNotMatch(html, /lime/);
@@ -269,6 +272,7 @@ describe('create screen', () => {
     assert.match(empty, /Artist look and feel/);
     assert.doesNotMatch(empty, /Look prompt, optional/);
     const source = readFileSync(new URL('../components/create/OneFlowCreate.tsx', import.meta.url), 'utf8');
+    assert.match(source, /variant="create"/);
     assert.match(source, /lookPromptMissing\(draft\.lookPrompt\)/);
     assert.match(source, /GENERATE_LOOK_ERROR/);
     const generateAt = source.indexOf('const onGenerate');

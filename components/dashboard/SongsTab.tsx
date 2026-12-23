@@ -32,13 +32,16 @@ export function SongsTab({
   );
 
   return (
-    <div className={showForm ? 'mx-auto w-full max-w-[560px]' : 'space-y-8'}>
+    <div className={showForm ? 'mx-auto w-full max-w-[680px] px-0 sm:px-2' : 'space-y-8'}>
       {showForm ? (
-        <div className="mb-5">
+        <div className="mb-6">
           <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
-          <h2 className="mt-1 font-playfair text-[28px] font-semibold tracking-tight text-[#F5F4F8]">
+          <h2 className="mt-1 font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[36px]">
             New song
           </h2>
+          <p className="mt-2 text-sm leading-5 text-[#8B8896]">
+            Pick an artist, add a title and a prompt. Lyrics are optional.
+          </p>
         </div>
       ) : (
         <div>

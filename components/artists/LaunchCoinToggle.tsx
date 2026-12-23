@@ -3,6 +3,8 @@
 import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletConnectControl } from '@/components/wallet/WalletConnectControl';
 import { WALLET_COPY } from '@/lib/wallet/copy';
+import '@/components/artists/owner-panel.css';
+import '@/components/artists/launch-coin.css';
 import { useWalletLiveStatus } from '@/lib/wallet/liveStatus';
 import {
   defaultTickerFromName,
@@ -21,8 +23,8 @@ interface LaunchCoinToggleProps {
   ticker: string;
   onTickerChange: (ticker: string) => void;
   lookUrl: string | null;
-  /** `flat` is the owner-panel row. Create-artist keeps the boxed default. */
-  variant?: 'boxed' | 'flat';
+  /** `flat` is the owner-panel row. `create` is the boxed create-artist switch. */
+  variant?: 'boxed' | 'flat' | 'create';
 }
 
 /**
@@ -60,7 +62,7 @@ export function LaunchCoinToggle({
   };
 
   const fields = (
-        <div className={variant === 'flat' ? 'owner-flat-extra space-y-4' : 'pl-7 space-y-4'}>
+        <div className={variant === 'flat' ? 'owner-flat-extra space-y-4' : variant === 'create' ? 'space-y-4' : 'pl-7 space-y-4'}>
           <p className="text-xs text-muted-foreground">
             Stay here to launch. No first buy. Fans get a Buy link out.
           </p>
@@ -132,6 +134,37 @@ export function LaunchCoinToggle({
           )}
         </div>
   );
+
+  if (variant === 'create') {
+    return (
+      <div className="create-coin">
+        <div className="create-coin-row">
+          <div className="create-coin-copy">
+            <p className="create-coin-title">
+              Launch a coin
+              <span className="create-coin-optional">Optional</span>
+            </p>
+            <p className="create-coin-sub">
+              Off by default. Artists work with no token — turn on only if you want one.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="launchCoin"
+            role="switch"
+            aria-checked={checked}
+            disabled={disabled}
+            onClick={() => handleToggle(!checked)}
+            className="create-coin-switch"
+          >
+            <span className="create-coin-knob" />
+            <span className="sr-only">Launch a coin</span>
+          </button>
+        </div>
+        {checked ? <div className="create-coin-fields">{fields}</div> : null}
+      </div>
+    );
+  }
 
   if (variant === 'flat') {
     return (

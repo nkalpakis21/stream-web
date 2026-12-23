@@ -1,0 +1,86 @@
+/* Create-artist coin row. Matches the iOS boxed switch, with a gap before Optional. */
+.create-coin {
+  border: 1px solid var(--line, #2a2a38);
+  border-radius: 12px;
+  background: var(--surface, #14141c);
+  padding: 16px;
+}
+
+.create-coin-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.create-coin-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.create-coin-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink, #f5f4f8);
+}
+
+.create-coin-optional {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mute, #8b8896);
+}
+
+.create-coin-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute, #8b8896);
+}
+
+.create-coin-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--line, #2a2a38);
+  border-radius: 13px;
+  background: var(--surface-2, #1c1c28);
+  cursor: pointer;
+}
+
+.create-coin-switch[aria-checked='true'] {
+  background: var(--accent, #e8e6f2);
+  border-color: var(--accent, #e8e6f2);
+}
+
+.create-coin-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ink, #f5f4f8);
+  transition: transform 0.15s ease;
+}
+
+.create-coin-switch[aria-checked='true'] .create-coin-knob {
+  transform: translateX(18px);
+  background: var(--accent-ink, #0a0a10);
+}
+
+.create-coin-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.create-coin-fields {
+  margin-top: 16px;
+}
