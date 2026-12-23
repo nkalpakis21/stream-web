@@ -15,6 +15,7 @@
 
 .listen-player-inner {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -24,9 +25,10 @@
 
   .listen-player-edge {
   position: absolute;
-  top: -20px;
+  top: -22px;
   left: 0;
   right: 0;
+  z-index: 3;
   height: 44px;
   padding: 0;
   border: 0;
@@ -38,7 +40,7 @@
 .listen-player-edge::before {
   content: '';
   position: absolute;
-  top: 20px;
+  top: 22px;
   left: 0;
   right: 0;
   height: 2px;
@@ -51,7 +53,7 @@
 
 .listen-player-edge-fill {
   position: absolute;
-  top: 20px;
+  top: 22px;
   left: 0;
   display: block;
   height: 2px;

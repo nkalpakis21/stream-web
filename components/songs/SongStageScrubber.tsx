@@ -30,6 +30,8 @@ export function SongStageScrubber({
   const { nowPlaying } = useSongPlayer();
   const playingThis = nowPlaying?.songId === songId;
   const scrubbing = useRef(false);
+  const gesture = useRef<'idle' | 'pending' | 'scrub' | 'scroll'>('idle');
+  const start = useRef({ x: 0, y: 0 });
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(
     durationSeconds != null && durationSeconds > 0 ? durationSeconds : 0
@@ -85,16 +87,38 @@ export function SongStageScrubber({
         aria-label="Song progress"
         onPointerDown={event => {
           if (!enabled) return;
-          scrubbing.current = true;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          preview(event.currentTarget, event.clientX);
+          gesture.current = 'pending';
+          start.current = { x: event.clientX, y: event.clientY };
         }}
         onPointerMove={event => {
-          if (!scrubbing.current) return;
+          if (gesture.current === 'idle' || gesture.current === 'scroll') return;
+          const dx = event.clientX - start.current.x;
+          const dy = event.clientY - start.current.y;
+          if (gesture.current === 'pending') {
+            if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+              gesture.current = 'scroll';
+              return;
+            }
+            if (Math.abs(dx) < 6) return;
+            gesture.current = 'scrub';
+            scrubbing.current = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
           preview(event.currentTarget, event.clientX);
         }}
-        onPointerUp={event => finish(event.currentTarget, event.clientX)}
+        onPointerUp={event => {
+          const tap = gesture.current === 'pending';
+          const dragged = gesture.current === 'scrub';
+          gesture.current = 'idle';
+          if (!tap && !dragged) {
+            scrubbing.current = false;
+            return;
+          }
+          scrubbing.current = true;
+          finish(event.currentTarget, event.clientX);
+        }}
         onPointerCancel={() => {
+          gesture.current = 'idle';
           scrubbing.current = false;
         }}
       >

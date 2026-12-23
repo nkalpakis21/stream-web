@@ -224,7 +224,7 @@ html.listen [data-entity='artist'] {
   border: 0;
   background: transparent;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .song-stage-scrub-hit:disabled {
