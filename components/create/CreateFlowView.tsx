@@ -70,19 +70,19 @@ export function CreateFlowView({
   return (
     <form
       data-create-flow
-      className="mx-auto w-full max-w-[560px] px-4 pb-6 pt-6"
+      className="mx-auto w-full max-w-[680px] px-4 pb-8 pt-8 sm:px-6"
       onSubmit={event => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <h1 className="font-playfair text-[28px] font-semibold tracking-tight text-[#F5F4F8]">
+      <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[36px]">
         Create artist
       </h1>
-      <p className="mt-1.5 text-sm text-[#8B8896]">Name your artist. A face is optional.</p>
+      <p className="mt-2 text-sm leading-5 text-[#8B8896]">Name your artist. A face is optional.</p>
 
-      <div className="mt-5 flex flex-col items-center">
-        <div className="relative h-[112px] w-[112px]">
+      <div className="mt-8 flex flex-col items-center">
+        <div className="relative h-[128px] w-[128px] sm:h-[144px] sm:w-[144px]">
           <div
             className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full ${
               uploading || generating ? 'opacity-40' : ''
@@ -269,7 +269,7 @@ export function CreateFlowView({
           </div>
       </div>
 
-      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-5 border-t border-[#2A2A38] bg-[#0A0A10]/95 px-4 py-3 md:bottom-0">
+      <div className="sticky bottom-[calc(var(--tab-h,56px)+env(safe-area-inset-bottom,0px))] z-30 -mx-4 mt-6 border-t border-[#2A2A38] bg-[#0A0A10]/95 px-4 py-3 sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
         {submitError ? (
           <p role="alert" className="mb-3 text-sm text-[#FF4D6A]">
             {submitError}

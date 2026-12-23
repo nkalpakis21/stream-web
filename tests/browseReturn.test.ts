@@ -58,6 +58,6 @@ describe('browse return after song create', () => {
     const songsTab = readFileSync('components/dashboard/SongsTab.tsx', 'utf8');
     assert.match(songsTab, /Studio/);
     assert.match(songsTab, /New song/);
-    assert.match(songsTab, /max-w-\[560px\]/);
+    assert.match(songsTab, /max-w-\[680px\]/);
   });
 });

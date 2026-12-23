@@ -327,7 +327,7 @@ export function CreativeSongForm({
   return (
     <div>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <p className="mb-1.5 block text-sm font-medium text-foreground">Artist</p>
             <ArtistPickList
@@ -400,7 +400,7 @@ export function CreativeSongForm({
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
-                Lyrics
+                Lyrics <span className="font-normal text-[#8B8896]">Optional</span>
               </label>
               <span className="text-xs font-medium text-muted-foreground">
                 {lyrics.length} / {SONG_LYRICS_MAX}

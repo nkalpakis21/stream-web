@@ -491,7 +491,7 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
       faceError={faceError}
       coin={
         <LaunchCoinToggle
-          variant="flat"
+          variant="create"
           checked={draft.launchCoin}
           onChange={value => patch({ launchCoin: value })}
           artistName={draft.name}
