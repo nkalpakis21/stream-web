@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import '@/components/liveChat/live-chat.css';
 
@@ -82,13 +83,15 @@ export function PinnedWeek() {
                 className="pin-cover"
                 style={song.coverUrl ? { backgroundImage: `url("${song.coverUrl}")` } : undefined}
               />
-              <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingRight: 12 }}>
+              <div className="pin-copy">
                 <div className="pin-kicker">Top this week</div>
                 <div className="pin-title" data-entity="track">{song.title}</div>
-                <div className="pin-artist" data-entity="artist">{song.artistName}</div>
-                <button type="button" className="pin-play" onClick={() => onPlay(song)} aria-label={playing ? `Pause ${song.title}` : `Play ${song.title}`}>
-                  {playing ? 'Pause' : 'Play'}
-                </button>
+                <div className="pin-meta">
+                  <div className="pin-artist" data-entity="artist">{song.artistName}</div>
+                  <button type="button" className="pin-play" onClick={() => onPlay(song)} aria-label={playing ? `Pause ${song.title}` : `Play ${song.title}`}>
+                    {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" className="pin-play-icon" />}
+                  </button>
+                </div>
               </div>
               {songs.length > 1 ? <div className="pin-count">{index + 1} / {songs.length}</div> : null}
             </article>
