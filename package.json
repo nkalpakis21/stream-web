@@ -64,5 +64,21 @@
     "tailwindcss": "^3.3.6",
     "tsx": "^4.21.0",
     "typescript": "^5.3.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@stellar/stellar-sdk",
+      "bigint-buffer",
+      "blake-hash",
+      "bufferutil",
+      "esbuild",
+      "ffmpeg-static",
+      "protobufjs",
+      "re2",
+      "tiny-secp256k1",
+      "unrs-resolver",
+      "usb",
+      "utf-8-validate"
+    ]
   }
 }
