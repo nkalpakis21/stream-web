@@ -102,11 +102,13 @@ export function PodcastsTab() {
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={() => setCreating(true)}>
-          {NEW_EPISODE_CTA}
-        </button>
-      </div>
+      {creating ? null : (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={() => setCreating(true)}>
+            {NEW_EPISODE_CTA}
+          </button>
+        </div>
+      )}
 
       {creating ? (
         <form
@@ -144,18 +146,44 @@ export function PodcastsTab() {
             }
           }}
         >
-          <label>
-            Series
-            <select className="pod-select" value={seriesId} onChange={e => setSeriesId(e.target.value)}>
-              <option value="">Create a new series</option>
-              {series.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!seriesId ? (
+          <div className="pod-form-head">
+            <h2 className="pod-form-title">{NEW_EPISODE_CTA}</h2>
+            <button
+              type="button"
+              className="pod-form-cancel"
+              onClick={() => {
+                setCreating(false);
+                setError(null);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          {series.length > 0 ? (
+            <label>
+              Series
+              <select className="pod-select" value={seriesId} onChange={e => setSeriesId(e.target.value)}>
+                <option value="">Create a new series</option>
+                {series.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>
+              Series
+              <input
+                className="pod-input"
+                placeholder="Series title"
+                value={newSeriesTitle}
+                onChange={e => setNewSeriesTitle(e.target.value)}
+                required
+              />
+            </label>
+          )}
+          {series.length > 0 && !seriesId ? (
             <input
               className="pod-input"
               placeholder="Series title"

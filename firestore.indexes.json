@@ -281,6 +281,14 @@
       "collectionGroup": "podcastEpisodes",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "createdBy", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "podcastEpisodes",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "seriesId", "order": "ASCENDING" },
         { "fieldPath": "createdBy", "order": "ASCENDING" }
       ]

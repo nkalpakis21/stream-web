@@ -10,14 +10,14 @@ export type PodcastVoice = {
 };
 
 export const PODCAST_VOICES: readonly PodcastVoice[] = [
-  { id: 'Kore', label: 'Kore', blurb: 'Firm' },
-  { id: 'Puck', label: 'Puck', blurb: 'Upbeat' },
-  { id: 'Charon', label: 'Charon', blurb: 'Informative' },
-  { id: 'Fenrir', label: 'Fenrir', blurb: 'Excitable' },
-  { id: 'Leda', label: 'Leda', blurb: 'Youthful' },
-  { id: 'Orus', label: 'Orus', blurb: 'Warm' },
-  { id: 'Zephyr', label: 'Zephyr', blurb: 'Bright' },
-  { id: 'Aoede', label: 'Aoede', blurb: 'Breezy' },
+  { id: 'Kore', label: 'Steady', blurb: 'Female' },
+  { id: 'Puck', label: 'Upbeat', blurb: 'Male' },
+  { id: 'Charon', label: 'Deep', blurb: 'Male' },
+  { id: 'Fenrir', label: 'Energetic', blurb: 'Male' },
+  { id: 'Leda', label: 'Youthful', blurb: 'Female' },
+  { id: 'Orus', label: 'Warm', blurb: 'Male' },
+  { id: 'Zephyr', label: 'Bright', blurb: 'Female' },
+  { id: 'Aoede', label: 'Relaxed', blurb: 'Female' },
 ] as const;
 
 export const PODCAST_VOICE_IDS = PODCAST_VOICES.map(voice => voice.id);

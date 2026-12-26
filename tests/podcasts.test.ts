@@ -9,9 +9,15 @@ import {
   nextPlaybackRate,
 } from '../lib/podcasts/model';
 import { podcastsEnabled, podcastsFallbackOn } from '../lib/podcasts/flags';
-import { cleanVoiceIds, defaultVoiceIds } from '../lib/podcasts/voices';
+import { PODCAST_VOICES, cleanVoiceIds, defaultVoiceIds } from '../lib/podcasts/voices';
 import { parseGeneratedScript } from '../lib/server/podcastScript';
-import { ensureWav } from '../lib/server/podcastAudio';
+import {
+  encodePcmToMp3,
+  ensureWav,
+  isMp3FrameSync,
+  pcmDurationSec,
+  processPodcastAudio,
+} from '../lib/server/podcastAudio';
 import {
   GENERATE_FAILED,
   PLAY_EPISODE_FAILED,
@@ -29,6 +35,23 @@ describe('podcasts v1 model', () => {
     assert.deepEqual(cleanVoiceIds('solo', ['Kore']), ['Kore']);
     assert.equal(cleanVoiceIds('conversation', ['Kore', 'Kore']), null);
     assert.deepEqual(defaultVoiceIds('conversation'), ['Kore', 'Puck']);
+    assert.deepEqual(
+      PODCAST_VOICES.map(voice => voice.id),
+      ['Kore', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr', 'Aoede']
+    );
+    assert.deepEqual(
+      PODCAST_VOICES.map(voice => `${voice.label} · ${voice.blurb}`),
+      [
+        'Steady · Female',
+        'Upbeat · Male',
+        'Deep · Male',
+        'Energetic · Male',
+        'Youthful · Female',
+        'Warm · Male',
+        'Bright · Female',
+        'Relaxed · Female',
+      ]
+    );
   });
 
   it('cycles playback rate and formats duration', () => {
@@ -65,6 +88,34 @@ describe('podcasts v1 model', () => {
     assert.equal(script.turns.length, 2);
     const wav = ensureWav(Buffer.alloc(16), 'audio/L16;rate=24000');
     assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
+  });
+
+  it('encodes 24kHz mono PCM to playable MP3 and reports duration', async () => {
+    const sampleRate = 24000;
+    const seconds = 1.2;
+    const samples = new Int16Array(Math.round(sampleRate * seconds));
+    for (let i = 0; i < samples.length; i++) {
+      samples[i] = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 12000);
+    }
+    const pcm = Buffer.alloc(samples.length * 2);
+    for (let i = 0; i < samples.length; i++) pcm.writeInt16LE(samples[i], i * 2);
+
+    const mp3 = await encodePcmToMp3(samples, sampleRate);
+    assert.equal(mp3.length > 0, true);
+    assert.equal(isMp3FrameSync(mp3), true);
+    assert.equal(pcmDurationSec(samples.length, sampleRate), seconds);
+
+    const processed = await processPodcastAudio(pcm, 'audio/L16;rate=24000');
+    assert.equal(processed.mp3.length > 0, true);
+    assert.equal(isMp3FrameSync(processed.mp3), true);
+    assert.equal(processed.durationSec, 1);
+
+    const wavProcessed = await processPodcastAudio(
+      ensureWav(pcm, 'audio/L16;rate=24000'),
+      'audio/wav'
+    );
+    assert.equal(isMp3FrameSync(wavProcessed.mp3), true);
+    assert.equal(wavProcessed.durationSec, 1);
   });
 
   it('never uses manager in customer copy', () => {
