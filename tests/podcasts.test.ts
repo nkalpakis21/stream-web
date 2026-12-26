@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import {
   autoEpisodeTitle,
   cleanHostNames,
@@ -10,7 +10,8 @@ import {
 } from '../lib/podcasts/model';
 import { podcastsEnabled, podcastsFallbackOn } from '../lib/podcasts/flags';
 import { PODCAST_VOICES, cleanVoiceIds, defaultVoiceIds } from '../lib/podcasts/voices';
-import { parseGeneratedScript } from '../lib/server/podcastScript';
+import { generatePodcastScript, parseGeneratedScript } from '../lib/server/podcastScript';
+import { generateGeminiText } from '../lib/server/gemini';
 import {
   encodePcmToMp3,
   ensureWav,
@@ -122,5 +123,204 @@ describe('podcasts v1 model', () => {
     for (const line of [GENERATE_FAILED, PLAY_EPISODE_FAILED, STUDIO_PODCASTS_EMPTY_BODY]) {
       assert.equal(/manager/i.test(line), false);
     }
+  });
+
+  it('parses script JSON wrapped in prose or markdown fences', () => {
+    const payload = {
+      title: 'Night trains',
+      turns: [
+        { speaker: 'Ada', text: 'Welcome back.' },
+        { speaker: 'Bea', text: 'Glad to be here.' },
+      ],
+    };
+    const fenced = parseGeneratedScript(
+      '```json\n' + JSON.stringify(payload) + '\n```',
+      ['Ada', 'Bea'],
+      'conversation'
+    );
+    assert.equal(fenced.title, 'Night trains');
+    assert.equal(fenced.turns.length, 2);
+
+    const prose = parseGeneratedScript(
+      `Here is the episode script:\n${JSON.stringify(payload)}\nThanks.`,
+      ['Ada', 'Bea'],
+      'conversation'
+    );
+    assert.equal(prose.title, 'Night trains');
+    assert.equal(prose.turns[0]?.text, 'Welcome back.');
+  });
+});
+
+type GeminiRequestBody = {
+  contents?: Array<{ parts?: Array<{ text?: string }> }>;
+  tools?: unknown;
+  generationConfig?: { responseMimeType?: string; temperature?: number };
+};
+
+function geminiJsonResponse(text: string, status = 200): Response {
+  if (status !== 200) {
+    return new Response(JSON.stringify({ error: { message: 'grounded call failed' } }), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+  return new Response(
+    JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }),
+    { status: 200, headers: { 'content-type': 'application/json' } }
+  );
+}
+
+function scriptJson(): string {
+  return JSON.stringify({
+    title: 'Night trains',
+    turns: [
+      { speaker: 'Ada', text: 'Welcome back.' },
+      { speaker: 'Bea', text: 'Glad to be here.' },
+    ],
+  });
+}
+
+describe('podcast script Gemini grounding', { concurrency: false }, () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  const originalWarn = console.warn;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+  });
+
+  it('includes hidden real-time instructions and the formatted current date in the Gemini prompt', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const seen: GeminiRequestBody[] = [];
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(JSON.parse(String(init?.body ?? '{}')) as GeminiRequestBody);
+      return geminiJsonResponse(scriptJson());
+    }) as typeof fetch;
+
+    const topicPrompt = 'Yankees playoff race';
+    const script = await generatePodcastScript({
+      seriesTitle: 'After Hours',
+      seriesDescription: 'Late sports talk',
+      topicPrompt,
+      speakerMode: 'conversation',
+      hostNames: ['Ada', 'Bea'],
+      format: 'banter',
+      lengthPreset: '3min',
+      now: new Date('2026-12-26T17:00:00.000Z'),
+    });
+
+    assert.equal(script.title, 'Night trains');
+    assert.equal(seen.length, 1);
+    const prompt = seen[0]?.contents?.[0]?.parts?.[0]?.text ?? '';
+    assert.match(prompt, /Today's date: Saturday, December 26, 2026/);
+    assert.match(prompt, /real-time or recent information is most relevant/i);
+    assert.match(prompt, /Use Google Search to gather and verify the most current facts/);
+    assert.match(prompt, /Never read URLs, markdown links, citation brackets like \[1\]/);
+    assert.match(prompt, /Never fabricate recent scores, dates, or breaking events/);
+    assert.match(prompt, /Episode topic \(user prompt\): Yankees playoff race/);
+    assert.equal(prompt.includes(topicPrompt), true);
+    assert.equal(script.scriptText.includes('Google Search'), false);
+    assert.equal(script.scriptText.includes("Today's date"), false);
+  });
+
+  it('sends google_search tools without JSON mime type when grounding is enabled', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const seen: GeminiRequestBody[] = [];
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(JSON.parse(String(init?.body ?? '{}')) as GeminiRequestBody);
+      return geminiJsonResponse('{"ok":true}');
+    }) as typeof fetch;
+
+    const text = await generateGeminiText('Write JSON.', { useGoogleSearch: true });
+    assert.equal(text, '{"ok":true}');
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
+    assert.equal(seen[0]?.generationConfig?.responseMimeType, undefined);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
+  });
+
+  it('keeps ungrounded JSON mime type when Google Search is not requested', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const seen: GeminiRequestBody[] = [];
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(JSON.parse(String(init?.body ?? '{}')) as GeminiRequestBody);
+      return geminiJsonResponse('{"ok":true}');
+    }) as typeof fetch;
+
+    await generateGeminiText('Write JSON.');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.tools, undefined);
+    assert.equal(seen[0]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
+  });
+
+  it('falls back silently to the ungrounded JSON call when the grounded HTTP call fails', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const seen: GeminiRequestBody[] = [];
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as GeminiRequestBody;
+      seen.push(body);
+      if (body.tools) return geminiJsonResponse('', 500);
+      return geminiJsonResponse(scriptJson());
+    }) as typeof fetch;
+
+    const script = await generatePodcastScript({
+      seriesTitle: 'After Hours',
+      seriesDescription: '',
+      topicPrompt: 'Latest scores',
+      speakerMode: 'conversation',
+      hostNames: ['Ada', 'Bea'],
+      format: 'banter',
+      lengthPreset: '3min',
+      now: new Date('2026-12-26T17:00:00.000Z'),
+    });
+
+    assert.equal(script.title, 'Night trains');
+    assert.equal(seen.length, 2);
+    assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
+    assert.equal(seen[0]?.generationConfig?.responseMimeType, undefined);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
+    assert.equal(seen[1]?.tools, undefined);
+    assert.equal(seen[1]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[1]?.generationConfig?.temperature, 0.9);
+    assert.equal(warnings.length > 0, true);
+    assert.equal(warnings.join(' ').includes('test-gemini-key'), false);
+  });
+
+  it('falls back silently to the ungrounded JSON call when grounded text is not parseable JSON', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const seen: GeminiRequestBody[] = [];
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as GeminiRequestBody;
+      seen.push(body);
+      if (body.tools) return geminiJsonResponse('Sorry, I could not format that as JSON.');
+      return geminiJsonResponse(scriptJson());
+    }) as typeof fetch;
+
+    const script = await generatePodcastScript({
+      seriesTitle: 'After Hours',
+      seriesDescription: '',
+      topicPrompt: 'Latest scores',
+      speakerMode: 'conversation',
+      hostNames: ['Ada', 'Bea'],
+      format: 'banter',
+      lengthPreset: '3min',
+      now: new Date('2026-12-26T17:00:00.000Z'),
+    });
+
+    assert.equal(script.turns.length, 2);
+    assert.equal(seen.length, 2);
+    assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
+    assert.equal(seen[1]?.tools, undefined);
+    assert.equal(seen[1]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[1]?.generationConfig?.temperature, 0.9);
   });
 });
