@@ -15,7 +15,6 @@ const nextConfig = {
       '@pump-fun/pump-sdk',
       '@coral-xyz/anchor',
       '@pump-fun/pump-swap-sdk',
-      'ffmpeg-static',
     ],
   },
   async headers() {
