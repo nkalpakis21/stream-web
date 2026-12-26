@@ -102,11 +102,13 @@ export function PodcastsTab() {
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={() => setCreating(true)}>
-          {NEW_EPISODE_CTA}
-        </button>
-      </div>
+      {creating ? null : (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={() => setCreating(true)}>
+            {NEW_EPISODE_CTA}
+          </button>
+        </div>
+      )}
 
       {creating ? (
         <form
@@ -144,6 +146,19 @@ export function PodcastsTab() {
             }
           }}
         >
+          <div className="pod-form-head">
+            <h2 className="pod-form-title">{NEW_EPISODE_CTA}</h2>
+            <button
+              type="button"
+              className="pod-form-cancel"
+              onClick={() => {
+                setCreating(false);
+                setError(null);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
           <label>
             Series
             <select className="pod-select" value={seriesId} onChange={e => setSeriesId(e.target.value)}>
