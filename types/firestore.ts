@@ -773,6 +773,58 @@ export interface CommentDocument {
 }
 
 // ============================================================================
+// AI Podcasts (v1) — top-level, not owned by artists or songs
+// ============================================================================
+
+export type PodcastSpeakerMode = 'solo' | 'conversation';
+export type PodcastLengthPreset = '3min' | '5min';
+export type PodcastEpisodeStatus = 'generating' | 'ready' | 'failed';
+
+export interface PodcastSeriesDocument {
+  id: string;
+  createdBy: string;
+  creatorName: string | null;
+  creatorHandle: string | null;
+  title: string;
+  description: string;
+  category: string | null;
+  coverUrl: string | null;
+  defaultSpeakerMode: PodcastSpeakerMode;
+  defaultHostNames: string[];
+  defaultVoiceIds: string[];
+  isPublic: boolean;
+  episodeCount: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface PodcastEpisodeDocument {
+  id: string;
+  seriesId: string;
+  seriesTitle: string;
+  createdBy: string;
+  title: string;
+  description: string;
+  topicPrompt: string;
+  episodeNumber: number;
+  speakerMode: PodcastSpeakerMode;
+  hostNames: string[];
+  voiceIds: string[];
+  format: string;
+  lengthPreset: PodcastLengthPreset;
+  durationSec: number;
+  scriptText: string;
+  status: PodcastEpisodeStatus;
+  errorMessage?: string | null;
+  audioUrl?: string | null;
+  coverUrl?: string | null;
+  isPublic: boolean;
+  playCount: number;
+  createdAt: Timestamp;
+  publishedAt: Timestamp | null;
+}
+
+// ============================================================================
 // Discovery & Metadata
 // ============================================================================
 

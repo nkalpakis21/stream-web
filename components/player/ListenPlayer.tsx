@@ -29,6 +29,10 @@ interface ListenPlayerProps {
   onPlaying: (elementSrc: string) => void;
   onAutoplayBlocked: () => void;
   showCoin?: boolean;
+  mediaType?: 'song' | 'podcast';
+  playbackRate?: number;
+  onSkipBy?: (deltaSec: number) => void;
+  onCycleRate?: () => void;
 }
 
 function formatTime(seconds: number): string {
@@ -58,7 +62,12 @@ export function ListenPlayer({
   onPlaying,
   onAutoplayBlocked,
   showCoin = true,
+  mediaType = 'song',
+  playbackRate = 1,
+  onSkipBy,
+  onCycleRate,
 }: ListenPlayerProps) {
+  const podcast = mediaType === 'podcast';
   const audioRef = useRef<HTMLAudioElement>(null);
   const scrubbing = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -237,9 +246,9 @@ export function ListenPlayer({
           <button
             type="button"
             className="listen-player-skip"
-            onClick={onPrev}
-            disabled={!canPrev}
-            aria-label="Previous"
+            onClick={podcast ? () => onSkipBy?.(-15) : onPrev}
+            disabled={podcast ? !hasTrack : !canPrev}
+            aria-label={podcast ? 'Skip back 15 seconds' : 'Previous'}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z" />
@@ -250,7 +259,15 @@ export function ListenPlayer({
             className="listen-player-pause"
             onClick={onToggle}
             disabled={!hasTrack}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={
+              nowPlaying?.songTitle
+                ? isPlaying
+                  ? `Pause ${nowPlaying.songTitle}`
+                  : `Play ${nowPlaying.songTitle}`
+                : isPlaying
+                  ? 'Pause'
+                  : 'Play'
+            }
           >
             {isPlaying ? (
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -265,9 +282,9 @@ export function ListenPlayer({
           <button
             type="button"
             className="listen-player-skip"
-            onClick={onNext}
-            disabled={!canNext}
-            aria-label="Next"
+            onClick={podcast ? () => onSkipBy?.(15) : onNext}
+            disabled={podcast ? !hasTrack : !canNext}
+            aria-label={podcast ? 'Skip forward 15 seconds' : 'Next'}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M16 6h2v12h-2V6zM6 18l8.5-6L6 6v12z" />
@@ -293,6 +310,16 @@ export function ListenPlayer({
             <span className="listen-player-scrub-knob" style={{ left: `${progress}%` }} />
           </button>
           <span className="listen-player-time">{formatTime(duration)}</span>
+          {podcast ? (
+            <button
+              type="button"
+              className="listen-player-speed"
+              onClick={onCycleRate}
+              aria-label={`Playback speed, ${playbackRate}x`}
+            >
+              {playbackRate}x
+            </button>
+          ) : null}
           <input
             type="range"
             className="listen-player-volume"

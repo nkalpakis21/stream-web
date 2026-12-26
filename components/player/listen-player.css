@@ -241,6 +241,18 @@
     height: 48px;
   }
 
+  .listen-player-speed {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--line, #2a2a38);
+    background: var(--surface-2, #1c1c28);
+    color: var(--ink, #f5f4f8);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   .listen-player-desk {
     display: flex;
     align-items: center;

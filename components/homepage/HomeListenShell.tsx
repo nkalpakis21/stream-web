@@ -14,6 +14,7 @@ import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useLiveChat } from '@/components/liveChat/useLiveChat';
 import { LiveChatSlot } from '@/components/liveChat/LiveChatView';
 import { PinnedWeek } from '@/components/homepage/PinnedWeek';
+import { PodcastsShelf } from '@/components/podcasts/PodcastsShelf';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
 import './home-h.css';
 
@@ -203,6 +204,8 @@ export function HomeListenShell({ heat, dropped, songs }: HomeListenShellProps) 
               </div>
             )}
           </section>
+
+          <PodcastsShelf />
 
           <AllSongs initial={songs} />
         </div>

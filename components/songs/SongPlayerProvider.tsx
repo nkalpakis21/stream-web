@@ -18,6 +18,10 @@ import {
   trackPlay,
 } from '@/lib/utils/playTracking';
 import type { CoverFields } from '@/lib/covers/resolve';
+import { playerAudioElement } from '@/lib/player/boundAudio';
+import { nextPlaybackRate } from '@/lib/podcasts/model';
+import { clearPodcastResume, readPodcastResume, writePodcastResume } from '@/lib/podcasts/resume';
+import { reportPodcastFunnel } from '@/lib/podcasts/client';
 
 export interface PlayerTrack extends CoverFields {
   songId?: string;
@@ -26,6 +30,10 @@ export interface PlayerTrack extends CoverFields {
   artistId?: string;
   albumCoverUrl: string | null;
   audioUrl?: string;
+  mediaType?: 'song' | 'podcast';
+  episodeId?: string;
+  seriesId?: string;
+  durationSec?: number;
 }
 
 export interface NowPlaying extends PlayerTrack {
@@ -44,6 +52,9 @@ interface SongPlayerContextType {
   playPrev: () => void;
   playNext: () => void;
   skipEnded: () => void;
+  skipBy: (deltaSec: number) => void;
+  playbackRate: number;
+  cyclePlaybackRate: () => void;
 }
 
 const SongPlayerContext = createContext<SongPlayerContextType | undefined>(undefined);
@@ -72,6 +83,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [queue, setQueue] = useState<PlayerTrack[]>([]);
   const [index, setIndex] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
   const queueRef = useRef<PlayerTrack[]>([]);
   const indexRef = useRef(0);
   const playRequest = useRef(0);
@@ -106,6 +118,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     const heard = playCounter.current.playing(elementSrc);
     if (!heard) return;
     blockedRef.current = blockedAfter('credit');
+    if (nowPlayingRef.current?.mediaType === 'podcast') return;
     void trackPlay(heard.songId, { skipFunnel: isSongPagePath(pathnameRef.current || '') });
   }, []);
 
@@ -132,6 +145,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     const track = list[landed.index];
     setNowPlaying({ ...track, audioUrl: landed.audioUrl });
     setIsPlaying(true);
+    if (track?.mediaType !== 'podcast') setPlaybackRate(1);
     armPlay(track?.songId, landed.audioUrl);
   }, [armPlay]);
 
@@ -151,6 +165,7 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     if (url && !studio) {
       setNowPlaying({ ...seeded[start], audioUrl: url });
       setIsPlaying(true);
+      if (seeded[start]?.mediaType !== 'podcast') setPlaybackRate(1);
       void startPlayerAudio(url).catch(() => {
         onAutoplayBlocked();
       });
@@ -222,6 +237,61 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     void land(indexRef.current + 1, 1, 'clear');
   }, [land]);
 
+  const skipBy = useCallback((deltaSec: number) => {
+    const audio = playerAudioElement();
+    if (!audio) return;
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const next = Math.max(0, duration > 0 ? Math.min(duration, audio.currentTime + deltaSec) : audio.currentTime + deltaSec);
+    audio.currentTime = next;
+  }, []);
+
+  const cyclePlaybackRate = useCallback(() => {
+    setPlaybackRate(current => {
+      const next = nextPlaybackRate(current);
+      const episodeId = nowPlayingRef.current?.episodeId;
+      if (episodeId) {
+        reportPodcastFunnel('podcast_speed_changed', {
+          episodeId,
+          seriesId: nowPlayingRef.current?.seriesId,
+          rate: next,
+        });
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const audio = playerAudioElement();
+    if (audio) audio.playbackRate = playbackRate;
+  }, [playbackRate, nowPlaying?.audioUrl]);
+
+  useEffect(() => {
+    const current = nowPlaying;
+    if (!current || current.mediaType !== 'podcast' || !current.episodeId) return;
+    const audio = playerAudioElement();
+    if (!audio) return;
+    const resume = readPodcastResume(current.episodeId);
+    if (resume && resume > 10) {
+      audio.currentTime = resume;
+    }
+    const onPause = () => {
+      writePodcastResume(current.episodeId!, audio.currentTime, audio.duration || current.durationSec || 0);
+    };
+    const onEnded = () => {
+      clearPodcastResume(current.episodeId!);
+      reportPodcastFunnel('podcast_completed', {
+        episodeId: current.episodeId!,
+        seriesId: current.seriesId,
+      });
+    };
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onEnded);
+    };
+  }, [nowPlaying]);
+
   const value = useMemo<SongPlayerContextType>(
     () => ({
       nowPlaying,
@@ -235,8 +305,11 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
       playPrev,
       playNext,
       skipEnded,
+      skipBy,
+      playbackRate,
+      cyclePlaybackRate,
     }),
-    [nowPlaying, isPlaying, index, queue.length, play, pause, togglePlayPause, close, playPrev, playNext, skipEnded]
+    [nowPlaying, isPlaying, index, queue.length, play, pause, togglePlayPause, close, playPrev, playNext, skipEnded, skipBy, playbackRate, cyclePlaybackRate]
   );
 
   return (
@@ -270,7 +343,11 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
           onPlaybackError={skipFailed}
           onPlaying={onAudioPlaying}
           onAutoplayBlocked={onAutoplayBlocked}
-          showCoin={!isSongPagePath(pathname) && pathname !== '/'}
+          showCoin={!isSongPagePath(pathname) && pathname !== '/' && nowPlaying?.mediaType !== 'podcast'}
+          mediaType={nowPlaying?.mediaType ?? 'song'}
+          playbackRate={playbackRate}
+          onSkipBy={skipBy}
+          onCycleRate={cyclePlaybackRate}
         />
       )}
     </SongPlayerContext.Provider>
@@ -292,6 +369,9 @@ export function SongPlayerStaticProvider({ children }: { children: ReactNode }) 
       playPrev: () => {},
       playNext: () => {},
       skipEnded: () => {},
+      skipBy: () => {},
+      playbackRate: 1,
+      cyclePlaybackRate: () => {},
     }),
     []
   );
