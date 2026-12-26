@@ -108,6 +108,20 @@ export const COLLECTIONS = {
    * home/pinned is the TOP THIS WEEK carousel. Public read. Cron write only.
    */
   home: 'home',
+  /**
+   * AI Podcast series. Top-level, decoupled from artists and songs.
+   * Public read when isPublic. Writes via Admin SDK.
+   */
+  podcastSeries: 'podcastSeries',
+  /**
+   * AI Podcast episodes. Public read when status == ready && isPublic.
+   * Writes via Admin SDK.
+   */
+  podcastEpisodes: 'podcastEpisodes',
+  /**
+   * Per-user podcast generation lock. Doc id is the uid. Admin SDK only.
+   */
+  podcastGenerationQuota: 'podcastGenerationQuota',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];

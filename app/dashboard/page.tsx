@@ -7,6 +7,8 @@ import { DashboardTabs } from '@/components/dashboard/DashboardTabs';
 import { OverviewTab } from '@/components/dashboard/OverviewTab';
 import { ArtistsTab } from '@/components/dashboard/ArtistsTab';
 import { SongsTab } from '@/components/dashboard/SongsTab';
+import { PodcastsTab } from '@/components/dashboard/PodcastsTab';
+import { usePodcastsEnabled } from '@/hooks/usePodcastsEnabled';
 import { getUserSongs } from '@/lib/services/songs';
 import { getUserArtists } from '@/lib/services/artists';
 import { fetchArtistCardDisplays } from '@/lib/artists/fetchCardDisplay';
@@ -16,7 +18,7 @@ import { authHref, currentReturnTo } from '@/lib/auth/returnTo';
 import { legacyArtistCreateHref } from '@/lib/create/paths';
 import { DashboardPageSkeleton } from '@/components/dashboard/DashboardPageSkeleton';
 
-type DashboardTab = 'overview' | 'artists' | 'songs';
+type DashboardTab = 'overview' | 'artists' | 'songs' | 'podcasts';
 
 function DashboardContent() {
   const { user, loading: authLoading } = useAuth();
@@ -31,6 +33,7 @@ function DashboardContent() {
   // Get active tab from URL or default to 'overview'
   const activeTab = (searchParams.get('tab') as DashboardTab) || 'overview';
   const artistId = searchParams.get('artistId'); // For song creation flow
+  const { enabled: podcastsEnabled } = usePodcastsEnabled();
   const songCreateOpen =
     activeTab === 'songs' &&
     (searchParams.get('new') === '1' || Boolean(artistId) || Boolean(searchParams.get('beatSong')));
@@ -116,7 +119,7 @@ function DashboardContent() {
 
         {/* Desktop Tab Navigation */}
         <div className={`${songCreateOpen ? 'mb-4' : 'mb-8'} overflow-x-auto`}>
-          <DashboardTabs activeTab={activeTab} onTabChange={handleTabChange} />
+          <DashboardTabs activeTab={activeTab} onTabChange={handleTabChange} showPodcasts={podcastsEnabled} />
         </div>
 
         {/* Content Area */}
@@ -132,6 +135,7 @@ function DashboardContent() {
           {activeTab === 'artists' && (
             <ArtistsTab artists={artists} songs={songs} displays={artistDisplays} />
           )}
+          {podcastsEnabled && activeTab === 'podcasts' && <PodcastsTab />}
           {activeTab === 'songs' && (
             <SongsTab
               songs={songs}

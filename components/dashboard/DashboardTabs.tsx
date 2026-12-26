@@ -1,10 +1,11 @@
 'use client';
 
-type DashboardTab = 'overview' | 'artists' | 'songs';
+type DashboardTab = 'overview' | 'artists' | 'songs' | 'podcasts';
 
 interface DashboardTabsProps {
   activeTab: DashboardTab;
   onTabChange: (tab: DashboardTab) => void;
+  showPodcasts?: boolean;
 }
 
 const tabs: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
@@ -35,12 +36,22 @@ const tabs: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
       </svg>
     ),
   },
+  {
+    id: 'podcasts',
+    label: 'Podcasts',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+      </svg>
+    ),
+  },
 ];
 
-export function DashboardTabs({ activeTab, onTabChange }: DashboardTabsProps) {
+export function DashboardTabs({ activeTab, onTabChange, showPodcasts = false }: DashboardTabsProps) {
+  const visible = tabs.filter(tab => tab.id !== 'podcasts' || showPodcasts);
   return (
     <div className="flex gap-1 border-b border-border">
-      {tabs.map((tab) => {
+      {visible.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button

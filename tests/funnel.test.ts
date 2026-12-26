@@ -109,6 +109,9 @@ describe('trackFunnelEvent', () => {
       'live_chat_sent',
       'live_chat_send_failed',
       'live_chat_reported',
+      'podcast_play_started',
+      'podcast_completed',
+      'podcast_speed_changed',
     ]) {
       assert.equal(isFunnelEvent(event), true, event);
       assert.equal(isClientFunnelEvent(event), true, event);

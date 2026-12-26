@@ -55,7 +55,23 @@ async function productionDeps(): Promise<HomeFeedDeps> {
 export async function GET() {
   try {
     const feed = await buildHomeFeed(await productionDeps());
-    return json(feed);
+    const { readPodcastsEnabled } = await import('@/lib/server/podcastsFlag');
+    const { listPublicReadyEpisodes } = await import('@/lib/server/podcastsAdmin');
+    const podcastsEnabled = await readPodcastsEnabled();
+    const podcasts = podcastsEnabled
+      ? (await listPublicReadyEpisodes(12)).map(episode => ({
+          id: episode.id,
+          seriesId: episode.seriesId,
+          seriesTitle: episode.seriesTitle,
+          title: episode.title,
+          hostNames: episode.hostNames,
+          durationSec: episode.durationSec,
+          coverUrl: episode.coverUrl,
+          audioUrl: episode.audioUrl,
+          playCount: episode.playCount,
+        }))
+      : [];
+    return json({ ...feed, podcastsEnabled, podcasts });
   } catch (error) {
     console.error('[api/home]', error instanceof Error ? error.message : 'failed');
     return NextResponse.json({ error: 'Could not load home' }, { status: 500 });

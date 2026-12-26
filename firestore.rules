@@ -1141,6 +1141,28 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // AI Podcasts v1. Public series and ready public episodes are readable.
+    // Owners can read their generating/failed episodes. Writes are Admin SDK only.
+    match /podcastSeries/{seriesId} {
+      allow get: if resource.data.isPublic == true
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow list: if resource.data.isPublic == true
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /podcastEpisodes/{episodeId} {
+      allow get: if (resource.data.status == 'ready' && resource.data.isPublic == true)
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow list: if (resource.data.status == 'ready' && resource.data.isPublic == true)
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /podcastGenerationQuota/{uid} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

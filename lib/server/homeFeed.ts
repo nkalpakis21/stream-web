@@ -27,11 +27,25 @@ export type HomeFeedTrack = {
   ownerId: string;
 };
 
+export type HomePodcastEpisode = {
+  id: string;
+  seriesId: string;
+  seriesTitle: string;
+  title: string;
+  hostNames: string[];
+  durationSec: number;
+  coverUrl: string | null;
+  audioUrl: string | null;
+  playCount: number;
+};
+
 export type HomeFeed = {
   heat: HomeFeedTrack[];
   justDropped: HomeFeedTrack[];
   latest: HomeFeedTrack[];
   heroPin: HomeFeedTrack | null;
+  podcastsEnabled: boolean;
+  podcasts: HomePodcastEpisode[];
 };
 
 export type HomeSourceSong = CoverFields & {
@@ -151,5 +165,7 @@ export async function buildHomeFeed(deps: HomeFeedDeps): Promise<HomeFeed> {
     justDropped: latest.slice(0, HOME_DROPPED_LIMIT),
     latest,
     heroPin: hero && hero.audioUrl ? hero : null,
+    podcastsEnabled: false,
+    podcasts: [],
   };
 }

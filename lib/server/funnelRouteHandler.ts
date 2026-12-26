@@ -39,7 +39,7 @@ const bodySchema = z
     songId: idSchema.optional(),
     artistId: idSchema.optional(),
     visitorId: z.string().trim().min(1).max(80).optional(),
-    source: z.literal(SHARE_PAGE_SOURCE).optional(),
+    source: z.union([z.literal(SHARE_PAGE_SOURCE), z.string().trim().min(1).max(32)]).optional(),
     /** face_set only. skip and none are rejected after parse. */
     method: z.string().trim().min(1).max(32).optional(),
     /** create_submitted only. */
@@ -47,6 +47,9 @@ const bodySchema = z
     /** DM events. Optional. A bad id is dropped by sanitizeFunnelProps. */
     conversationId: idSchema.optional(),
     messageId: idSchema.optional(),
+    episodeId: idSchema.optional(),
+    seriesId: idSchema.optional(),
+    rate: z.number().optional(),
   })
   .strict();
 
@@ -277,6 +280,10 @@ export async function POST(request: NextRequest) {
                 artistId: parsed.data.artistId,
                 conversationId: parsed.data.conversationId,
                 messageId: parsed.data.messageId,
+                episodeId: parsed.data.episodeId,
+                seriesId: parsed.data.seriesId,
+                source: parsed.data.source,
+                rate: parsed.data.rate,
                 ...(event === 'face_set' ? { method: parsed.data.method } : {}),
                 ...(event === 'create_submitted' ? { face: parsed.data.face } : {}),
               }
