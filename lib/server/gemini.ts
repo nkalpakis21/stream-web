@@ -50,19 +50,40 @@ async function generateContent(model: string, body: unknown): Promise<GeminiResp
   return json;
 }
 
-export async function generateGeminiText(prompt: string): Promise<string> {
-  const json = await generateContent(GEMINI_TEXT_MODEL, {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.8,
-      responseMimeType: 'application/json',
-    },
-  });
+function geminiTextFromResponse(json: GeminiResponse): string {
   const text = json.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('') ?? '';
   if (!text.trim()) {
     throw new Error('Gemini returned an empty script.');
   }
   return text;
+}
+
+async function requestGeminiText(prompt: string, useGoogleSearch: boolean): Promise<string> {
+  const json = await generateContent(GEMINI_TEXT_MODEL, {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    ...(useGoogleSearch ? { tools: [{ google_search: {} }] } : {}),
+    generationConfig: {
+      temperature: 0.9,
+      ...(useGoogleSearch ? {} : { responseMimeType: 'application/json' }),
+    },
+  });
+  return geminiTextFromResponse(json);
+}
+
+export async function generateGeminiText(
+  prompt: string,
+  options?: { useGoogleSearch?: boolean }
+): Promise<string> {
+  if (options?.useGoogleSearch) {
+    try {
+      return await requestGeminiText(prompt, true);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'unknown error';
+      console.warn('[gemini] Google Search grounding failed; falling back to ungrounded JSON.', message);
+      return requestGeminiText(prompt, false);
+    }
+  }
+  return requestGeminiText(prompt, false);
 }
 
 export type TtsTurn = {
