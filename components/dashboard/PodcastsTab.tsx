@@ -159,18 +159,31 @@ export function PodcastsTab() {
               Cancel
             </button>
           </div>
-          <label>
-            Series
-            <select className="pod-select" value={seriesId} onChange={e => setSeriesId(e.target.value)}>
-              <option value="">Create a new series</option>
-              {series.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!seriesId ? (
+          {series.length > 0 ? (
+            <label>
+              Series
+              <select className="pod-select" value={seriesId} onChange={e => setSeriesId(e.target.value)}>
+                <option value="">Create a new series</option>
+                {series.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>
+              Series
+              <input
+                className="pod-input"
+                placeholder="Series title"
+                value={newSeriesTitle}
+                onChange={e => setNewSeriesTitle(e.target.value)}
+                required
+              />
+            </label>
+          )}
+          {series.length > 0 && !seriesId ? (
             <input
               className="pod-input"
               placeholder="Series title"
