@@ -63,7 +63,7 @@ async function requestGeminiText(prompt: string, useGoogleSearch: boolean): Prom
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     ...(useGoogleSearch ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: {
-      temperature: 0.8,
+      temperature: 0.9,
       ...(useGoogleSearch ? {} : { responseMimeType: 'application/json' }),
     },
   });

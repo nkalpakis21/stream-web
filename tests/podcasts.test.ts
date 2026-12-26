@@ -239,6 +239,7 @@ describe('podcast script Gemini grounding', { concurrency: false }, () => {
     assert.equal(seen.length, 1);
     assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
     assert.equal(seen[0]?.generationConfig?.responseMimeType, undefined);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
   });
 
   it('keeps ungrounded JSON mime type when Google Search is not requested', async () => {
@@ -253,6 +254,7 @@ describe('podcast script Gemini grounding', { concurrency: false }, () => {
     assert.equal(seen.length, 1);
     assert.equal(seen[0]?.tools, undefined);
     assert.equal(seen[0]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
   });
 
   it('falls back silently to the ungrounded JSON call when the grounded HTTP call fails', async () => {
@@ -284,8 +286,10 @@ describe('podcast script Gemini grounding', { concurrency: false }, () => {
     assert.equal(seen.length, 2);
     assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
     assert.equal(seen[0]?.generationConfig?.responseMimeType, undefined);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
     assert.equal(seen[1]?.tools, undefined);
     assert.equal(seen[1]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[1]?.generationConfig?.temperature, 0.9);
     assert.equal(warnings.length > 0, true);
     assert.equal(warnings.join(' ').includes('test-gemini-key'), false);
   });
@@ -314,7 +318,9 @@ describe('podcast script Gemini grounding', { concurrency: false }, () => {
     assert.equal(script.turns.length, 2);
     assert.equal(seen.length, 2);
     assert.deepEqual(seen[0]?.tools, [{ google_search: {} }]);
+    assert.equal(seen[0]?.generationConfig?.temperature, 0.9);
     assert.equal(seen[1]?.tools, undefined);
     assert.equal(seen[1]?.generationConfig?.responseMimeType, 'application/json');
+    assert.equal(seen[1]?.generationConfig?.temperature, 0.9);
   });
 });
