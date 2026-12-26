@@ -231,6 +231,31 @@
   gap: 16px;
 }
 
+.pod-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pod-form-title {
+  margin: 0;
+  color: #f5f4f8;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pod-form-cancel {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #8b8896;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .pod-kicker {
   color: #6d5cff;
   font-size: 12px;

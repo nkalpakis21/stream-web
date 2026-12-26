@@ -9,7 +9,7 @@ import {
   nextPlaybackRate,
 } from '../lib/podcasts/model';
 import { podcastsEnabled, podcastsFallbackOn } from '../lib/podcasts/flags';
-import { cleanVoiceIds, defaultVoiceIds } from '../lib/podcasts/voices';
+import { PODCAST_VOICES, cleanVoiceIds, defaultVoiceIds } from '../lib/podcasts/voices';
 import { parseGeneratedScript } from '../lib/server/podcastScript';
 import { ensureWav } from '../lib/server/podcastAudio';
 import {
@@ -29,6 +29,23 @@ describe('podcasts v1 model', () => {
     assert.deepEqual(cleanVoiceIds('solo', ['Kore']), ['Kore']);
     assert.equal(cleanVoiceIds('conversation', ['Kore', 'Kore']), null);
     assert.deepEqual(defaultVoiceIds('conversation'), ['Kore', 'Puck']);
+    assert.deepEqual(
+      PODCAST_VOICES.map(voice => voice.id),
+      ['Kore', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr', 'Aoede']
+    );
+    assert.deepEqual(
+      PODCAST_VOICES.map(voice => `${voice.label} · ${voice.blurb}`),
+      [
+        'Steady · Female',
+        'Upbeat · Male',
+        'Deep · Male',
+        'Energetic · Male',
+        'Youthful · Female',
+        'Warm · Male',
+        'Bright · Female',
+        'Relaxed · Female',
+      ]
+    );
   });
 
   it('cycles playback rate and formats duration', () => {
