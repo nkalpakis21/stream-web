@@ -4,6 +4,10 @@ import { describe, it } from 'node:test';
 import {
   classifySwipe,
   continueDrag,
+  createPinchTracker,
+  pinchPointerDown,
+  pinchPointerMove,
+  pinchPointerUp,
   pinchTransform,
   touchAngle,
   touchDistance,
@@ -24,6 +28,28 @@ describe('story gesture math', () => {
     assert.equal(pinched.rotation, 40);
     assert.equal(touchDistance({ x: 0, y: 0 }, { x: 3, y: 4 }), 5);
     assert.equal(Math.round(touchAngle({ x: 0, y: 0 }, { x: 0, y: 10 })), 90);
+  });
+
+  it('tracks a pinch when the second finger lands off the text', () => {
+    const tracker = createPinchTracker();
+    const layer = { scale: 1, rotation: 0 };
+    pinchPointerDown(tracker, 1, { x: 100, y: 100 }, layer);
+    pinchPointerDown(tracker, 2, { x: 200, y: 100 }, layer);
+    const next = pinchPointerMove(tracker, 2, { x: 200, y: 200 });
+    assert.ok(next);
+    assert.equal(Math.round((next?.scale ?? 0) * 1000) / 1000, 1.414);
+    assert.equal(Math.round(next?.rotation ?? 0), 45);
+    pinchPointerUp(tracker, 2);
+    assert.equal(pinchPointerMove(tracker, 1, { x: 110, y: 100 }), null);
+  });
+
+  it('keeps pinch tracking on the editor frame and the resize handle at every width', () => {
+    const editor = readFileSync('components/stories/StoryEditor.tsx', 'utf8');
+    const css = readFileSync('components/stories/stories.css', 'utf8');
+    assert.match(editor, /className="st-frame"[\s\S]*onPointerDown=\{onFramePointerDown\}/);
+    assert.match(editor, /createPinchTracker/);
+    assert.match(css, /\.st-frame \{[\s\S]*touch-action: none/);
+    assert.equal(css.includes('.st-handle { display: none; }'), false);
   });
 
   it('separates taps from swipe-down close and sideways artist changes', () => {

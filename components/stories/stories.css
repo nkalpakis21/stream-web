@@ -105,7 +105,6 @@
     background: #2A2A38;
     margin: 4px auto 8px;
   }
-  .st-handle { display: none; }
 }
 .st-grabber { display: none; }
 @media (max-width: 1023px) {
@@ -181,7 +180,9 @@
   border-radius: 12px;
   overflow: hidden;
   background: #0A0A10;
+  touch-action: none;
 }
+.st-editor { touch-action: none; }
 @media (max-width: 1023px) {
   .st-editor, .st-viewer { background: #0A0A10; }
   .st-frame { width: 100vw; height: 100vh; border-radius: 0; }

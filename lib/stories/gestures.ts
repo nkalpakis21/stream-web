@@ -54,6 +54,56 @@ export function pinchTransform(
   };
 }
 
+export type PinchTracker = {
+  pointers: Map<number, Point>;
+  pinch: { distance: number; angle: number; scale: number; rotation: number } | null;
+};
+
+export function createPinchTracker(): PinchTracker {
+  return { pointers: new Map(), pinch: null };
+}
+
+/** Record a pointer anywhere on the editor. A second pointer starts a pinch from the current text transform. */
+export function pinchPointerDown(
+  tracker: PinchTracker,
+  pointerId: number,
+  point: Point,
+  layer: Pick<TextTransform, 'scale' | 'rotation'> | null
+): void {
+  tracker.pointers.set(pointerId, point);
+  if (!layer || tracker.pointers.size < 2) return;
+  const [a, b] = [...tracker.pointers.values()];
+  tracker.pinch = {
+    distance: touchDistance(a, b),
+    angle: touchAngle(a, b),
+    scale: layer.scale,
+    rotation: layer.rotation,
+  };
+}
+
+export function pinchPointerMove(
+  tracker: PinchTracker,
+  pointerId: number,
+  point: Point
+): { scale: number; rotation: number } | null {
+  if (!tracker.pointers.has(pointerId)) return null;
+  tracker.pointers.set(pointerId, point);
+  if (tracker.pointers.size < 2 || !tracker.pinch) return null;
+  const [a, b] = [...tracker.pointers.values()];
+  return pinchTransform(
+    { scale: tracker.pinch.scale, rotation: tracker.pinch.rotation },
+    tracker.pinch.distance,
+    tracker.pinch.angle,
+    touchDistance(a, b),
+    touchAngle(a, b)
+  );
+}
+
+export function pinchPointerUp(tracker: PinchTracker, pointerId: number): void {
+  tracker.pointers.delete(pointerId);
+  if (tracker.pointers.size < 2) tracker.pinch = null;
+}
+
 export function classifySwipe(dx: number, dy: number): SwipeKind {
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);

@@ -14,10 +14,10 @@ import {
 } from '@/lib/stories/copy';
 import {
   continueDrag,
-  pinchTransform,
-  touchAngle,
-  touchDistance,
-  type Point,
+  createPinchTracker,
+  pinchPointerDown,
+  pinchPointerMove,
+  pinchPointerUp,
 } from '@/lib/stories/gestures';
 import { STORY_TEXT_MAX } from '@/lib/stories/model';
 import { bakeStoryImage, type StoryTextLayer } from '@/lib/stories/bake';
@@ -42,10 +42,25 @@ export function StoryEditor({
   const [dragging, setDragging] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const layerRef = useRef<StoryTextLayer | null>(null);
-  const pointers = useRef(new Map<number, Point>());
+  const pinch = useRef(createPinchTracker());
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const pinch = useRef<{ distance: number; angle: number; scale: number; rotation: number } | null>(null);
+  const gestureMoved = useRef(false);
   layerRef.current = layer;
+
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const blockZoom = (event: TouchEvent) => {
+      if (event.touches.length >= 2) event.preventDefault();
+    };
+    const blockGesture = (event: Event) => event.preventDefault();
+    node.addEventListener('touchmove', blockZoom, { passive: false });
+    node.addEventListener('gesturestart', blockGesture);
+    return () => {
+      node.removeEventListener('touchmove', blockZoom);
+      node.removeEventListener('gesturestart', blockGesture);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -77,41 +92,33 @@ export function StoryEditor({
     else setLayer(current => ({ ...(current ?? { x: 0.5, y: 0.5, scale: 1, rotation: 0 }), text }));
   };
 
-  const onPointerDown = (event: React.PointerEvent) => {
-    if (!layerRef.current || typing) return;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    setDragging(true);
-    if (pointers.current.size >= 2) {
-      const [a, b] = [...pointers.current.values()];
-      pinch.current = {
-        distance: touchDistance(a, b),
-        angle: touchAngle(a, b),
-        scale: layerRef.current.scale,
-        rotation: layerRef.current.rotation,
-      };
+  const onFramePointerDown = (event: React.PointerEvent) => {
+    if (!layerRef.current?.text || typing) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('button') && !target.closest('.st-text')) return;
+    frame.current?.setPointerCapture(event.pointerId);
+    pinchPointerDown(pinch.current, event.pointerId, { x: event.clientX, y: event.clientY }, layerRef.current);
+    gestureMoved.current = false;
+    if (pinch.current.pointers.size >= 2) {
       drag.current = null;
+      setDragging(true);
       return;
     }
+    if (!target.closest('.st-text')) return;
     drag.current = { x: event.clientX, y: event.clientY, ox: layerRef.current.x, oy: layerRef.current.y };
+    setDragging(true);
   };
 
-  const onPointerMove = (event: React.PointerEvent) => {
-    if (!pointers.current.has(event.pointerId) || !frame.current || !layerRef.current) return;
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size >= 2 && pinch.current) {
-      const [a, b] = [...pointers.current.values()];
-      const next = pinchTransform(
-        { scale: pinch.current.scale, rotation: pinch.current.rotation },
-        pinch.current.distance,
-        pinch.current.angle,
-        touchDistance(a, b),
-        touchAngle(a, b)
-      );
-      setLayer({ ...layerRef.current, ...next });
+  const onFramePointerMove = (event: React.PointerEvent) => {
+    if (!frame.current || !layerRef.current) return;
+    const pinched = pinchPointerMove(pinch.current, event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinched) {
+      gestureMoved.current = true;
+      event.preventDefault();
+      setLayer({ ...layerRef.current, ...pinched });
       return;
     }
-    if (!drag.current) return;
+    if (!drag.current || !pinch.current.pointers.has(event.pointerId)) return;
     const box = frame.current.getBoundingClientRect();
     const next = continueDrag(
       { x: drag.current.ox, y: drag.current.oy },
@@ -119,15 +126,16 @@ export function StoryEditor({
       event.clientY - drag.current.y,
       { width: box.width, height: box.height }
     );
+    if (next.x !== drag.current.ox || next.y !== drag.current.oy) gestureMoved.current = true;
     setLayer({ ...layerRef.current, x: next.x, y: next.y });
   };
 
-  const onPointerUp = (event: React.PointerEvent) => {
-    pointers.current.delete(event.pointerId);
-    if (pointers.current.size < 2) pinch.current = null;
-    if (!drag.current || !frame.current || !layerRef.current) {
-      if (pointers.current.size === 0) setDragging(false);
-      drag.current = null;
+  const onFramePointerUp = (event: React.PointerEvent) => {
+    const wasPinch = pinch.current.pointers.size >= 2;
+    pinchPointerUp(pinch.current, event.pointerId);
+    if (wasPinch || !drag.current || !frame.current || !layerRef.current) {
+      if (pinch.current.pointers.size === 0) setDragging(false);
+      if (pinch.current.pointers.size < 2) drag.current = null;
       return;
     }
     const box = frame.current.getBoundingClientRect();
@@ -136,7 +144,7 @@ export function StoryEditor({
       setLayer(null);
     }
     drag.current = null;
-    if (pointers.current.size === 0) setDragging(false);
+    if (pinch.current.pointers.size === 0) setDragging(false);
   };
 
   const share = async () => {
@@ -146,7 +154,15 @@ export function StoryEditor({
 
   return (
     <div className="st-editor" role="dialog" aria-label="Story editor">
-      <div className="st-frame" ref={frame} onClick={() => { if (!typing) startType(); }}>
+      <div
+        className="st-frame"
+        ref={frame}
+        onPointerDown={onFramePointerDown}
+        onPointerMove={onFramePointerMove}
+        onPointerUp={onFramePointerUp}
+        onPointerCancel={onFramePointerUp}
+        onClick={() => { if (!typing && !gestureMoved.current) startType(); }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="st-blur" src={photoUrl} alt="" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -192,10 +208,6 @@ export function StoryEditor({
               transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scale})`,
               touchAction: 'none',
             }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
             onClick={event => event.stopPropagation()}
           >
             {layer.text}
