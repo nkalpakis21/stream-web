@@ -14,6 +14,8 @@ import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useLiveChat } from '@/components/liveChat/useLiveChat';
 import { LiveChatSlot } from '@/components/liveChat/LiveChatView';
 import { PinnedWeek } from '@/components/homepage/PinnedWeek';
+import { StoriesHome } from '@/components/stories/StoriesHome';
+import { useStoriesEnabled } from '@/hooks/useStoriesEnabled';
 import { PodcastsShelf } from '@/components/podcasts/PodcastsShelf';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
 import './home-h.css';
@@ -166,6 +168,7 @@ export function HomeListenShell({ heat, dropped, songs }: HomeListenShellProps) 
   const showLoggedOutBand = !authLoading && !user;
   const showEmptyManagerBanner = !authLoading && Boolean(user) && !artistsLoading && !hasArtists;
   const chat = useLiveChat();
+  const { enabled: storiesEnabled } = useStoriesEnabled();
   const covers = [...heat, ...dropped, ...songs]
     .map(track => resolveCoverPoster(track.cover))
     .filter((url): url is string => Boolean(url));
@@ -176,7 +179,7 @@ export function HomeListenShell({ heat, dropped, songs }: HomeListenShellProps) 
       <div className="grid items-start gap-6 min-[1024px]:grid-cols-[minmax(0,1fr)_320px] min-[1280px]:grid-cols-[minmax(0,1fr)_360px]">
         <LiveChatSlot chat={chat} covers={covers} />
         <div className="hh min-w-0 min-[1024px]:col-start-1 min-[1024px]:row-start-1">
-          <PinnedWeek />
+          {storiesEnabled ? <StoriesHome /> : <PinnedWeek />}
           <section>
             <SectionHead title="Heat" />
             {heat.length === 0 ? (
