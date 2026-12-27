@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
@@ -15,8 +15,13 @@ import {
   GENERATING_EPISODE_HINT,
   NEW_EPISODE_CTA,
   SOLO_MODE_LABEL,
+  STUDIO_BACK_TO_SERIES,
   STUDIO_PODCASTS_EMPTY_BODY,
   STUDIO_PODCASTS_EMPTY_TITLE,
+  STUDIO_SERIES_EMPTY_BODY,
+  STUDIO_SERIES_EMPTY_TITLE,
+  STUDIO_SERIES_MISSING,
+  TOPIC_PLACEHOLDER,
 } from '@/lib/podcasts/copy';
 import {
   CONVERSATION_FORMATS,
@@ -40,6 +45,12 @@ import {
   generatePodcastEpisode,
   retryPodcastEpisode,
 } from '@/lib/podcasts/client';
+import {
+  episodesForSeries,
+  seriesEpisodeCountLabel,
+  seriesStudioStatus,
+  studioSeriesEpisodeCount,
+} from '@/lib/podcasts/studioView';
 import { playPodcastEpisode } from '@/components/podcasts/playPodcast';
 import '@/components/podcasts/podcasts.css';
 
@@ -49,6 +60,7 @@ export function PodcastsTab() {
   const [series, setSeries] = useState<PodcastSeries[]>([]);
   const [episodes, setEpisodes] = useState<PodcastEpisode[]>([]);
   const [creating, setCreating] = useState(false);
+  const [openSeriesId, setOpenSeriesId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const [seriesId, setSeriesId] = useState('');
@@ -83,28 +95,71 @@ export function PodcastsTab() {
 
   const formats = speakerMode === 'solo' ? SOLO_FORMATS : CONVERSATION_FORMATS;
 
-  const selectedSeries = useMemo(
-    () => series.find(item => item.id === seriesId) ?? null,
-    [series, seriesId]
+  const openSeries = useMemo(
+    () => series.find(item => item.id === openSeriesId) ?? null,
+    [openSeriesId, series]
+  );
+  const seriesEpisodes = useMemo(
+    () => (openSeriesId ? episodesForSeries(episodes, openSeriesId) : []),
+    [episodes, openSeriesId]
   );
 
   if (!user) return null;
 
   const empty = series.length === 0 && episodes.length === 0 && !creating;
+  const seriesMissing = Boolean(openSeriesId) && !openSeries;
+  const seriesEmpty = Boolean(openSeries) && seriesEpisodes.length === 0 && !creating;
+
+  const openCreate = () => {
+    if (openSeries) setSeriesId(openSeries.id);
+    setCreating(true);
+  };
 
   return (
     <div className="pod-studio">
-      <p className="pod-kicker">Studio</p>
-      {empty ? (
+      {openSeriesId ? (
+        <div className="pod-series-head">
+          <button
+            type="button"
+            className="pod-back"
+            onClick={() => {
+              setOpenSeriesId('');
+              setCreating(false);
+              setError(null);
+            }}
+          >
+            <ChevronLeft size={16} aria-hidden />
+            {STUDIO_BACK_TO_SERIES}
+          </button>
+          <p className="pod-kicker">Studio</p>
+          <h2 className="pod-series-title">{openSeries?.title || 'Series'}</h2>
+          {openSeries ? (
+            <p className="pod-sub">{seriesEpisodeCountLabel(studioSeriesEpisodeCount(openSeries.id, episodes))}</p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="pod-kicker">Studio</p>
+      )}
+
+      {!openSeriesId && empty ? (
         <div className="pod-empty">
           <h2>{STUDIO_PODCASTS_EMPTY_TITLE}</h2>
           <p>{STUDIO_PODCASTS_EMPTY_BODY}</p>
         </div>
       ) : null}
 
-      {creating ? null : (
+      {seriesEmpty ? (
+        <div className="pod-empty">
+          <h2>{STUDIO_SERIES_EMPTY_TITLE}</h2>
+          <p>{STUDIO_SERIES_EMPTY_BODY}</p>
+        </div>
+      ) : null}
+
+      {seriesMissing ? <p className="pod-sub">{STUDIO_SERIES_MISSING}</p> : null}
+
+      {creating || seriesMissing ? null : (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={() => setCreating(true)}>
+          <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={openCreate}>
             {NEW_EPISODE_CTA}
           </button>
         </div>
@@ -258,7 +313,7 @@ export function PodcastsTab() {
             maxLength={PODCAST_TOPIC_MAX}
             value={topic}
             onChange={e => setTopic(e.target.value)}
-            placeholder="Topic or prompt"
+            placeholder={TOPIC_PLACEHOLDER}
             required
           />
           <div className="pod-counter">
@@ -309,80 +364,100 @@ export function PodcastsTab() {
 
       {error ? <p style={{ color: '#FF4D6A' }}>{error}</p> : null}
 
-      {series.map(item => (
-        <div key={item.id} className="pod-row">
-          <div style={{ flex: 1 }}>
-            <strong>{item.title}</strong>
-            <p className="pod-sub">{item.episodeCount} episodes</p>
-          </div>
-          <button
-            type="button"
-            className="pod-skip"
-            onClick={async () => {
-              await deletePodcastSeries(user, item.id);
-              await load();
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      ))}
-
-      {episodes.map(episode => {
-        if (episode.status === 'generating') {
-          return (
-            <div key={episode.id} className="pod-generating">
-              <SoundWaveLoader />
-              <div>
-                <strong>{GENERATING_EPISODE}</strong>
-                <p className="pod-sub">{GENERATING_EPISODE_HINT}</p>
+      {creating || openSeriesId
+        ? null
+        : series.map(item => {
+            const status = seriesStudioStatus(episodes, item.id);
+            return (
+              <div key={item.id} className="pod-row">
+                <button
+                  type="button"
+                  className="pod-series-open"
+                  aria-label={`Open ${item.title}`}
+                  onClick={() => setOpenSeriesId(item.id)}
+                >
+                  <div className="pod-series-copy">
+                    <strong>{item.title}</strong>
+                    <p className="pod-sub">{seriesEpisodeCountLabel(studioSeriesEpisodeCount(item.id, episodes))}</p>
+                    {status === 'generating' ? (
+                      <p className="pod-series-status is-generating">{GENERATING_EPISODE}</p>
+                    ) : null}
+                    {status === 'failed' ? (
+                      <p className="pod-series-status is-failed">{GENERATE_FAILED}</p>
+                    ) : null}
+                  </div>
+                  <ChevronRight className="pod-chevron" size={16} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="pod-skip"
+                  onClick={async event => {
+                    event.stopPropagation();
+                    await deletePodcastSeries(user, item.id);
+                    if (openSeriesId === item.id) setOpenSeriesId('');
+                    await load();
+                  }}
+                >
+                  Delete
+                </button>
               </div>
-            </div>
-          );
-        }
-        if (episode.status === 'failed') {
-          return (
-            <div key={episode.id} className="pod-failed">
-              <p>{GENERATE_FAILED}</p>
-              <button
-                type="button"
-                className="pod-skip"
-                style={{ minHeight: 44 }}
-                onClick={async () => {
-                  await retryPodcastEpisode(user, episode.id);
-                  await load();
-                }}
-              >
-                {GENERATE_RETRY}
-              </button>
-            </div>
-          );
-        }
-        return (
-          <div key={episode.id} className="pod-row">
-            <div style={{ flex: 1 }}>
-              <strong>{episode.title}</strong>
-              <p className="pod-sub">
-                {episode.seriesTitle} · {formatDurationBadge(episode.durationSec)}
-              </p>
-            </div>
-            <button type="button" className="pod-row-play" aria-label={`Play ${episode.title}`} onClick={() => playPodcastEpisode(play, episode, 'studio')}>
-              Play
-            </button>
-            <button
-              type="button"
-              className="pod-skip"
-              onClick={async () => {
-                await deletePodcastEpisode(user, episode.id);
-                await load();
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        );
-      })}
-      {selectedSeries ? null : null}
+            );
+          })}
+
+      {creating || !openSeriesId
+        ? null
+        : seriesEpisodes.map(episode => {
+            if (episode.status === 'generating') {
+              return (
+                <div key={episode.id} className="pod-generating">
+                  <SoundWaveLoader />
+                  <div>
+                    <strong>{GENERATING_EPISODE}</strong>
+                    <p className="pod-sub">{GENERATING_EPISODE_HINT}</p>
+                  </div>
+                </div>
+              );
+            }
+            if (episode.status === 'failed') {
+              return (
+                <div key={episode.id} className="pod-failed">
+                  <p>{GENERATE_FAILED}</p>
+                  <button
+                    type="button"
+                    className="pod-skip"
+                    style={{ minHeight: 44 }}
+                    onClick={async () => {
+                      await retryPodcastEpisode(user, episode.id);
+                      await load();
+                    }}
+                  >
+                    {GENERATE_RETRY}
+                  </button>
+                </div>
+              );
+            }
+            return (
+              <div key={episode.id} className="pod-row">
+                <div style={{ flex: 1 }}>
+                  <strong>{episode.title}</strong>
+                  <p className="pod-sub">{formatDurationBadge(episode.durationSec)}</p>
+                </div>
+                <button type="button" className="pod-row-play" aria-label={`Play ${episode.title}`} onClick={() => playPodcastEpisode(play, episode, 'studio')}>
+                  Play
+                </button>
+                <button
+                  type="button"
+                  className="pod-skip"
+                  onClick={async () => {
+                    await deletePodcastEpisode(user, episode.id);
+                    await load();
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            );
+          })}
     </div>
   );
 }
