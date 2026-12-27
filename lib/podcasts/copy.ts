@@ -21,7 +21,6 @@ export const GENERATING_EPISODE_HINT = 'Generating episode… usually takes 1–
 export const GENERATE_FAILED = "Couldn't generate episode.";
 export const GENERATE_RETRY = 'Try again';
 export const PLAY_EPISODE_FAILED = "Couldn't play episode. Try again.";
-export const AUTO_TITLE_PLACEHOLDER = 'Auto-generated from topic';
 export const TOPIC_PLACEHOLDER =
   'Topic or prompt — the more detail, the better. Tell us what to cover, any key facts to include, and the tone or style you want.';
 

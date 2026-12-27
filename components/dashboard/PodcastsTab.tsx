@@ -6,7 +6,6 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import {
-  AUTO_TITLE_PLACEHOLDER,
   CONVERSATION_MODE_LABEL,
   GENERATE_EPISODE_CTA,
   GENERATE_FAILED,
@@ -71,7 +70,6 @@ export function PodcastsTab() {
   const [topic, setTopic] = useState('');
   const [format, setFormat] = useState<PodcastFormat>('monologue');
   const [lengthPreset, setLengthPreset] = useState<LengthPreset>('3min');
-  const [title, setTitle] = useState('');
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -184,7 +182,6 @@ export function PodcastsTab() {
               }
               await generatePodcastEpisode(user, {
                 seriesId: nextSeriesId,
-                title,
                 topicPrompt: topic,
                 speakerMode,
                 hostNames,
@@ -194,7 +191,6 @@ export function PodcastsTab() {
               });
               setCreating(false);
               setTopic('');
-              setTitle('');
               await load();
             } catch (err) {
               setError(err instanceof Error ? err.message : GENERATE_FAILED);
@@ -347,13 +343,6 @@ export function PodcastsTab() {
               </button>
             ))}
           </div>
-
-          <input
-            className="pod-input"
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-            placeholder={AUTO_TITLE_PLACEHOLDER}
-          />
 
           <button type="submit" className="pod-generate">
             <Sparkles size={18} aria-hidden />
