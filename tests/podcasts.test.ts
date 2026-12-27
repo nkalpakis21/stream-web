@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import {
   autoEpisodeTitle,
@@ -23,7 +24,14 @@ import {
   GENERATE_FAILED,
   PLAY_EPISODE_FAILED,
   STUDIO_PODCASTS_EMPTY_BODY,
+  TOPIC_PLACEHOLDER,
 } from '../lib/podcasts/copy';
+import {
+  episodesForSeries,
+  seriesEpisodeCountLabel,
+  seriesStudioStatus,
+  studioSeriesEpisodeCount,
+} from '../lib/podcasts/studioView';
 
 describe('podcasts v1 model', () => {
   it('keeps host counts tied to speaker mode', () => {
@@ -120,9 +128,49 @@ describe('podcasts v1 model', () => {
   });
 
   it('never uses manager in customer copy', () => {
-    for (const line of [GENERATE_FAILED, PLAY_EPISODE_FAILED, STUDIO_PODCASTS_EMPTY_BODY]) {
+    for (const line of [GENERATE_FAILED, PLAY_EPISODE_FAILED, STUDIO_PODCASTS_EMPTY_BODY, TOPIC_PLACEHOLDER]) {
       assert.equal(/manager/i.test(line), false);
     }
+    assert.equal(
+      TOPIC_PLACEHOLDER,
+      'Topic or prompt — the more detail, the better. Tell us what to cover, any key facts to include, and the tone or style you want.'
+    );
+  });
+
+  it('keeps Podcast Studio series-first and hides lists while creating', () => {
+    const hunting = { seriesId: 's1', status: 'ready' as const };
+    const steelers = { seriesId: 's2', status: 'generating' as const };
+    const failed = { seriesId: 's1', status: 'failed' as const };
+    assert.deepEqual(episodesForSeries([hunting, steelers, failed], 's1'), [hunting, failed]);
+    assert.equal(studioSeriesEpisodeCount('s1', [hunting, steelers, failed]), 2);
+    assert.equal(seriesStudioStatus([hunting, steelers], 's2'), 'generating');
+    assert.equal(seriesStudioStatus([hunting, failed], 's1'), 'failed');
+    assert.equal(seriesStudioStatus([hunting], 's1'), null);
+    assert.equal(seriesEpisodeCountLabel(1), '1 episode');
+    assert.equal(seriesEpisodeCountLabel(2), '2 episodes');
+
+    const tab = readFileSync('components/dashboard/PodcastsTab.tsx', 'utf8');
+    assert.match(tab, /openSeriesId/);
+    assert.match(tab, /episodesForSeries/);
+    assert.match(tab, /seriesStudioStatus/);
+    assert.match(tab, /creating \|\| openSeriesId/);
+    assert.match(tab, /creating \|\| !openSeriesId/);
+    assert.match(tab, /TOPIC_PLACEHOLDER/);
+    assert.match(tab, /playPodcastEpisode/);
+    assert.equal(tab.includes('{episodes.map(episode'), false);
+    assert.match(tab, /seriesEpisodes\.map\(episode/);
+    assert.equal(tab.includes('#C8F542'), false);
+    assert.equal(/\bmanager\b/i.test(tab), false);
+    assert.equal(tab.includes('AUTO_TITLE_PLACEHOLDER'), false);
+    assert.equal(tab.includes('Auto-generated from topic'), false);
+    assert.equal(tab.includes('setTitle'), false);
+    assert.match(
+      tab,
+      /generatePodcastEpisode\(user, \{\n                seriesId: nextSeriesId,\n                topicPrompt: topic,/
+    );
+    const copy = readFileSync('lib/podcasts/copy.ts', 'utf8');
+    assert.equal(copy.includes('AUTO_TITLE_PLACEHOLDER'), false);
+    assert.equal(copy.includes('Auto-generated from topic'), false);
   });
 
   it('parses script JSON wrapped in prose or markdown fences', () => {
