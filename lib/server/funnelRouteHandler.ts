@@ -49,6 +49,7 @@ const bodySchema = z
     messageId: idSchema.optional(),
     episodeId: idSchema.optional(),
     seriesId: idSchema.optional(),
+    storyId: idSchema.optional(),
     rate: z.number().optional(),
   })
   .strict();
@@ -282,6 +283,7 @@ export async function POST(request: NextRequest) {
                 messageId: parsed.data.messageId,
                 episodeId: parsed.data.episodeId,
                 seriesId: parsed.data.seriesId,
+                storyId: parsed.data.storyId,
                 source: parsed.data.source,
                 rate: parsed.data.rate,
                 ...(event === 'face_set' ? { method: parsed.data.method } : {}),

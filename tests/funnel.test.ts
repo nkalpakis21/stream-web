@@ -112,9 +112,14 @@ describe('trackFunnelEvent', () => {
       'podcast_play_started',
       'podcast_completed',
       'podcast_speed_changed',
+      'story_viewed',
     ]) {
       assert.equal(isFunnelEvent(event), true, event);
       assert.equal(isClientFunnelEvent(event), true, event);
+    }
+    for (const event of ['story_posted', 'story_post_failed', 'story_deleted', 'story_reported']) {
+      assert.equal(isFunnelEvent(event), true, event);
+      assert.equal(isClientFunnelEvent(event), false, event);
     }
   });
 

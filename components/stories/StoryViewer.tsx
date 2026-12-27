@@ -1,0 +1,213 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { REPORT_REASONS } from '@/lib/safety/reportPayload';
+import {
+  STORY_A11Y_CLOSE,
+  STORY_A11Y_MORE,
+  STORY_A11Y_NEXT,
+  STORY_A11Y_PREV,
+  STORY_CANCEL,
+  STORY_DELETE,
+  STORY_DELETE_TITLE,
+  STORY_REPORT,
+  STORY_UNAVAILABLE,
+  blockArtistLabel,
+} from '@/lib/stories/copy';
+import { STORY_PHOTO_MS, storyAgeLabel } from '@/lib/stories/model';
+import {
+  flattenViewerArtists,
+  nextArtist,
+  nextPhoto,
+  openViewerAt,
+  previousArtist,
+  previousPhoto,
+  type ViewerCursor,
+} from '@/lib/stories/viewer';
+import type { StoryRowItem } from '@/lib/stories/model';
+
+export function StoryViewer({
+  row,
+  startId,
+  viewerId,
+  onClose,
+  onSeen,
+  onDelete,
+  onReport,
+  onBlock,
+}: {
+  row: StoryRowItem[];
+  startId: string | 'own';
+  viewerId: string | null;
+  onClose: () => void;
+  onSeen: (storyId: string) => void;
+  onDelete: (storyId: string) => Promise<void>;
+  onReport: (storyId: string, reason: string) => Promise<void>;
+  onBlock: (ownerId: string) => Promise<void>;
+}) {
+  const artists = useMemo(() => flattenViewerArtists(row), [row]);
+  const go = (path: string) => {
+    if (typeof window !== 'undefined') window.location.assign(path);
+  };
+  const [cursor, setCursor] = useState<ViewerCursor | null>(() => openViewerAt(artists, startId));
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [menu, setMenu] = useState<'menu' | 'delete' | 'report' | null>(null);
+  const hold = useRef<number | null>(null);
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const artist = cursor ? artists[cursor.artistIndex] : null;
+  const photo = artist && cursor ? artist.stories[cursor.photoIndex] : null;
+  const own = Boolean(photo && viewerId && photo.ownerId === viewerId);
+
+  useEffect(() => {
+    if (!photo) return;
+    onSeen(photo.id);
+  }, [photo, onSeen]);
+
+  useEffect(() => {
+    if (!photo || paused || menu) return;
+    const started = Date.now() - progress * STORY_PHOTO_MS;
+    const timer = window.setInterval(() => {
+      const next = Math.min(1, (Date.now() - started) / STORY_PHOTO_MS);
+      setProgress(next);
+      if (next >= 1) {
+        const moved = cursor ? nextPhoto(artists, cursor) : 'close';
+        if (moved === 'close') onClose();
+        else {
+          setCursor(moved);
+          setProgress(0);
+        }
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [photo, paused, menu, cursor, artists, onClose, progress]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (!cursor) return;
+      if (event.key === 'ArrowRight') {
+        const moved = nextPhoto(artists, cursor);
+        if (moved === 'close') onClose();
+        else { setCursor(moved); setProgress(0); }
+      }
+      if (event.key === 'ArrowLeft') {
+        setCursor(previousPhoto(artists, cursor));
+        setProgress(0);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [artists, cursor, onClose]);
+
+  if (!artist || !photo || !cursor) {
+    return (
+      <div className="st-viewer">
+        <p style={{ color: '#fff' }}>{STORY_UNAVAILABLE}</p>
+        <button type="button" className="st-page-close" aria-label={STORY_A11Y_CLOSE} onClick={onClose}>×</button>
+      </div>
+    );
+  }
+
+  const goNext = () => {
+    const moved = nextPhoto(artists, cursor);
+    if (moved === 'close') onClose();
+    else { setCursor(moved); setProgress(0); }
+  };
+  const goPrev = () => {
+    setCursor(previousPhoto(artists, cursor));
+    setProgress(0);
+  };
+
+  return (
+    <div className="st-viewer" role="dialog" aria-label={`${artist.name} story`}>
+      <button type="button" className="st-page-close" aria-label={STORY_A11Y_CLOSE} onClick={onClose}>×</button>
+      <button type="button" className="st-arrow" style={{ left: 'calc(50% - 250px)' }} aria-label={STORY_A11Y_PREV} onClick={goPrev}>‹</button>
+      <div
+        className="st-frame"
+        onPointerDown={() => {
+          hold.current = window.setTimeout(() => setPaused(true), 180);
+        }}
+        onPointerUp={event => {
+          if (hold.current) window.clearTimeout(hold.current);
+          if (paused) {
+            setPaused(false);
+            return;
+          }
+          const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+          if (event.clientX - box.left < box.width / 3) goPrev();
+          else goNext();
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="st-photo" src={photo.imageUrl} alt="" style={{ objectFit: 'cover' }} />
+        <div className="st-topfade" />
+        {!paused ? (
+          <>
+            <div className="st-bars">
+              {artist.stories.map((item, index) => (
+                <div key={item.id} className={`st-bar${index < cursor.photoIndex ? ' done' : ''}`}>
+                  <i style={{ width: index === cursor.photoIndex ? `${progress * 100}%` : undefined }} />
+                </div>
+              ))}
+            </div>
+            <div className="st-vhead">
+              <button type="button" className="face" onClick={event => { event.stopPropagation(); go(`/artists/${artist.artistId}`); }}>
+                {artist.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={artist.photoUrl} alt="" />
+                ) : <span className="st-face" style={{ width: 32, height: 32 }} />}
+              </button>
+              <button type="button" style={{ background: 'none', border: 0, color: '#fff', fontWeight: 600 }} onClick={event => { event.stopPropagation(); go(`/artists/${artist.artistId}`); }}>
+                {artist.name}
+              </button>
+              <span style={{ opacity: 0.72 }}>{storyAgeLabel(photo.postedAtMs, Date.now())}</span>
+              <button type="button" className="st-iconbtn" style={{ position: 'relative', marginLeft: 'auto' }} aria-label={STORY_A11Y_MORE} onClick={event => { event.stopPropagation(); setMenu('menu'); }}>⋯</button>
+              <button type="button" className="st-iconbtn st-frame-close" style={{ position: 'relative' }} aria-label={STORY_A11Y_CLOSE} onClick={event => { event.stopPropagation(); onClose(); }}>×</button>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <button type="button" className="st-arrow" style={{ right: 'calc(50% - 250px)' }} aria-label={STORY_A11Y_NEXT} onClick={goNext}>›</button>
+      {menu ? (
+        <div className="st-scrim" onClick={() => setMenu(null)}>
+          <div className="st-dialog" onClick={event => event.stopPropagation()}>
+            {menu === 'menu' && own ? (
+              <button type="button" className="st-pick" onClick={() => setMenu('delete')}>{STORY_DELETE}</button>
+            ) : null}
+            {menu === 'menu' && !own ? (
+              <>
+                <button type="button" className="st-pick" onClick={() => {
+                  if (!viewerId) { go('/signin'); return; }
+                  setMenu('report');
+                }}>{STORY_REPORT}</button>
+                <button type="button" className="st-pick" onClick={() => {
+                  if (!viewerId) { go('/signin'); return; }
+                  void onBlock(photo.ownerId).then(onClose);
+                }}>{blockArtistLabel(artist.name)}</button>
+              </>
+            ) : null}
+            {menu === 'delete' ? (
+              <>
+                <h2>{STORY_DELETE_TITLE}</h2>
+                <button type="button" className="st-pick" onClick={() => void onDelete(photo.id).then(onClose)}>{STORY_DELETE}</button>
+                <button type="button" className="st-pick" onClick={() => setMenu(null)}>{STORY_CANCEL}</button>
+              </>
+            ) : null}
+            {menu === 'report' ? (
+              <>
+                <h2>{STORY_REPORT}</h2>
+                {REPORT_REASONS.map(reason => (
+                  <button key={reason.id} type="button" className="st-pick" onClick={() => void onReport(photo.id, reason.id).then(() => setMenu(null))}>
+                    {reason.label}
+                  </button>
+                ))}
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <span hidden>{reduced ? 'crossfade' : 'cube'}{String(nextArtist)}{String(previousArtist)}</span>
+    </div>
+  );
+}

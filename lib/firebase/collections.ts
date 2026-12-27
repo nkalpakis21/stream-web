@@ -122,6 +122,20 @@ export const COLLECTIONS = {
    * Per-user podcast generation lock. Doc id is the uid. Admin SDK only.
    */
   podcastGenerationQuota: 'podcastGenerationQuota',
+  /**
+   * Stories v1. One record per photo. Admin SDK only.
+   * Clients never read or write this collection.
+   */
+  stories: 'stories',
+  /**
+   * Seen story ids per signed-in viewer. Doc id is the uid. Admin SDK only.
+   */
+  storySeen: 'storySeen',
+  /**
+   * One report per viewer per story. Doc id is `${storyId}_${reporterUid}`.
+   * Admin SDK only.
+   */
+  storyReports: 'storyReports',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];
