@@ -186,6 +186,71 @@
   background: #14141c;
 }
 
+.pod-series-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pod-series-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.pod-series-status {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pod-series-status.is-generating {
+  color: #978fd0;
+}
+
+.pod-series-status.is-failed {
+  color: #ff4d6a;
+}
+
+.pod-chevron {
+  color: #8b8896;
+  flex: 0 0 auto;
+}
+
+.pod-series-head {
+  display: grid;
+  gap: 6px;
+}
+
+.pod-back {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8b8896;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pod-series-title {
+  margin: 0;
+  color: #f5f4f8;
+  font-size: 28px;
+  line-height: 34px;
+}
+
 .pod-row-play {
   width: 44px;
   height: 44px;
