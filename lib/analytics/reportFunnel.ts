@@ -74,6 +74,36 @@ export function reportClientFunnelEvent(
   }
 }
 
+/** Signed-in story view. A missing session is dropped. */
+export function reportStoryViewed(storyId: string, artistId?: string): void {
+  try {
+    const user = auth.currentUser;
+    if (!user || !storyId) return;
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        await fetch('/api/funnel', {
+          method: 'POST',
+          keepalive: true,
+          headers: webPlatformHeaders({
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify({
+            event: 'story_viewed',
+            storyId,
+            ...(artistId ? { artistId } : {}),
+          }),
+        });
+      } catch (error) {
+        logFailure('story_viewed', error);
+      }
+    })();
+  } catch (error) {
+    logFailure('story_viewed', error);
+  }
+}
+
 /** Signed-in live chat events. No props. A missing session is dropped. */
 export function reportLiveChatFunnel(event: LiveChatFunnelEvent): void {
   try {

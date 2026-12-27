@@ -208,8 +208,9 @@ export function StoriesHome() {
       />
 
       {picker ? (
-        <div className="st-scrim" onClick={() => setPicker(false)}>
-          <div className="st-dialog" onClick={event => event.stopPropagation()} role="dialog" aria-label={STORY_POST_AS}>
+        <div className="st-scrim st-post-scrim" onClick={() => setPicker(false)}>
+          <div className="st-dialog st-post-sheet" onClick={event => event.stopPropagation()} role="dialog" aria-label={STORY_POST_AS}>
+            <div className="st-grabber" aria-hidden="true" />
             <button type="button" className="st-close" aria-label="Close" onClick={() => setPicker(false)}>×</button>
             <h2>{STORY_POST_AS}</h2>
             {artistsForPicker.map(artist => {

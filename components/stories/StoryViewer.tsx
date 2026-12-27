@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { reportStoryViewed } from '@/lib/analytics/reportFunnel';
 import { REPORT_REASONS } from '@/lib/safety/reportPayload';
 import {
   STORY_A11Y_CLOSE,
@@ -14,6 +15,7 @@ import {
   STORY_UNAVAILABLE,
   blockArtistLabel,
 } from '@/lib/stories/copy';
+import { classifySwipe } from '@/lib/stories/gestures';
 import { STORY_PHOTO_MS, storyAgeLabel } from '@/lib/stories/model';
 import {
   flattenViewerArtists,
@@ -53,15 +55,20 @@ export function StoryViewer({
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [menu, setMenu] = useState<'menu' | 'delete' | 'report' | null>(null);
+  const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const hold = useRef<number | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const artist = cursor ? artists[cursor.artistIndex] : null;
   const photo = artist && cursor ? artist.stories[cursor.photoIndex] : null;
   const own = Boolean(photo && viewerId && photo.ownerId === viewerId);
+  const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
 
   useEffect(() => {
     if (!photo) return;
     onSeen(photo.id);
+    reportStoryViewed(photo.id, photo.artistId);
   }, [photo, onSeen]);
 
   useEffect(() => {
@@ -118,6 +125,20 @@ export function StoryViewer({
     setCursor(previousPhoto(artists, cursor));
     setProgress(0);
   };
+  const goArtist = (direction: 'next' | 'prev') => {
+    setTurn(direction);
+    window.setTimeout(() => {
+      if (direction === 'next') {
+        const moved = nextArtist(artists, cursor);
+        if (moved === 'close') onClose();
+        else { setCursor(moved); setProgress(0); }
+      } else {
+        setCursor(previousArtist(artists, cursor));
+        setProgress(0);
+      }
+      setTurn(null);
+    }, reduced ? 120 : 220);
+  };
 
   return (
     <div className="st-viewer" role="dialog" aria-label={`${artist.name} story`}>
@@ -125,13 +146,43 @@ export function StoryViewer({
       <button type="button" className="st-arrow" style={{ left: 'calc(50% - 250px)' }} aria-label={STORY_A11Y_PREV} onClick={goPrev}>‹</button>
       <div
         className="st-frame"
-        onPointerDown={() => {
+        onPointerDown={event => {
+          start.current = { x: event.clientX, y: event.clientY };
+          swiped.current = false;
           hold.current = window.setTimeout(() => setPaused(true), 180);
+        }}
+        onPointerMove={event => {
+          if (!start.current) return;
+          if (Math.abs(event.clientX - start.current.x) > 12 || Math.abs(event.clientY - start.current.y) > 12) {
+            swiped.current = true;
+            if (hold.current) window.clearTimeout(hold.current);
+            setPaused(false);
+          }
         }}
         onPointerUp={event => {
           if (hold.current) window.clearTimeout(hold.current);
-          if (paused) {
+          const origin = start.current;
+          start.current = null;
+          if (paused && !swiped.current) {
             setPaused(false);
+            return;
+          }
+          if (mobile && origin) {
+            const kind = classifySwipe(event.clientX - origin.x, event.clientY - origin.y);
+            if (kind === 'close') {
+              onClose();
+              return;
+            }
+            if (kind === 'next-artist') {
+              goArtist('next');
+              return;
+            }
+            if (kind === 'prev-artist') {
+              goArtist('prev');
+              return;
+            }
+            if (kind !== 'tap') return;
+          } else if (swiped.current) {
             return;
           }
           const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -139,8 +190,10 @@ export function StoryViewer({
           else goNext();
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="st-photo" src={photo.imageUrl} alt="" style={{ objectFit: 'cover' }} />
+        <div className={`st-stage${turn ? (reduced ? ' fade' : turn === 'next' ? ' cube-next' : ' cube-prev') : ''}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="st-photo" src={photo.imageUrl} alt="" style={{ objectFit: 'cover' }} />
+        </div>
         <div className="st-topfade" />
         {!paused ? (
           <>
@@ -207,7 +260,6 @@ export function StoryViewer({
           </div>
         </div>
       ) : null}
-      <span hidden>{reduced ? 'crossfade' : 'cube'}{String(nextArtist)}{String(previousArtist)}</span>
     </div>
   );
 }

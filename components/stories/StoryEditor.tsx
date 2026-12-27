@@ -12,6 +12,13 @@ import {
   STORY_A11Y_CLOSE,
   STORY_A11Y_TEXT,
 } from '@/lib/stories/copy';
+import {
+  continueDrag,
+  pinchTransform,
+  touchAngle,
+  touchDistance,
+  type Point,
+} from '@/lib/stories/gestures';
 import { STORY_TEXT_MAX } from '@/lib/stories/model';
 import { bakeStoryImage, type StoryTextLayer } from '@/lib/stories/bake';
 
@@ -34,12 +41,16 @@ export function StoryEditor({
   const [confirm, setConfirm] = useState(false);
   const [dragging, setDragging] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<StoryTextLayer | null>(null);
+  const pointers = useRef(new Map<number, Point>());
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const pinch = useRef<{ distance: number; angle: number; scale: number; rotation: number } | null>(null);
+  layerRef.current = layer;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') requestClose();
-      if ((event.key === 'Delete' || event.key === 'Backspace') && layer && !typing) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && layerRef.current && !typing) {
         event.preventDefault();
         setLayer(null);
       }
@@ -49,14 +60,14 @@ export function StoryEditor({
   });
 
   const requestClose = () => {
-    if (layer?.text.trim()) setConfirm(true);
+    if (layerRef.current?.text.trim()) setConfirm(true);
     else onClose();
   };
 
   const startType = () => {
-    setDraft(layer?.text ?? '');
+    setDraft(layerRef.current?.text ?? '');
     setTyping(true);
-    if (!layer) setLayer({ text: '', x: 0.5, y: 0.5, scale: 1, rotation: 0 });
+    if (!layerRef.current) setLayer({ text: '', x: 0.5, y: 0.5, scale: 1, rotation: 0 });
   };
 
   const finishType = () => {
@@ -67,23 +78,55 @@ export function StoryEditor({
   };
 
   const onPointerDown = (event: React.PointerEvent) => {
-    if (!layer || typing) return;
-    (event.target as HTMLElement).setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, ox: layer.x, oy: layer.y };
+    if (!layerRef.current || typing) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     setDragging(true);
+    if (pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinch.current = {
+        distance: touchDistance(a, b),
+        angle: touchAngle(a, b),
+        scale: layerRef.current.scale,
+        rotation: layerRef.current.rotation,
+      };
+      drag.current = null;
+      return;
+    }
+    drag.current = { x: event.clientX, y: event.clientY, ox: layerRef.current.x, oy: layerRef.current.y };
   };
 
   const onPointerMove = (event: React.PointerEvent) => {
-    if (!drag.current || !frame.current || !layer) return;
+    if (!pointers.current.has(event.pointerId) || !frame.current || !layerRef.current) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size >= 2 && pinch.current) {
+      const [a, b] = [...pointers.current.values()];
+      const next = pinchTransform(
+        { scale: pinch.current.scale, rotation: pinch.current.rotation },
+        pinch.current.distance,
+        pinch.current.angle,
+        touchDistance(a, b),
+        touchAngle(a, b)
+      );
+      setLayer({ ...layerRef.current, ...next });
+      return;
+    }
+    if (!drag.current) return;
     const box = frame.current.getBoundingClientRect();
-    const x = Math.min(0.92, Math.max(0.08, drag.current.ox + (event.clientX - drag.current.x) / box.width));
-    const y = Math.min(0.92, Math.max(0.08, drag.current.oy + (event.clientY - drag.current.y) / box.height));
-    setLayer({ ...layer, x, y });
+    const next = continueDrag(
+      { x: drag.current.ox, y: drag.current.oy },
+      event.clientX - drag.current.x,
+      event.clientY - drag.current.y,
+      { width: box.width, height: box.height }
+    );
+    setLayer({ ...layerRef.current, x: next.x, y: next.y });
   };
 
   const onPointerUp = (event: React.PointerEvent) => {
-    if (!drag.current || !frame.current || !layer) {
-      setDragging(false);
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (!drag.current || !frame.current || !layerRef.current) {
+      if (pointers.current.size === 0) setDragging(false);
       drag.current = null;
       return;
     }
@@ -93,12 +136,12 @@ export function StoryEditor({
       setLayer(null);
     }
     drag.current = null;
-    setDragging(false);
+    if (pointers.current.size === 0) setDragging(false);
   };
 
   const share = async () => {
-    const file = await bakeStoryImage(photoUrl, layer);
-    onShare(file, layer?.text ?? '');
+    const file = await bakeStoryImage(photoUrl, layerRef.current);
+    onShare(file, layerRef.current?.text ?? '');
   };
 
   return (
@@ -147,10 +190,12 @@ export function StoryEditor({
               left: `${layer.x * 100}%`,
               top: `${layer.y * 100}%`,
               transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scale})`,
+              touchAction: 'none',
             }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
             onClick={event => event.stopPropagation()}
           >
             {layer.text}
@@ -162,7 +207,8 @@ export function StoryEditor({
                 event.stopPropagation();
                 const startX = event.clientX;
                 const startY = event.clientY;
-                const start = layer;
+                const start = layerRef.current;
+                if (!start) return;
                 const move = (next: PointerEvent) => {
                   const dx = next.clientX - startX;
                   const dy = next.clientY - startY;

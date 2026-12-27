@@ -28,6 +28,7 @@ import {
   type StoriesStore,
 } from '../lib/server/stories';
 import { HttpError } from '../lib/api/requireAuth';
+import { setFunnelStoreForTests } from '../lib/server/funnel';
 
 const NOW = 1_700_000_000_000;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9, 0x00, 0x01]);
@@ -158,6 +159,7 @@ function memoryStore(seed?: {
 
 afterEach(() => {
   setStoriesStoreForTests(null);
+  setFunnelStoreForTests(null);
 });
 
 describe('storiesEnabled flag', () => {
@@ -431,6 +433,27 @@ describe('story server rules', () => {
     );
     await deleteOwnStory('alice', 's1', 'web');
     assert.equal(store.stories.has('s1'), false);
+  });
+
+  it('emits story_posted, story_deleted, story_reported, and story_post_failed', async () => {
+    const events: string[] = [];
+    setFunnelStoreForTests({
+      async create() {},
+      async add(data) {
+        if (typeof data.event === 'string') events.push(data.event);
+      },
+    });
+    const store = memoryStore({
+      artists: [artist({ id: 'a1', ownerId: 'alice' })],
+    });
+    setStoriesStoreForTests(store);
+    const posted = await postStory({ uid: 'alice', artistId: 'a1', text: 'hi', bytes: JPEG, platform: 'web' });
+    await reportStory({ uid: 'bob', storyId: posted.id, reason: 'spam_scam', platform: 'ios' });
+    await deleteOwnStory('alice', posted.id, 'web');
+    const { recordStoryPostFailed } = await import('../lib/server/stories');
+    recordStoryPostFailed('alice', 'a1', 'web');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(events, ['story_posted', 'story_reported', 'story_deleted', 'story_post_failed']);
   });
 
   it('treats expired, hidden, blocked, and private stories as not visible', () => {
