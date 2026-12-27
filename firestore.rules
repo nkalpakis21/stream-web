@@ -1163,6 +1163,19 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Stories v1. Admin SDK only. Clients never read or write these collections.
+    match /stories/{storyId} {
+      allow read, write: if false;
+    }
+
+    match /storySeen/{uid} {
+      allow read, write: if false;
+    }
+
+    match /storyReports/{reportId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

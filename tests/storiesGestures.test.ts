@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import {
+  classifySwipe,
+  continueDrag,
+  createPinchTracker,
+  pinchPointerDown,
+  pinchPointerMove,
+  pinchPointerUp,
+  pinchTransform,
+  touchAngle,
+  touchDistance,
+} from '../lib/stories/gestures';
+
+describe('story gesture math', () => {
+  it('continues a drag from the current text position', () => {
+    assert.deepEqual(continueDrag({ x: 40, y: 80 }, 12, -6), { x: 52, y: 74 });
+    const next = continueDrag({ x: 0.4, y: 0.5 }, 40, -20, { width: 400, height: 800 });
+    assert.equal(next.x, 0.5);
+    assert.equal(next.y, 0.475);
+  });
+
+  it('pinches from the current scale and rotation using distance and angle', () => {
+    const start = { scale: 1.2, rotation: 10 };
+    const pinched = pinchTransform(start, 100, 0, 150, 30);
+    assert.equal(Math.round(pinched.scale * 1000) / 1000, 1.8);
+    assert.equal(pinched.rotation, 40);
+    assert.equal(touchDistance({ x: 0, y: 0 }, { x: 3, y: 4 }), 5);
+    assert.equal(Math.round(touchAngle({ x: 0, y: 0 }, { x: 0, y: 10 })), 90);
+  });
+
+  it('tracks a pinch when the second finger lands off the text', () => {
+    const tracker = createPinchTracker();
+    const layer = { scale: 1, rotation: 0 };
+    pinchPointerDown(tracker, 1, { x: 100, y: 100 }, layer);
+    pinchPointerDown(tracker, 2, { x: 200, y: 100 }, layer);
+    const next = pinchPointerMove(tracker, 2, { x: 200, y: 200 });
+    assert.ok(next);
+    assert.equal(Math.round((next?.scale ?? 0) * 1000) / 1000, 1.414);
+    assert.equal(Math.round(next?.rotation ?? 0), 45);
+    pinchPointerUp(tracker, 2);
+    assert.equal(pinchPointerMove(tracker, 1, { x: 110, y: 100 }), null);
+  });
+
+  it('keeps pinch tracking on the editor frame and the resize handle at every width', () => {
+    const editor = readFileSync('components/stories/StoryEditor.tsx', 'utf8');
+    const css = readFileSync('components/stories/stories.css', 'utf8');
+    assert.match(editor, /className="st-frame"[\s\S]*onPointerDown=\{onFramePointerDown\}/);
+    assert.match(editor, /createPinchTracker/);
+    assert.match(css, /\.st-frame \{[\s\S]*touch-action: none/);
+    assert.equal(css.includes('.st-handle { display: none; }'), false);
+  });
+
+  it('separates taps from swipe-down close and sideways artist changes', () => {
+    assert.equal(classifySwipe(4, 3), 'tap');
+    assert.equal(classifySwipe(8, 80), 'close');
+    assert.equal(classifySwipe(-90, 10), 'next-artist');
+    assert.equal(classifySwipe(90, 10), 'prev-artist');
+  });
+});
+
+describe('story event emission', () => {
+  it('sends story_viewed from the web viewer and keeps the other story events on the server', () => {
+    const viewer = readFileSync('components/stories/StoryViewer.tsx', 'utf8');
+    const server = readFileSync('lib/server/stories.ts', 'utf8');
+    const route = readFileSync('app/api/stories/route.ts', 'utf8');
+    assert.match(viewer, /reportStoryViewed/);
+    assert.match(readFileSync('lib/analytics/reportFunnel.ts', 'utf8'), /story_viewed/);
+    assert.match(server, /story_posted/);
+    assert.match(server, /story_deleted/);
+    assert.match(server, /story_reported/);
+    assert.match(server, /story_post_failed/);
+    assert.match(route, /recordStoryPostFailed/);
+  });
+});

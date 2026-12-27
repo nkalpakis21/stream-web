@@ -3477,3 +3477,28 @@ test('live chat messages are public reads and admin-sdk writes', async () => {
   await assertFails(getDoc(doc(dbFor('bob'), 'liveChatMessages/visible/likes/alice')));
   await assertFails(getDoc(doc(dbFor(null), 'liveChatMessages/visible/likes/alice')));
 });
+
+test('stories collections are admin-sdk only', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'stories/story-1'), {
+      artistId: 'artist-1',
+      ownerId: 'alice',
+      imageUrl: 'https://example.com/story.jpg',
+      status: 'live',
+    });
+    await setDoc(doc(db, 'storySeen/alice'), { storyIds: ['story-1'] });
+    await setDoc(doc(db, 'storyReports/story-1_bob'), { storyId: 'story-1', reporterUid: 'bob' });
+  });
+
+  for (const uid of [null, 'alice', 'bob']) {
+    const client = dbFor(uid);
+    await assertFails(getDoc(doc(client, 'stories/story-1')));
+    await assertFails(getDocs(collection(client, 'stories')));
+    await assertFails(setDoc(doc(client, 'stories/story-2'), { ownerId: uid || 'anon' }));
+    await assertFails(getDoc(doc(client, 'storySeen/alice')));
+    await assertFails(setDoc(doc(client, 'storySeen/alice'), { storyIds: [] }));
+    await assertFails(getDoc(doc(client, 'storyReports/story-1_bob')));
+    await assertFails(setDoc(doc(client, 'storyReports/story-1_alice'), { reporterUid: 'alice' }));
+  }
+});

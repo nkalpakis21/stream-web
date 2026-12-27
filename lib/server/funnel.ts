@@ -71,6 +71,11 @@ export const REPEAT_FUNNEL_EVENTS = [
   'podcast_play_started',
   'podcast_completed',
   'podcast_speed_changed',
+  'story_posted',
+  'story_post_failed',
+  'story_viewed',
+  'story_deleted',
+  'story_reported',
 ] as const;
 
 /**
@@ -96,6 +101,7 @@ const CLIENT_REPEAT_EVENTS = [
   'podcast_play_started',
   'podcast_completed',
   'podcast_speed_changed',
+  'story_viewed',
 ] as const;
 
 export const FUNNEL_EVENTS = [...FIRST_FUNNEL_EVENTS, ...REPEAT_FUNNEL_EVENTS] as const;
@@ -141,7 +147,7 @@ export const ARTIST_CREATED_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-const PROP_KEYS = ['artistId', 'songId', 'taskId', 'conversationId', 'messageId', 'episodeId', 'seriesId'] as const;
+const PROP_KEYS = ['artistId', 'songId', 'taskId', 'conversationId', 'messageId', 'episodeId', 'seriesId', 'storyId'] as const;
 const CREATE_OPTION_TAGS = ['instrumental', 'voice', 'lyrics', 'feel', 'energy'] as const;
 const OPTIONS_PROP =
   /^(instrumental|voice|lyrics|feel|energy)(,(instrumental|voice|lyrics|feel|energy))*$/;
