@@ -161,6 +161,16 @@ describe('podcasts v1 model', () => {
     assert.match(tab, /seriesEpisodes\.map\(episode/);
     assert.equal(tab.includes('#C8F542'), false);
     assert.equal(/\bmanager\b/i.test(tab), false);
+    assert.equal(tab.includes('AUTO_TITLE_PLACEHOLDER'), false);
+    assert.equal(tab.includes('Auto-generated from topic'), false);
+    assert.equal(tab.includes('setTitle'), false);
+    assert.match(
+      tab,
+      /generatePodcastEpisode\(user, \{\n                seriesId: nextSeriesId,\n                topicPrompt: topic,/
+    );
+    const copy = readFileSync('lib/podcasts/copy.ts', 'utf8');
+    assert.equal(copy.includes('AUTO_TITLE_PLACEHOLDER'), false);
+    assert.equal(copy.includes('Auto-generated from topic'), false);
   });
 
   it('parses script JSON wrapped in prose or markdown fences', () => {
