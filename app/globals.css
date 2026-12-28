@@ -701,3 +701,22 @@ html[data-ss-signed-in]:not([data-ss-recover-settled]) .ss-not-found-pending {
   }
 }
 
+.page-header {
+  min-height: 52px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg, #0a0a10);
+}
+
+.page-header-title {
+  margin: 0;
+  color: var(--ink, #f5f4f8);
+  font-family: var(--font-figtree), Figtree, sans-serif;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+

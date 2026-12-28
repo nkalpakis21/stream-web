@@ -37,6 +37,27 @@
   line-height: 20px;
 }
 
+.hh-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+
+.hh-more-spin {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--accent, #9b8fd9);
+  border-top-color: transparent;
+  border-radius: 999px;
+  animation: hh-more-spin 0.7s linear infinite;
+}
+
+@keyframes hh-more-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .hh-heat {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -177,14 +198,6 @@
   background: transparent;
   color: inherit;
   font-weight: 600;
-}
-
-.hh-end {
-  margin: 12px 0 0;
-  color: #8b8896;
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
 }
 
 @media (min-width: 640px) {

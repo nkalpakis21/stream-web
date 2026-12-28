@@ -9,7 +9,7 @@ import { isCoverModerationEnabled, resolveVisibleCover } from '@/lib/covers/mode
 const HEAT_LIMIT = 8;
 const DROPPED_LIMIT = 12;
 const SONGS_LIMIT = 24;
-const SONGS_FETCH = SONGS_LIMIT;
+const SONGS_FETCH = SONGS_LIMIT + 1;
 
 export const revalidate = 120;
 

@@ -2,13 +2,17 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 import { LoggedInEmptyCreateBanner, LoggedOutCreateBand } from '@/components/homepage/HomeCreateBands';
 import { EmptyAction } from '@/components/states/EmptyAction';
 import { MaybeArtistLink } from '@/components/songs/MaybeArtistLink';
 import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
+import { InfiniteScrollSentinel } from '@/components/discover/InfiniteScrollSentinel';
 import { resolveCoverPoster, type CoverFields } from '@/lib/covers/resolve';
+import { resolveVisibleCover } from '@/lib/covers/moderation';
 import { isOptimizableCoverUrl } from '@/lib/covers/optimizableImage';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import { useLiveChat } from '@/components/liveChat/useLiveChat';
@@ -17,8 +21,12 @@ import { PinnedWeek } from '@/components/homepage/PinnedWeek';
 import { StoriesHome } from '@/components/stories/StoriesHome';
 import { useStoriesEnabled } from '@/hooks/useStoriesEnabled';
 import { PodcastsShelf } from '@/components/podcasts/PodcastsShelf';
+import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
 import type { ArtistCoinQuote } from '@/lib/brand/coinStats';
+import type { SongDocument } from '@/types/firestore';
 import './home-h.css';
+
+const ALL_SONGS_PAGE = 24;
 
 export interface ListenTrack {
   id: string;
@@ -142,27 +150,102 @@ function SectionHead({
   );
 }
 
-function AllSongs({ initial }: { initial: ListenTrack[] }) {
+function presentHomeSong(
+  song: SongDocument,
+  artists: Record<string, ArtistCardDisplay>,
+  moderationEnabled: boolean
+): ListenTrack {
+  const display = artists[song.artistId];
+  const artistName = display?.name || 'Artist';
+  const artistPhotoUrl = display?.photoUrl ?? null;
+  const visible = resolveVisibleCover(song, {
+    enabled: moderationEnabled,
+    faceUrl: artistPhotoUrl,
+    artistName,
+  });
+  return {
+    id: song.id,
+    title: song.title,
+    artistName,
+    artistId: song.artistId,
+    artistPhotoUrl,
+    artistLinkable: display?.isPublic === true,
+    cover: visible.fields,
+    emptyInitials: visible.initials,
+    playCount: song.playCount ?? 0,
+    coin: null,
+  };
+}
+
+function AllSongs({ initial, hasMore: initialHasMore }: { initial: ListenTrack[]; hasMore?: boolean }) {
+  const moderationEnabled = useCoverModerationEnabled();
+  const [songs, setSongs] = useState(initial);
+  const [hasMore, setHasMore] = useState(Boolean(initialHasMore));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
+
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current || !hasMore || songs.length === 0) return;
+    const cursor = songs[songs.length - 1]?.id;
+    if (!cursor) return;
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      const response = await fetch(
+        `/api/discover/songs?sort=new&limit=${ALL_SONGS_PAGE}&cursor=${encodeURIComponent(cursor)}`
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        songs?: SongDocument[];
+        artists?: Record<string, ArtistCardDisplay>;
+        hasMore?: boolean;
+      };
+      const next = (data.songs ?? []).map(song =>
+        presentHomeSong(song, data.artists ?? {}, moderationEnabled)
+      );
+      setSongs(current => [
+        ...current,
+        ...next.filter(row => !current.some(have => have.id === row.id)),
+      ]);
+      setHasMore(data.hasMore === true);
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasMore, moderationEnabled, songs]);
+
   return (
     <section>
-      <SectionHead title="All songs" subtitle="Every playable song on Streamstar" />
-      {initial.length === 0 ? (
+      <SectionHead
+        title="All songs"
+        href="/discover"
+        action="See all"
+        subtitle="Every playable song on Streamstar"
+      />
+      {songs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-12">
           <EmptyAction message="No songs yet." href="/discover" label="Discover" />
         </div>
       ) : (
         <div className="hh-rows">
-          {initial.map(track => (
+          {songs.map(track => (
             <SongRowCard key={track.id} track={track} />
           ))}
         </div>
       )}
-      <p className="hh-end">Every playable song, newest first.</p>
+      {hasMore && !loadingMore ? (
+        <InfiniteScrollSentinel onIntersect={() => void loadMore()} enabled={!loadingMore} />
+      ) : null}
+      {loadingMore ? (
+        <div className="hh-more" aria-live="polite" aria-label="Loading more songs">
+          <span className="hh-more-spin" />
+        </div>
+      ) : null}
     </section>
   );
 }
 
-export function HomeListenShell({ heat, dropped, songs }: HomeListenShellProps) {
+export function HomeListenShell({ heat, dropped, songs, songsHasMore }: HomeListenShellProps) {
   const { user, loading: authLoading } = useAuth();
   const { hasArtists, loading: artistsLoading } = useOwnedArtistCount();
   const showLoggedOutBand = !authLoading && !user;
@@ -210,7 +293,7 @@ export function HomeListenShell({ heat, dropped, songs }: HomeListenShellProps) 
 
           <PodcastsShelf />
 
-          <AllSongs initial={songs} />
+          <AllSongs initial={songs} hasMore={songsHasMore} />
         </div>
       </div>
     </div>
