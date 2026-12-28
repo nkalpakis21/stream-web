@@ -236,7 +236,7 @@ export function StoriesHome() {
         <div className="st-scrim" onClick={() => setNeedArtist(false)}>
           <div className="st-dialog">
             <p>{STORY_CREATE_ARTIST_BODY}</p>
-            <button type="button" className="st-pick" onClick={() => go('/create')}>{STORY_CREATE_ARTIST}</button>
+            <button type="button" className="st-pick" onClick={() => go('/create?step=artist')}>{STORY_CREATE_ARTIST}</button>
           </div>
         </div>
       ) : null}

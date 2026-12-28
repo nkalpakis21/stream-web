@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { AuthGateCard } from '@/components/auth/AuthGateCard';
+import { CreateHub } from '@/components/create/CreateHub';
 import { OneFlowCreate } from '@/components/create/OneFlowCreate';
 import { currentReturnTo } from '@/lib/auth/returnTo';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
@@ -38,7 +39,11 @@ function CreatePageContent({ voices }: { voices: readonly PublicStreamstarVoice[
     );
   }
 
-  return <OneFlowCreate voices={voices} />;
+  if (searchParams.get('step') === 'artist') {
+    return <OneFlowCreate voices={voices} />;
+  }
+
+  return <CreateHub />;
 }
 
 export function CreatePageClient({ voices }: { voices: readonly PublicStreamstarVoice[] }) {

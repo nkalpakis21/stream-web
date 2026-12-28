@@ -364,10 +364,10 @@ describe('create screen', () => {
 
 describe('legacy create routes', () => {
   it('sends the old artist form to /create and keeps extra query params', () => {
-    assert.equal(legacyArtistCreateHref('tab=artists&new=1'), '/create');
-    assert.equal(legacyArtistCreateHref('tab=artists&new=1&ref=home'), '/create?ref=home');
+    assert.equal(legacyArtistCreateHref('tab=artists&new=1'), '/create?step=artist');
+    assert.equal(legacyArtistCreateHref('tab=artists&new=1&ref=home'), '/create?ref=home&step=artist');
     assert.equal(legacyArtistCreateHref('tab=songs&new=1'), null);
-    assert.equal(studioHrefFromCreateSearch('step=artist'), '/create');
+    assert.equal(studioHrefFromCreateSearch('step=artist'), '/create?step=artist');
     assert.equal(
       studioHrefFromCreateSearch('step=song&artistId=abc'),
       '/dashboard?tab=songs&new=1&artistId=abc'

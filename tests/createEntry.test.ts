@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   CREATE_ARTIST_HREF,
+  CREATE_HUB_HREF,
+  CREATE_PODCAST_HREF,
   CREATE_SONG_HREF,
   createEntryTarget,
   STUDIO_NEW_SONG_HREF,
   studioSongHref,
 } from '../lib/create/paths';
+import {
+  CREATE_ARTIST_TILE_BODY,
+  CREATE_ARTIST_TILE_TITLE,
+  CREATE_SONG_TILE_TITLE,
+} from '../lib/create/tiles';
 
 describe('generic Create routing', () => {
   it('opens the sheet only for a signed-in manager who already has an artist', () => {
@@ -17,20 +24,36 @@ describe('generic Create routing', () => {
     assert.equal(createEntryTarget({ signedIn: false, hasArtists: false }), 'create');
   });
 
-  it('sends New song to Studio and New artist to /create', () => {
-    assert.equal(CREATE_ARTIST_HREF, '/create');
+  it('sends New song to Studio and New artist to the artist form', () => {
+    assert.equal(CREATE_HUB_HREF, '/create');
+    assert.equal(CREATE_ARTIST_HREF, '/create?step=artist');
+    assert.equal(CREATE_PODCAST_HREF, '/dashboard?tab=podcasts');
     assert.equal(STUDIO_NEW_SONG_HREF, '/dashboard?tab=songs&new=1');
     assert.equal(CREATE_SONG_HREF, STUDIO_NEW_SONG_HREF);
     assert.equal(studioSongHref('artist-1'), '/dashboard?tab=songs&new=1&artistId=artist-1');
     assert.equal(studioSongHref(), CREATE_SONG_HREF);
     const sheet = readFileSync('components/create/CreateEntrySheet.tsx', 'utf8');
+    const hub = readFileSync('components/create/CreateHub.tsx', 'utf8');
+    const tile = readFileSync('components/create/CreatePlusTile.tsx', 'utf8');
+    const page = readFileSync('app/create/CreatePageClient.tsx', 'utf8');
     assert.match(sheet, /STUDIO_NEW_SONG_HREF/);
     assert.match(sheet, /CREATE_ARTIST_HREF/);
-    assert.match(sheet, /New song/);
-    assert.match(sheet, /New artist/);
-    assert.match(sheet, /Name and an optional face/);
+    assert.match(sheet, /CREATE_SONG_TILE_TITLE/);
+    assert.match(sheet, /CREATE_ARTIST_TILE_TITLE/);
+    assert.match(sheet, /CREATE_ARTIST_TILE_BODY/);
+    assert.equal(CREATE_SONG_TILE_TITLE, 'Song');
+    assert.equal(CREATE_ARTIST_TILE_TITLE, 'Artist');
+    assert.equal(CREATE_ARTIST_TILE_BODY, 'Name and optional face.');
     assert.equal(sheet.includes('first song'), false);
+    assert.match(sheet, /CreatePlusTile/);
+    assert.match(hub, /CreatePlusTile/);
+    assert.match(tile, /create-plus-square/);
+    assert.match(page, /CreateHub/);
+    assert.match(page, /step'\) === 'artist'/);
     assert.match(sheet, /rounded-\[12px\]/);
     assert.doesNotMatch(sheet, /#C8F542|lime/);
+    assert.doesNotMatch(hub, /#C8F542|lime/);
+    assert.equal(/\bmanager\b/i.test(sheet), false);
+    assert.equal(/\bmanager\b/i.test(hub), false);
   });
 });

@@ -315,7 +315,7 @@ export function CreativeSongForm({
         <p className="text-muted-foreground mb-4">Create an artist first, then generate a song.</p>
         <button
           type="button"
-          onClick={() => router.push('/create')}
+          onClick={() => router.push('/create?step=artist')}
           className="text-primary hover:opacity-80 transition-opacity font-medium"
         >
           Create an artist →
