@@ -421,7 +421,6 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
             lore: '',
             vocalIdentity: null,
             avatarURL: faceUrlRef.current,
-            isPublic: true,
             pumpFun,
           });
           if (pumpFun.mint && coinMetadataId) {

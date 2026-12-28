@@ -15,7 +15,6 @@ import { resolveVisibleCover, type CoverModerationStatus } from '@/lib/covers/mo
 import { artistFaceSources, songCoverCandidates } from '@/lib/images/artistFace';
 import { useCoverModerationEnabled } from '@/components/providers/CoverModerationProvider';
 import { CoverModerationNotice } from '@/components/songs/CoverModerationNotice';
-import { songShowsPrivateTag } from '@/lib/artists/ownerSongs';
 import { isPubliclyPlayable } from '@/lib/songs/catalogAudio';
 import { db } from '@/lib/firebase/config';
 import { getSongPath } from '@/lib/firebase/collections';
@@ -33,7 +32,6 @@ import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
 import type { ComponentType } from 'react';
 import { ArtistLinePlayCount } from '@/components/songs/PlayCount';
 import { formatPlayCount } from '@/lib/format/playCount';
-import { PrivateSongTag } from '@/components/songs/PrivateSongTag';
 import { UnavailableAudioRow } from '@/components/songs/UnavailableAudioRow';
 import { SWITCH_TAKE_LABEL, seedHasTwoTakes } from '@/lib/songs/takes';
 import { BEAT_READY_STUDIO_LABEL, studioBeatLabel } from '@/lib/songs/beatFirst';
@@ -115,7 +113,6 @@ export function SongCard({
   const showPlayCount = formatPlayCount(shown.playCount) != null;
   const linkable = artist?.isPublic === true;
   const photoUrl = artist?.photoUrl ?? null;
-  const showPrivate = songShowsPrivateTag(shown, ownerCatalog);
   const visibleSong = statusOverride
     ? { ...shown, coverModeration: { status: statusOverride, checkedAt: null, labels: null } }
     : shown;
@@ -202,18 +199,15 @@ export function SongCard({
         </div>
       ) : null}
       <div className={isCompact ? 'p-2' : 'p-3'}>
-        <div className={showPrivate ? 'flex min-w-0 items-center gap-2' : undefined}>
-          <Link href={`/songs/${shown.id}`} className={showPrivate ? 'block min-w-0' : 'block'}>
-            <h3
-              className={showPrivate ? 'truncate font-semibold' : 'font-semibold line-clamp-2'}
-              style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
-              data-entity="track"
-            >
-              {shown.title}
-            </h3>
-          </Link>
-          {showPrivate ? <PrivateSongTag /> : null}
-        </div>
+        <Link href={`/songs/${shown.id}`} className="block">
+          <h3
+            className="font-semibold line-clamp-2"
+            style={{ fontSize: 14, lineHeight: '20px', color: 'var(--ink)' }}
+            data-entity="track"
+          >
+            {shown.title}
+          </h3>
+        </Link>
         {beatReady ? <BeatReadyTag songId={shown.id} /> : null}
         {name || showTicker || showPlayCount ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">

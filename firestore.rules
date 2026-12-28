@@ -316,7 +316,6 @@ service cloud.firestore {
     function songServerFieldsUnchanged() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'title',
-        'isPublic',
         'updatedAt',
         'deletedAt',
         'currentVersionId',
@@ -330,7 +329,7 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 300
-        && request.resource.data.isPublic is bool;
+        && request.resource.data.isPublic == resource.data.isPublic;
     }
 
     // Create may store playCount 0 and null cover fields (TF 15 setDoc).
@@ -515,7 +514,7 @@ service cloud.firestore {
         && isValidArtistName(request.resource.data.name)
         && request.resource.data.nameLowercase == request.resource.data.name.lower()
         && request.resource.data.deletedAt == null
-        && request.resource.data.isPublic is bool
+        && request.resource.data.isPublic == true
         && pumpFunOnCreate()
         && xOnCreate()
         && coinMetadataClean()

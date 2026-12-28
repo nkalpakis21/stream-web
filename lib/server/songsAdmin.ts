@@ -162,11 +162,10 @@ export async function adminIncrementPlayCount(
 
 export async function adminUpdateSongOwnerFields(
   songId: string,
-  fields: { title?: string; isPublic?: boolean; incrementPlayCount?: boolean }
+  fields: { title?: string; incrementPlayCount?: boolean }
 ): Promise<void> {
   const updates: Record<string, unknown> = {};
   if (fields.title !== undefined) updates.title = fields.title;
-  if (fields.isPublic !== undefined) updates.isPublic = fields.isPublic;
   if (fields.incrementPlayCount) updates.playCount = FieldValue.increment(1);
   if (Object.keys(updates).length === 0) return;
   await getAdminDb().collection(COLLECTIONS.songs).doc(songId).update(updates);

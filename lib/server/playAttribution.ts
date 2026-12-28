@@ -23,7 +23,7 @@ export function parsePlayBackground(value: unknown): boolean | null {
 export type SongPatch =
   | { mode: 'invalid'; error: string }
   | { mode: 'increment'; source: PlaySource | null; background: boolean | null }
-  | { mode: 'owner'; hasPlay: boolean; hasTitle: boolean; hasPublic: boolean };
+  | { mode: 'owner'; hasPlay: boolean; hasTitle: boolean };
 
 /**
  * Increment-only bodies accept `source` and `background` and ignore every
@@ -32,16 +32,15 @@ export type SongPatch =
 export function songPatchMode(record: Record<string, unknown>): SongPatch {
   const hasPlay = Object.prototype.hasOwnProperty.call(record, 'playCount');
   const hasTitle = Object.prototype.hasOwnProperty.call(record, 'title');
-  const hasPublic = Object.prototype.hasOwnProperty.call(record, 'isPublic');
 
-  if (!hasPlay && !hasTitle && !hasPublic) {
+  if (!hasPlay && !hasTitle) {
     return { mode: 'invalid', error: 'No valid fields to update' };
   }
   if (hasPlay && record.playCount !== 'increment') {
     return { mode: 'invalid', error: 'playCount only accepts "increment"' };
   }
 
-  if (!hasTitle && !hasPublic) {
+  if (!hasTitle) {
     return {
       mode: 'increment',
       source: Object.prototype.hasOwnProperty.call(record, 'source')
@@ -53,10 +52,10 @@ export function songPatchMode(record: Record<string, unknown>): SongPatch {
     };
   }
 
-  const allowed = new Set(['playCount', 'title', 'isPublic']);
+  const allowed = new Set(['playCount', 'title']);
   const unknown = Object.keys(record).find((key) => !allowed.has(key));
   if (unknown) return { mode: 'invalid', error: `Unsupported field: ${unknown}` };
-  return { mode: 'owner', hasPlay, hasTitle, hasPublic };
+  return { mode: 'owner', hasPlay, hasTitle };
 }
 
 export type PlayAttribution = {

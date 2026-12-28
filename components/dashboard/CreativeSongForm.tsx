@@ -172,7 +172,6 @@ export function CreativeSongForm({
             artistId: formData.artistId,
             artistVersionId: selectedArtist.currentVersionId,
             title: formData.title,
-            isPublic: true,
             idempotencyKey,
             prompt: formData.prompt,
             ...(customLyrics ? { lyrics: customLyrics } : {}),
