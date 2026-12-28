@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { ANALYTICS_EVENTS, trackEvent } from '@/lib/analytics/track';
-import { CREATE_ARTIST_HREF } from '@/lib/create/paths';
 
 export function LoggedOutCreateBand() {
   const keepListening = () => {
@@ -22,7 +21,7 @@ export function LoggedOutCreateBand() {
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Link
-          href={CREATE_ARTIST_HREF}
+          href="/dashboard"
           className="listen-btn-primary"
           onClick={() => trackEvent(ANALYTICS_EVENTS.CTA_CREATE_HOME_LOGGED_OUT)}
         >
@@ -44,7 +43,7 @@ export function LoggedInEmptyCreateBanner() {
         No artists yet. Create your first AI artist, then generate a song.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Link href={CREATE_ARTIST_HREF} className="listen-btn-primary">
+        <Link href="/dashboard" className="listen-btn-primary">
           Create your first artist
         </Link>
         <Link href="/dashboard" className="listen-btn-ghost">

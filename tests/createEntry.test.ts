@@ -38,6 +38,9 @@ describe('generic Create routing', () => {
     const hub = readFileSync('components/create/CreateHub.tsx', 'utf8');
     const tile = readFileSync('components/create/CreatePlusTile.tsx', 'utf8');
     const page = readFileSync('app/create/CreatePageClient.tsx', 'utf8');
+    const header = readFileSync('components/navigation/SiteHeader.tsx', 'utf8');
+    const tabs = readFileSync('components/navigation/MobileTabBar.tsx', 'utf8');
+    const overview = readFileSync('components/dashboard/OverviewTab.tsx', 'utf8');
     assert.match(sheet, /STUDIO_NEW_SONG_HREF/);
     assert.match(sheet, /CREATE_ARTIST_HREF/);
     assert.match(sheet, /CREATE_SONG_TILE_TITLE/);
@@ -56,8 +59,15 @@ describe('generic Create routing', () => {
     assert.match(css, /max-width: 165px/);
     assert.match(css, /border-radius: 20px/);
     assert.match(css, /font-size: 30px/);
-    assert.match(page, /CreateHub/);
+    assert.match(css, /is-studio/);
+    assert.match(css, /112px/);
+    assert.match(page, /\/dashboard/);
     assert.match(page, /step'\) === 'artist'/);
+    assert.equal(header.includes('>Create<'), false);
+    assert.equal(header.includes('Create artist'), false);
+    assert.match(header, /Studio/);
+    assert.equal(tabs.includes('Create'), false);
+    assert.match(overview, /StudioCreateTiles/);
     assert.match(sheet, /rounded-\[12px\]/);
     assert.doesNotMatch(sheet, /#C8F542|lime/);
     assert.doesNotMatch(hub, /#C8F542|lime/);

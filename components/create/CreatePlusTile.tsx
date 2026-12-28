@@ -11,6 +11,7 @@ type CreatePlusTileProps = {
   disabled?: boolean;
   selected?: boolean;
   accessibilityLabel?: string;
+  density?: 'default' | 'studio';
 };
 
 export function CreatePlusTile({
@@ -21,8 +22,9 @@ export function CreatePlusTile({
   disabled = false,
   selected = false,
   accessibilityLabel,
+  density = 'default',
 }: CreatePlusTileProps) {
-  const className = `create-plus-tile${selected ? ' is-selected' : ''}`;
+  const className = `create-plus-tile${density === 'studio' ? ' is-studio' : ''}${selected ? ' is-selected' : ''}`;
   const label = accessibilityLabel ?? headline;
   const body = (
     <>

@@ -86,6 +86,69 @@
   line-height: 16px;
 }
 
+.create-plus-grid.is-studio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 112px));
+  gap: 10px;
+  margin: 20px 0 24px;
+}
+
+.create-plus-tile.is-studio {
+  width: 100%;
+  max-width: 112px;
+}
+
+.create-plus-tile.is-studio .create-plus-square {
+  border-radius: 17px;
+}
+
+.create-plus-tile.is-studio .create-plus-icon {
+  font-size: 25px;
+}
+
+.create-plus-tile.is-studio .create-plus-headline {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.create-plus-tile.is-studio .create-plus-sub {
+  font-size: 11px;
+  line-height: 14px;
+  white-space: normal;
+}
+
+@media (min-width: 768px) {
+  .create-plus-grid.is-studio {
+    grid-template-columns: repeat(3, 156px);
+    gap: 16px;
+    margin: 24px 0 28px;
+  }
+
+  .create-plus-tile.is-studio {
+    max-width: 156px;
+  }
+
+  .create-plus-tile.is-studio .create-plus-square {
+    border-radius: 20px;
+  }
+
+  .create-plus-tile.is-studio .create-plus-icon {
+    font-size: 30px;
+  }
+
+  .create-plus-tile.is-studio .create-plus-headline {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .create-plus-tile.is-studio .create-plus-sub {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+
 @media (min-width: 768px) {
   .create-plus-tile {
     width: 172px;
