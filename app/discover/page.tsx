@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { DiscoverSongCard } from '@/components/discover/DiscoverSongCard';
 import { InfiniteScrollSentinel } from '@/components/discover/InfiniteScrollSentinel';
-import { SongCardSkeleton, SongCardSkeletonGrid } from '@/components/discover/SongCardSkeleton';
+import {
+  DISCOVER_SONG_GRID,
+  SongCardSkeleton,
+  SongCardSkeletonGrid,
+} from '@/components/discover/SongCardSkeleton';
 import { DiscoverPageSkeleton } from '@/components/discover/DiscoverPageSkeleton';
 import { EmptyAction } from '@/components/states/EmptyAction';
 import { useInfiniteSongs, type DiscoverSort } from '@/hooks/useInfiniteSongs';
@@ -120,11 +124,9 @@ function DiscoverPageInner() {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <section className="mb-12">
-          <h1 className="listen-h1 mb-8">Discover</h1>
-
-          <form onSubmit={handleSearch} className="mb-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <section className="mb-6">
+          <form onSubmit={handleSearch} className="mb-4">
             <label className="relative block min-w-0">
               <span className="sr-only">Search</span>
               <Search
@@ -155,7 +157,7 @@ function DiscoverPageInner() {
         </section>
 
         {loading ? (
-          <SongCardSkeletonGrid showCluster />
+          <SongCardSkeletonGrid className={DISCOVER_SONG_GRID} compact count={12} />
         ) : error ? (
           <div className="p-12 border-2 border-dashed border-border rounded-xl text-center bg-muted/30">
             <p className="text-muted-foreground text-lg mb-4">
@@ -185,31 +187,23 @@ function DiscoverPageInner() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {songs.map((song, index) => (
-                <div
+            <div className={DISCOVER_SONG_GRID}>
+              {songs.map(song => (
+                <DiscoverSongCard
                   key={song.id}
-                  className="animate-in fade-in slide-in-from-bottom-4"
-                  style={{
-                    animationDelay: `${Math.min(index * 50, 500)}ms`,
-                    animationFillMode: 'both',
-                  }}
-                >
-                  <DiscoverSongCard
-                    song={song}
-                    artistName={artistNames.get(song.id)}
-                    artist={artists.get(song.artistId) ?? null}
-                    coin={quoteBySong.get(song.id) ?? null}
-                    ticker={coinBadgeBySong.get(song.id)?.ticker}
-                    coinIcon={coinBadgeBySong.get(song.id)?.iconSrc}
-                  />
-                </div>
+                  song={song}
+                  artistName={artistNames.get(song.id)}
+                  artist={artists.get(song.artistId) ?? null}
+                  coin={quoteBySong.get(song.id) ?? null}
+                  ticker={coinBadgeBySong.get(song.id)?.ticker}
+                  coinIcon={coinBadgeBySong.get(song.id)?.iconSrc}
+                />
               ))}
 
               {loadingMore && (
                 <>
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <SongCardSkeleton key={`skeleton-${i}`} showCluster />
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <SongCardSkeleton key={`skeleton-${i}`} compact />
                   ))}
                 </>
               )}
@@ -223,11 +217,8 @@ function DiscoverPageInner() {
             )}
 
             {loadingMore && (
-              <div className="py-8 text-center">
-                <div className="inline-flex items-center gap-3 text-muted-foreground">
-                  <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-                  <span className="text-sm font-medium">Loading more songs...</span>
-                </div>
+              <div className="py-4 text-center" aria-live="polite" aria-label="Loading more songs">
+                <div className="inline-flex h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
               </div>
             )}
           </>

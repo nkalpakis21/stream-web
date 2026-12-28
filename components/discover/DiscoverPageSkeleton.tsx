@@ -1,17 +1,19 @@
-import { SongCardSkeletonGrid } from '@/components/discover/SongCardSkeleton';
+import {
+  DISCOVER_SONG_GRID,
+  SongCardSkeletonGrid,
+} from '@/components/discover/SongCardSkeleton';
 
 /**
- * Same chrome as Discover (title, search, Heat/New) so the grid can fill in
- * without the header moving.
+ * Same chrome as Discover (search, Heat/New) so the grid can fill in
+ * without the controls moving.
  */
 export function DiscoverPageSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <section className="mb-12">
-          <h1 className="listen-h1 mb-8">Discover</h1>
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <section className="mb-6">
           <div
-            className="mb-6 h-12 w-full rounded-xl border"
+            className="mb-4 h-12 w-full rounded-xl border"
             style={{
               borderRadius: 'var(--radius, 12px)',
               borderColor: 'var(--line)',
@@ -30,7 +32,7 @@ export function DiscoverPageSkeleton() {
             />
           </div>
         </section>
-        <SongCardSkeletonGrid showCluster />
+        <SongCardSkeletonGrid className={DISCOVER_SONG_GRID} compact />
       </main>
     </div>
   );

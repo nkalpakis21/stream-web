@@ -19,6 +19,14 @@ export function studioSeriesEpisodeCount(
   return episodesForSeries(episodes, seriesId).length;
 }
 
+export function podcastSeriesCoverUrl(
+  series: { id: string; coverUrl?: string | null },
+  episodes: readonly { seriesId: string; coverUrl?: string | null }[]
+): string | null {
+  if (series.coverUrl) return series.coverUrl;
+  return episodesForSeries(episodes, series.id).find(episode => episode.coverUrl)?.coverUrl ?? null;
+}
+
 export function seriesStudioStatus(
   episodes: readonly Pick<PodcastEpisode, 'seriesId' | 'status'>[],
   seriesId: string

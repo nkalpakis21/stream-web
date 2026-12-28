@@ -2,12 +2,8 @@
   box-sizing: border-box;
   width: min(560px, 100%);
   margin: 0 auto;
-  padding: 32px 16px 96px;
+  padding: 16px 16px 96px;
   font-family: var(--font-figtree), system-ui, sans-serif;
-}
-
-.account-settings-title {
-  margin: 0 0 28px;
 }
 
 .blocked-accounts-heading {

@@ -115,8 +115,8 @@ describe('private artist song cards', () => {
     assert.match(discover, /Nova/);
     assert.equal(discover.includes('href="/artists/private-artist"'), false);
     assert.match(discover, /href="\/artists\/public-artist"/);
-    assert.match(discover, /artist-index-face-initials/);
-    assert.match(discover, />HB</);
+    assert.match(discover, /Hidden Band/);
+    assert.match(discover, /cover-media/);
 
     const cover = {
       albumCoverPath: null,
@@ -187,8 +187,10 @@ describe('private artist song cards', () => {
     assert.match(home, />Just dropped</);
     assert.match(home, />All songs</);
     assert.match(home, /Every playable song on Streamstar/);
+    assert.equal(home.includes('Every playable song, newest first.'), false);
     assert.match(home, /1\.2K/);
-    assert.equal(home.includes('See all'), false);
+    assert.match(home, /See all/);
+    assert.match(home, /href="\/discover"/);
     assert.equal(home.includes('Load more'), false);
     assert.equal(home.includes('href="/artists/private-artist"'), false);
     assert.match(home, /href="\/artists\/public-artist"/);

@@ -35,6 +35,8 @@ interface PlayableArtProps {
   sharePage?: boolean;
   /** Initials when moderation hides the cover and the artist has no face. */
   emptyInitials?: string | null;
+  /** Discover grid: 8px corners and a smaller play control. */
+  compact?: boolean;
 }
 
 export function PlayableArt({
@@ -50,7 +52,10 @@ export function PlayableArt({
   className = '',
   sharePage = false,
   emptyInitials = null,
+  compact = false,
 }: PlayableArtProps) {
+  const radius = compact ? 'rounded-[8px]' : 'rounded-cover';
+  const coverSizes = compact ? '(max-width: 640px) 25vw, 16vw' : '(max-width: 768px) 50vw, 25vw';
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
   const [resolvedAudio, setResolvedAudio] = useState<string | null>(audioUrlProp ?? null);
   const [loading, setLoading] = useState(false);
@@ -116,17 +121,18 @@ export function PlayableArt({
 
   return (
     <div
-      className={`rounded-cover ${className}`}
+      className={`${radius} ${className}`}
       style={playingCover ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}
     >
-      <div className="relative aspect-square overflow-hidden rounded-cover">
+      <div className={`relative aspect-square overflow-hidden ${radius}`}>
         {href ? (
           <Link href={href} className="absolute inset-0" aria-label={`${title} by ${artistName}`}>
             <CoverMedia
               cover={coverFields}
               title={title}
               playback={playback}
-              sizes="(max-width: 768px) 50vw, 25vw"
+              sizes={coverSizes}
+              rounded={radius}
               emptyInitials={emptyInitials}
             />
           </Link>
@@ -135,7 +141,8 @@ export function PlayableArt({
             cover={coverFields}
             title={title}
             playback={playback}
-            sizes="(max-width: 768px) 50vw, 25vw"
+            sizes={coverSizes}
+            rounded={radius}
             emptyInitials={emptyInitials}
           />
         )}
@@ -143,23 +150,25 @@ export function PlayableArt({
         <button
           type="button"
           onClick={onPlay}
-          className="song-play-orb absolute inset-0 z-10 m-auto flex h-12 w-12 items-center justify-center bg-black/55 text-white shadow-lg"
+          className={`song-play-orb absolute inset-0 z-10 m-auto flex items-center justify-center bg-black/55 text-white shadow-lg ${
+            compact ? 'h-8 w-8' : 'h-12 w-12'
+          }`}
           aria-label={showPause ? `Pause ${title}` : `Play ${title}`}
         >
           {loading ? (
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
           ) : showPause ? (
-            <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+            <svg className={compact ? 'h-4 w-4' : 'h-6 w-6'} fill="currentColor" viewBox="0 0 24 24">
               <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
             </svg>
           ) : (
-            <svg className="ml-0.5 h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+            <svg className={`${compact ? 'h-4 w-4' : 'h-6 w-6'} ml-0.5`} fill="currentColor" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z" />
             </svg>
           )}
         </button>
 
-        {clock ? (
+        {clock && !compact ? (
           <span className="absolute bottom-2 right-2 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
             {clock}
           </span>
