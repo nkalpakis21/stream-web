@@ -30,7 +30,7 @@ export function OverviewTab({
       {recentArtists.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold tracking-tight">Your artists</h2>
+            <h2 className="text-[21px] leading-7 font-bold tracking-tight">Your artists</h2>
             <Link
               href="/dashboard?tab=artists"
               className="text-sm text-primary hover:opacity-80 transition-opacity"
@@ -50,7 +50,7 @@ export function OverviewTab({
       {recentSongs.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold tracking-tight">Your songs</h2>
+            <h2 className="text-[21px] leading-7 font-bold tracking-tight">Your songs</h2>
             <Link
               href="/dashboard?tab=songs"
               className="text-sm text-primary hover:opacity-80 transition-opacity"

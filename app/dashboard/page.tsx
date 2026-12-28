@@ -108,7 +108,7 @@ function DashboardContent() {
       >
         {songCreateOpen ? null : (
           <div className="mb-8">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-2 text-foreground">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight mb-2 text-foreground">
               Studio
             </h1>
             <p className="text-muted-foreground">

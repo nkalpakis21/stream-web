@@ -58,12 +58,12 @@ html.listen body {
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Figtree semibold for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
+/* Figtree semibold for H1 34/40, the unavailable heading 24/27, and section titles 24/29. */
 html.listen main h1,
 html.listen .listen-h1 {
   font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
-  font-size: 40px;
+  font-size: 34px;
   line-height: 1.15;
   letter-spacing: -0.025em;
   text-transform: none;
@@ -72,38 +72,38 @@ html.listen .listen-h1 {
 @media (min-width: 768px) {
   html.listen main h1,
   html.listen .listen-h1 {
-    font-size: 48px;
+    font-size: 40px;
   }
 }
 
 /* Song detail title stays smaller so the header takes less vertical space. */
 html.listen .listen-h1.song-stage-title {
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.15;
 }
 
 @media (min-width: 768px) {
   html.listen .listen-h1.song-stage-title {
-    font-size: 32px;
+    font-size: 27px;
   }
 }
 
-/* Unavailable song page only. Other listen-h1 headings stay 40/48. */
+/* Unavailable song page only. Other listen-h1 headings stay 34/40. */
 html.listen .listen-h1.song-unavailable-title {
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.2;
 }
 
 @media (min-width: 768px) {
   html.listen .listen-h1.song-unavailable-title {
-    font-size: 32px;
+    font-size: 27px;
   }
 }
 
 html.listen .listen-title {
   font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.2;
   letter-spacing: -0.025em;
   text-transform: none;
@@ -111,7 +111,7 @@ html.listen .listen-title {
 
 @media (min-width: 768px) {
   html.listen .listen-title {
-    font-size: 34px;
+    font-size: 29px;
   }
 }
 

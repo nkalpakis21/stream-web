@@ -24,7 +24,7 @@ export function ArtistPageSkeleton({ showCoin = false }: { showCoin?: boolean })
         <div className="mb-8 h-8 w-24 animate-pulse rounded bg-muted" />
         <SongCardSkeletonGrid count={8} />
         <div className="mt-12 border-t border-border pt-8">
-          <h2 className="mb-6 text-2xl font-bold">Comments</h2>
+          <h2 className="mb-6 text-[21px] leading-7 font-bold">Comments</h2>
           <CommentSkeletonList />
         </div>
       </main>

@@ -100,7 +100,7 @@ function SignInPageContent() {
             <div className="mb-6 flex justify-center">
               <Logo />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight mb-3 text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight mb-3 text-foreground">
               Sign in
             </h1>
             <p className="text-lg text-muted-foreground">

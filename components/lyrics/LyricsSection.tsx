@@ -89,7 +89,7 @@ export function LyricsSection({
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-foreground tracking-tight">Lyrics</h3>
+                  <h3 className="text-[21px] leading-7 font-bold text-foreground tracking-tight">Lyrics</h3>
                   <p className="text-sm text-muted-foreground mt-0.5">Tap to {isExpanded ? 'collapse' : 'expand'}</p>
                 </div>
               </div>
