@@ -67,7 +67,7 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
       >
         <h2
           id="create-entry-title"
-          className="font-playfair text-[28px] font-semibold tracking-tight text-foreground sm:text-[34px]"
+          className="font-playfair text-[24px] font-semibold tracking-tight text-foreground sm:text-[29px]"
         >
           Create
         </h2>

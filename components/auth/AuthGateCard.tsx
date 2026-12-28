@@ -30,7 +30,7 @@ export function AuthGateCard({
 
   return (
     <div className="mx-auto max-w-md py-8 text-center">
-      <h2 className="mb-2 text-2xl font-bold tracking-tight text-foreground">{headline}</h2>
+      <h2 className="mb-2 text-[21px] leading-7 font-bold tracking-tight text-foreground">{headline}</h2>
       <p className="mb-6 text-muted-foreground">{why}</p>
       {showCreateSteps ? (
         <ol className="mb-6 flex items-center justify-center gap-2 text-sm">

@@ -36,7 +36,7 @@ export function SongsTab({
       {showForm ? (
         <div className="mb-6">
           <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
-          <h2 className="mt-1 font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[36px]">
+          <h2 className="mt-1 font-playfair text-[27px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[30px]">
             New song
           </h2>
           <p className="mt-2 text-sm leading-5 text-[#8B8896]">
@@ -45,7 +45,7 @@ export function SongsTab({
         </div>
       ) : (
         <div>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Generate song</h2>
+          <h2 className="text-[21px] leading-7 sm:text-2xl font-bold tracking-tight mb-2">Generate song</h2>
           <p className="text-muted-foreground">
             Pick an artist, add a title and prompt. The result is the player.
           </p>

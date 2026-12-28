@@ -16,8 +16,8 @@
   margin: 0;
   overflow: visible;
   font-family: var(--font-display, Figtree, sans-serif);
-  font-size: 28px;
-  line-height: 36px;
+  font-size: 24px;
+  line-height: 31px;
   font-weight: 600;
   letter-spacing: -0.025em;
   white-space: normal;

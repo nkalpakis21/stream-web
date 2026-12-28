@@ -9,7 +9,7 @@ export function DashboardPageSkeleton() {
     <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <div className="mb-8">
-          <h1 className="mb-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
             Studio
           </h1>
           <p className="text-muted-foreground">Create artists and generate songs.</p>

@@ -54,7 +54,7 @@ function SignInGate({
   return (
     <GateShell>
       <div className="max-w-md w-full text-center">
-        <h1 className="text-3xl font-bold mb-4">Investor Access</h1>
+        <h1 className="text-2xl font-bold mb-4">Investor Access</h1>
         <p className="text-muted-foreground mb-6">
           Please sign in to continue
         </p>
@@ -76,7 +76,7 @@ function DeniedGate() {
   return (
     <GateShell>
       <div className="max-w-md w-full text-center">
-        <h1 className="text-3xl font-bold mb-4">Access Denied</h1>
+        <h1 className="text-2xl font-bold mb-4">Access Denied</h1>
         <p className="text-muted-foreground mb-2">
           This page is restricted to authorized investors only.
         </p>
@@ -129,7 +129,7 @@ function InvestingMemo() {
 
         <div className="relative z-10 mx-auto max-w-3xl px-6 py-16 md:py-24 space-y-24 md:space-y-32">
           <section className="text-center space-y-6">
-            <h1 className="font-playfair text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight text-balance leading-[1.1]">
+            <h1 className="font-playfair text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-balance leading-[1.1]">
               Manage AI artists. Own the catalog.
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground leading-relaxed text-pretty max-w-2xl mx-auto">

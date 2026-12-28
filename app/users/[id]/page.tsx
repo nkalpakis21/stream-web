@@ -57,7 +57,7 @@ export default function UserProfilePage({ params }: { params: { id: string } }) 
   return (
     <main className="mx-auto flex max-w-lg items-center gap-4 px-4 py-12">
       <ProfileAvatar name={profile.name} photoURL={profile.photoURL} />
-      <h1 className="text-2xl font-semibold text-foreground">{profile.name}</h1>
+      <h1 className="text-[21px] font-semibold text-foreground">{profile.name}</h1>
     </main>
   );
 }

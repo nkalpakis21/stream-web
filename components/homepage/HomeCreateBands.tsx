@@ -13,7 +13,7 @@ export function LoggedOutCreateBand() {
 
   return (
     <section className="mb-6 rounded-xl border border-white/10 bg-card/60 p-5 sm:p-6">
-      <h2 className="font-playfair font-semibold tracking-[-0.02em] text-[#E8E6F2] text-[40px] leading-[44px] sm:text-[48px] sm:leading-[52px] md:text-[64px] md:leading-[68px]">
+      <h2 className="font-playfair font-semibold tracking-[-0.02em] text-[#E8E6F2] text-[34px] leading-[38px] sm:text-[40px] sm:leading-[44px] md:text-[54px] md:leading-[58px]">
         Create music. Go viral. Earn.
       </h2>
       <p className="mt-4 max-w-[34ch] font-sans text-[16px] font-normal leading-[23px] text-muted-foreground sm:text-[18px] sm:leading-[26px]">

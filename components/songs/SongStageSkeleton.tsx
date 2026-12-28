@@ -16,7 +16,7 @@ export function SongStageSkeleton() {
         <div className="mb-10 mt-6 h-4 w-40 animate-pulse rounded bg-muted" />
         <div className="mb-10 h-28 animate-pulse rounded-xl bg-muted" />
         <div className="mt-12 border-t border-border pt-8">
-          <h2 className="mb-6 text-2xl font-bold">Comments</h2>
+          <h2 className="mb-6 text-[21px] leading-7 font-bold">Comments</h2>
           <CommentSkeletonList />
         </div>
       </main>

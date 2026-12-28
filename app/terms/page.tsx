@@ -21,21 +21,21 @@ export default function TermsOfServicePage() {
 
           <div className="space-y-8 text-foreground">
             <section>
-              <h2 className="text-2xl font-semibold mb-4">1. Acceptance of Terms</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">1. Acceptance of Terms</h2>
               <p className="text-muted-foreground leading-relaxed">
                 By accessing or using Streamstar (&quot;the Service&quot;), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you disagree with any part of these terms, then you may not access the Service.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">2. Description of Service</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">2. Description of Service</h2>
               <p className="text-muted-foreground leading-relaxed">
                 Streamstar is a music app. You can listen to songs, create artists, and optionally launch an artist coin. The Service is for listening and creating artists — not a music generator.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">3. User Accounts</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">3. User Accounts</h2>
               <div className="space-y-4 text-muted-foreground">
                 <p className="leading-relaxed">
                   To use certain features of the Service, you must register for an account. You agree to:
@@ -51,7 +51,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">4. User Content</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">4. User Content</h2>
               <div className="space-y-4 text-muted-foreground">
                 <div>
                   <h3 className="text-xl font-medium mb-2 text-foreground">4.1 Ownership</h3>
@@ -82,7 +82,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">5. Songs and artists</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">5. Songs and artists</h2>
               <p className="text-muted-foreground leading-relaxed">
                 You can listen to songs and create artists on the Service. An artist may have an optional artist coin. You understand and agree that:
               </p>
@@ -94,14 +94,14 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">6. Intellectual Property</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">6. Intellectual Property</h2>
               <p className="text-muted-foreground leading-relaxed">
                 The Service and its original content, features, and functionality are owned by Streamstar and are protected by international copyright, trademark, patent, trade secret, and other intellectual property laws. You may not copy, modify, distribute, sell, or lease any part of the Service without our prior written consent.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">7. Prohibited Uses</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">7. Prohibited Uses</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
                 You agree not to use the Service:
               </p>
@@ -116,49 +116,49 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">8. Termination</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">8. Termination</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We may terminate or suspend your account and access to the Service immediately, without prior notice, for any reason, including if you breach these Terms. Upon termination, your right to use the Service will cease immediately. We may delete your account and content at any time after termination.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">9. Disclaimer of Warranties</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">9. Disclaimer of Warranties</h2>
               <p className="text-muted-foreground leading-relaxed">
                 THE SERVICE IS PROVIDED &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot; WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, SECURE, OR ERROR-FREE.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">10. Limitation of Liability</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">10. Limitation of Liability</h2>
               <p className="text-muted-foreground leading-relaxed">
                 TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL STREAMSTAR, ITS AFFILIATES, OR THEIR RESPECTIVE OFFICERS, DIRECTORS, EMPLOYEES, OR AGENTS BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF PROFITS, DATA, OR USE, ARISING OUT OF OR RELATING TO YOUR USE OF THE SERVICE.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">11. Indemnification</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">11. Indemnification</h2>
               <p className="text-muted-foreground leading-relaxed">
                 You agree to indemnify, defend, and hold harmless Streamstar and its affiliates from any claims, damages, losses, liabilities, and expenses (including attorneys&apos; fees) arising out of or relating to your use of the Service, your User Content, or your violation of these Terms.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">12. Governing Law</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">12. Governing Law</h2>
               <p className="text-muted-foreground leading-relaxed">
                 These Terms shall be governed by and construed in accordance with the laws of the jurisdiction in which Streamstar operates, without regard to its conflict of law provisions. Any disputes arising under these Terms shall be subject to the exclusive jurisdiction of the courts in that jurisdiction.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">13. Changes to Terms</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">13. Changes to Terms</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We reserve the right to modify or replace these Terms at any time. If a revision is material, we will provide at least 30 days notice prior to any new terms taking effect. What constitutes a material change will be determined at our sole discretion. Your continued use of the Service after any changes constitutes acceptance of the new Terms.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">14. Contact Information</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">14. Contact Information</h2>
               <p className="text-muted-foreground leading-relaxed">
                 If you have any questions about these Terms of Service, please contact us at:
               </p>
