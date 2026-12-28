@@ -14,7 +14,6 @@ import { verifiedViewerIdFromRequest } from '@/lib/server/viewer';
 import { shareGateForAudience } from '@/lib/songs/shareCard';
 import { songIsVisible } from '@/lib/songs/visibility';
 import { toPlain } from '@/lib/serialize/toPlain';
-import { maybePostSongLive, sweepDeferredXPosts } from '@/lib/x/postSong';
 import { hasObjectionableContent } from '@/lib/server/objectionable';
 
 export const dynamic = 'force-dynamic';
@@ -65,9 +64,8 @@ export async function GET(
 /**
  * Play-count-only `{ playCount: "increment" }` stays anonymous and rate-limited.
  * Optional `source` and `background` are accepted. Any other extra field on
- * that path is ignored. `title` and `isPublic` require the song owner, and
- * unknown fields on that path are rejected. A number `playCount` is never
- * accepted.
+ * that path is ignored. `title` requires the song owner, and unknown fields
+ * on that path are rejected. A number `playCount` is never accepted.
  *
  * A counted play logs `play_counted` and, in the same Admin update as
  * `playCount`, bumps `playsBySource.<source>` for `ios` | `android` | `web`
@@ -107,7 +105,7 @@ export async function PATCH(
       return NextResponse.json({ success: true });
     }
 
-    const { hasPlay, hasTitle, hasPublic } = parsed;
+    const { hasPlay, hasTitle } = parsed;
     let title: string | undefined;
     if (hasTitle) {
       if (typeof record.title !== 'string') {
@@ -121,9 +119,6 @@ export async function PATCH(
       if (hasObjectionableContent(title)) {
         return badRequest('objectionable_content');
       }
-    }
-    if (hasPublic && typeof record.isPublic !== 'boolean') {
-      return badRequest('isPublic must be a boolean');
     }
 
     const userId = await requireUser(request);
@@ -146,21 +141,8 @@ export async function PATCH(
 
     await adminUpdateSongOwnerFields(songId, {
       title,
-      isPublic: hasPublic ? (record.isPublic as boolean) : undefined,
       incrementPlayCount,
     });
-
-    if (record.isPublic === true) {
-      try {
-        const updated = await adminGetSong(songId);
-        if (updated?.isPublic) {
-          await maybePostSongLive(songId);
-          await sweepDeferredXPosts(8);
-        }
-      } catch (error) {
-        console.error('[API /songs] X song-live post failed:', error);
-      }
-    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

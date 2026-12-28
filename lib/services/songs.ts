@@ -57,7 +57,6 @@ export async function createSong(
     artistId: string;
     artistVersionId: string;
     title: string;
-    isPublic?: boolean;
     parentSongId?: string | null;
     collaborationType?: CollaborationType | null;
     /** Client id. A retry inside the window returns the same song. */
@@ -86,7 +85,6 @@ export async function createSong(
   }
   const now = Timestamp.now();
   const nowMs = now.toMillis();
-  const releasePublic = data.isPublic !== false;
   const idempotencyKey = isSongCreateIdempotencyKey(data.idempotencyKey)
     ? data.idempotencyKey
     : null;
@@ -132,10 +130,10 @@ export async function createSong(
           artistId: data.artistId,
           artistVersionId: data.artistVersionId,
           title: data.title,
-          // Hidden until the first audio file. A private create stays private.
+          // Hidden until the first audio file, then published.
           isPublic: false,
           audioReady: false,
-          ...(releasePublic ? { publicOnReady: true } : {}),
+          publicOnReady: true,
           ...(idempotencyKey ? { idempotencyKey } : {}),
           ...(createPrompt ? { createPrompt } : {}),
           ...(createLyrics ? { createLyrics } : {}),

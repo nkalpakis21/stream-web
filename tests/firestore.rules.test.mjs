@@ -358,6 +358,10 @@ test('nobody else can delete an artist or a user', async () => {
 test('owner can create an artist, including a launched coin, and cannot seize another uid', async () => {
   const alice = dbFor('alice');
   await assertSucceeds(setDoc(doc(alice, 'artists/newArtist'), artistData({ id: 'newArtist' })));
+  await assertFails(setDoc(doc(alice, 'artists/heldArtist'), artistData({
+    id: 'heldArtist',
+    isPublic: false,
+  })));
   await assertSucceeds(setDoc(doc(alice, 'artists/voiced'), artistData({
     id: 'voiced',
     voiceSlug: 'calla',
@@ -874,6 +878,7 @@ test('owner can retitle or soft-delete a song and cannot change ownerId or cover
   await assertFails(updateDoc(ref, { tokenMintAddress: 'MintAddress111', updatedAt: now }));
   await assertFails(updateDoc(doc(dbFor(null), 'songs/song1'), { title: 'Pwned' }));
   await assertFails(updateDoc(doc(dbFor('bob'), 'songs/song1'), { isPublic: false }));
+  await assertFails(updateDoc(doc(dbFor('alice'), 'songs/song1'), { isPublic: false }));
 });
 
 test('clients cannot write playCount, playsBySource, or playsBackground', async () => {
@@ -2472,7 +2477,7 @@ test('web client create payloads pass, and a missing or foreign owner is denied'
     styleDNA,
     lore: 'Launched',
     vocalIdentity: 'warm alto',
-    isPublic: false,
+    isPublic: true,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
