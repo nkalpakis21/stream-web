@@ -74,3 +74,32 @@ describe('story event emission', () => {
     assert.match(route, /recordStoryPostFailed/);
   });
 });
+
+describe('story editor and owner viewer', () => {
+  it('grows the text field, ends typing on an outside tap, and has no Done button', () => {
+    const editor = readFileSync('components/stories/StoryEditor.tsx', 'utf8');
+    const css = readFileSync('components/stories/stories.css', 'utf8');
+    assert.equal(editor.includes('STORY_DONE'), false);
+    assert.equal(editor.includes('placeholder='), false);
+    assert.match(editor, /className="st-type"/);
+    assert.match(editor, /if \(typingRef\.current\) \{\s*finishType\(\);/);
+    assert.match(editor, /if \(!gestureMoved\.current\) startType\(\);/);
+    assert.match(css, /\.st-type \{[\s\S]*display: inline-grid/);
+    assert.match(css, /\.st-type::after/);
+    assert.match(css, /min-width: 16px/);
+    assert.match(editor, /visualViewport/);
+    assert.match(editor, /typeTop \?\? placed\.y \* 100/);
+  });
+
+  it('opens Your story in the viewer and puts owner delete on a menu bar', () => {
+    const home = readFileSync('components/stories/StoriesHome.tsx', 'utf8');
+    const viewer = readFileSync('components/stories/StoryViewer.tsx', 'utf8');
+    assert.match(home, /if \(own && own\.kind === 'own' && own\.artists\.length > 0\) setViewer\('own'\)/);
+    assert.match(viewer, /className="st-ownerbar"/);
+    assert.match(viewer, /own && !menu/);
+    assert.match(viewer, /photo\.ownerId === viewerId/);
+    assert.match(viewer, /STORY_DELETE_TITLE/);
+    assert.match(viewer, /paused \|\| menu/);
+    assert.equal(viewer.includes("menu === 'menu' && own"), false);
+  });
+});

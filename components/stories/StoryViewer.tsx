@@ -215,19 +215,28 @@ export function StoryViewer({
                 {artist.name}
               </button>
               <span style={{ opacity: 0.72 }}>{storyAgeLabel(photo.postedAtMs, Date.now())}</span>
-              <button type="button" className="st-iconbtn" style={{ position: 'relative', marginLeft: 'auto' }} aria-label={STORY_A11Y_MORE} onClick={event => { event.stopPropagation(); setMenu('menu'); }}>⋯</button>
+              {!own ? (
+                <button type="button" className="st-iconbtn" style={{ position: 'relative', marginLeft: 'auto' }} aria-label={STORY_A11Y_MORE} onClick={event => { event.stopPropagation(); setMenu('menu'); }}>⋯</button>
+              ) : <span style={{ marginLeft: 'auto' }} />}
               <button type="button" className="st-iconbtn st-frame-close" style={{ position: 'relative' }} aria-label={STORY_A11Y_CLOSE} onClick={event => { event.stopPropagation(); onClose(); }}>×</button>
             </div>
           </>
+        ) : null}
+        {own && !menu ? (
+          <div
+            className="st-ownerbar"
+            onPointerDown={event => event.stopPropagation()}
+            onPointerUp={event => event.stopPropagation()}
+            onClick={event => event.stopPropagation()}
+          >
+            <button type="button" onClick={() => setMenu('delete')}>{STORY_DELETE}</button>
+          </div>
         ) : null}
       </div>
       <button type="button" className="st-arrow" style={{ right: 'calc(50% - 250px)' }} aria-label={STORY_A11Y_NEXT} onClick={goNext}>›</button>
       {menu ? (
         <div className="st-scrim" onClick={() => setMenu(null)}>
           <div className="st-dialog" onClick={event => event.stopPropagation()}>
-            {menu === 'menu' && own ? (
-              <button type="button" className="st-pick" onClick={() => setMenu('delete')}>{STORY_DELETE}</button>
-            ) : null}
             {menu === 'menu' && !own ? (
               <>
                 <button type="button" className="st-pick" onClick={() => {
