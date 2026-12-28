@@ -42,10 +42,6 @@
   padding: 0 16px;
 }
 
-.blocked-accounts-row + .blocked-accounts-row {
-  border-top: 1px solid #2a2a38;
-}
-
 .blocked-accounts-avatar {
   display: inline-flex;
   align-items: center;
