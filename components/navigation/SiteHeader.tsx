@@ -12,7 +12,7 @@ import { Logo } from '@/components/branding/Logo';
 import { CreateEntrySheet } from '@/components/create/CreateEntrySheet';
 import { authHref } from '@/lib/auth/returnTo';
 import { ANALYTICS_EVENTS, trackEvent } from '@/lib/analytics/track';
-import { CREATE_ARTIST_HREF, createEntryTarget } from '@/lib/create/paths';
+import { CREATE_HUB_HREF, createEntryTarget } from '@/lib/create/paths';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 import { isCreatePath } from '@/lib/listen/surface';
 import { isSongPagePath } from '@/lib/songs/paths';
@@ -130,7 +130,7 @@ export function SiteHeader() {
                 </button>
               ) : (
                 <Link
-                  href={CREATE_ARTIST_HREF}
+                  href={CREATE_HUB_HREF}
                   className="inline-flex items-center justify-center px-3 font-semibold sm:px-4"
                   style={iceCtaStyle}
                   onClick={() => trackEvent(ANALYTICS_EVENTS.CTA_CREATE_HEADER)}
@@ -145,7 +145,7 @@ export function SiteHeader() {
             <>
               {hideLoggedOutCreate ? null : (
                 <Link
-                  href={CREATE_ARTIST_HREF}
+                  href={CREATE_HUB_HREF}
                   className="inline-flex items-center justify-center px-3 font-semibold sm:px-4"
                   style={iceCtaStyle}
                   onClick={() => trackEvent(ANALYTICS_EVENTS.CTA_CREATE_HEADER)}

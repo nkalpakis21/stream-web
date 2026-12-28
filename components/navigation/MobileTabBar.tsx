@@ -7,7 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { CreateEntrySheet } from '@/components/create/CreateEntrySheet';
 import { authHref } from '@/lib/auth/returnTo';
 import { ANALYTICS_EVENTS, trackEvent } from '@/lib/analytics/track';
-import { CREATE_ARTIST_HREF, createEntryTarget } from '@/lib/create/paths';
+import { CREATE_HUB_HREF, createEntryTarget } from '@/lib/create/paths';
 import { useOwnedArtistCount } from '@/hooks/useOwnedArtistCount';
 
 const tabs = [
@@ -109,7 +109,7 @@ export function MobileTabBar() {
           </button>
         ) : (
           <Link
-            href={CREATE_ARTIST_HREF}
+            href={CREATE_HUB_HREF}
             onClick={() => trackEvent(ANALYTICS_EVENTS.CTA_CREATE_HEADER)}
             className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium ${
               createActive ? 'text-primary' : 'text-muted-foreground'

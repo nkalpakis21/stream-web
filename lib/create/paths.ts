@@ -1,6 +1,8 @@
-export const CREATE_ARTIST_HREF = '/create';
+export const CREATE_HUB_HREF = '/create';
+export const CREATE_ARTIST_HREF = '/create?step=artist';
+export const CREATE_PODCAST_HREF = '/dashboard?tab=podcasts';
 
-/** Generic Create (header and tab). Managers who already have an artist pick song or artist. */
+/** Generic Create (header and tab). Signed-in users who already have an artist pick song or artist. */
 export function createEntryTarget(input: {
   signedIn: boolean;
   hasArtists: boolean;
@@ -10,7 +12,7 @@ export function createEntryTarget(input: {
 }
 /** Additional songs for an artist who already exists. Not the artist create flow. */
 export const CREATE_SONG_HREF = '/dashboard?tab=songs&new=1';
-/** Old studio "new artist" URL. Bookmarks redirect to `/create`. */
+/** Old studio "new artist" URL. Bookmarks redirect to the artist form. */
 export const STUDIO_NEW_ARTIST_HREF = '/dashboard?tab=artists&new=1';
 export const STUDIO_NEW_SONG_HREF = '/dashboard?tab=songs&new=1';
 
@@ -30,7 +32,7 @@ function asParams(search: string | SearchLike | null | undefined): URLSearchPara
 
 /**
  * `/dashboard?tab=artists&new=1` is the retired artist form.
- * Drop those two keys and keep anything else on `/create`.
+ * Drop those two keys and keep anything else on the artist form.
  * Returns null when this is not that old URL.
  */
 export function legacyArtistCreateHref(search: string | SearchLike | null | undefined): string | null {
@@ -38,12 +40,13 @@ export function legacyArtistCreateHref(search: string | SearchLike | null | unde
   if (params.get('tab') !== 'artists' || params.get('new') !== '1') return null;
   params.delete('tab');
   params.delete('new');
+  params.set('step', 'artist');
   const qs = params.toString();
-  return qs ? `/create?${qs}` : '/create';
+  return `/create?${qs}`;
 }
 
 /**
- * Old `/create?step=` links. Artist steps stay on `/create`.
+ * Old `/create?step=` links. Artist steps stay on the artist form.
  * A song step still opens the studio song form and keeps `artistId`.
  */
 /** Create Song, optionally with the artist that should already be selected. */
@@ -66,7 +69,7 @@ export function studioHrefFromCreateSearch(
     return `/dashboard?${qs.toString()}`;
   }
 
-  params.delete('step');
+  params.set('step', 'artist');
   const qs = params.toString();
-  return qs ? `/create?${qs}` : '/create';
+  return `/create?${qs}`;
 }

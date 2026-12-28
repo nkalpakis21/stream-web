@@ -150,6 +150,9 @@ describe('podcasts v1 model', () => {
     assert.equal(seriesEpisodeCountLabel(2), '2 episodes');
 
     const tab = readFileSync('components/dashboard/PodcastsTab.tsx', 'utf8');
+    assert.match(tab, /CreatePlusTile/);
+    assert.match(tab, /NEW_EPISODE_TILE_TITLE/);
+    assert.match(tab, /NEW_EPISODE_TILE_BODY/);
     assert.match(tab, /openSeriesId/);
     assert.match(tab, /episodesForSeries/);
     assert.match(tab, /seriesStudioStatus/);
