@@ -38,6 +38,7 @@ export function StoryEditor({
   const [draft, setDraft] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [typeTop, setTypeTop] = useState<number | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const layerRef = useRef<StoryTextLayer | null>(null);
@@ -85,6 +86,35 @@ export function StoryEditor({
 
   useEffect(() => {
     if (typing) input.current?.focus();
+  }, [typing]);
+
+  useEffect(() => {
+    if (!typing) {
+      setTypeTop(null);
+      return;
+    }
+    const update = () => {
+      if (!window.matchMedia('(max-width: 1023px)').matches || !frame.current) {
+        setTypeTop(null);
+        return;
+      }
+      const viewport = window.visualViewport;
+      const box = frame.current.getBoundingClientRect();
+      const visibleTop = viewport?.offsetTop ?? 0;
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const centerY = visibleTop + visibleHeight * 0.42;
+      const pct = ((centerY - box.top) / Math.max(1, box.height)) * 100;
+      setTypeTop(Math.min(68, Math.max(24, pct)));
+    };
+    update();
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, [typing]);
 
   const requestClose = () => {
@@ -228,7 +258,7 @@ export function StoryEditor({
             data-value={draft}
             style={{
               left: `${placed.x * 100}%`,
-              top: `${placed.y * 100}%`,
+              top: `${(typeTop ?? placed.y * 100)}%`,
               transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${placed.scale})`,
             }}
             onPointerDown={event => event.stopPropagation()}

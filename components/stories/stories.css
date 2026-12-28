@@ -255,7 +255,9 @@
   display: inline-grid;
   width: max-content;
   max-width: 86%;
-  min-width: 0.55em;
+  min-width: 16px;
+  padding: 0 3px;
+  overflow: visible;
   z-index: 4;
 }
 .st-type::after,
@@ -282,10 +284,10 @@
 .st-editor .st-type textarea:focus-visible {
   width: 100% !important;
   height: 100% !important;
-  min-width: 0 !important;
+  min-width: 10px !important;
   min-height: 1.15em !important;
   resize: none;
-  overflow: hidden;
+  overflow: visible;
   background: transparent !important;
   background-color: transparent !important;
   color: #fff !important;

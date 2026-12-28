@@ -86,6 +86,9 @@ describe('story editor and owner viewer', () => {
     assert.match(editor, /if \(!gestureMoved\.current\) startType\(\);/);
     assert.match(css, /\.st-type \{[\s\S]*display: inline-grid/);
     assert.match(css, /\.st-type::after/);
+    assert.match(css, /min-width: 16px/);
+    assert.match(editor, /visualViewport/);
+    assert.match(editor, /typeTop \?\? placed\.y \* 100/);
   });
 
   it('opens Your story in the viewer and puts owner delete on a menu bar', () => {
