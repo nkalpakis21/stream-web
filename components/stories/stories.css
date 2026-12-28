@@ -237,15 +237,67 @@
   left: 50%;
   top: 50%;
   color: #fff;
-  font-family: Figtree, sans-serif;
+  font-family: var(--font-figtree, Figtree, sans-serif);
   font-weight: 700;
   font-size: 32px;
+  line-height: 1.15;
   text-align: center;
   text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 2px 14px rgba(0,0,0,.45);
   cursor: grab;
   z-index: 2;
   max-width: 86%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   user-select: none;
+}
+.st-type {
+  position: absolute;
+  display: inline-grid;
+  width: max-content;
+  max-width: 86%;
+  min-width: 16px;
+  padding: 0 3px;
+  overflow: visible;
+  z-index: 4;
+}
+.st-type::after,
+.st-type textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-figtree, Figtree, sans-serif);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.st-type::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+  min-height: 1.15em;
+}
+.st-editor .st-type textarea,
+.st-editor .st-type textarea:focus,
+.st-editor .st-type textarea:focus-visible {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 10px !important;
+  min-height: 1.15em !important;
+  resize: none;
+  overflow: visible;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #fff !important;
+  caret-color: #fff;
+  border: 0 !important;
+  border-radius: 0;
+  outline: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 2px 14px rgba(0,0,0,.45);
+  field-sizing: content;
 }
 .st-handle {
   position: absolute;
@@ -278,6 +330,7 @@
   right: 16px;
   color: #fff;
   font-size: 13px;
+  z-index: 5;
 }
 .st-bars {
   position: absolute;
@@ -309,6 +362,31 @@
 }
 .st-vhead img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .st-vhead button.face { border: 0; background: none; padding: 0; }
+.st-ownerbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(20,20,28,.88);
+}
+.st-ownerbar button {
+  min-height: 44px;
+  min-width: 88px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--font-figtree, Figtree, sans-serif);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
 .st-arrow {
   position: absolute;
   top: 50%;
