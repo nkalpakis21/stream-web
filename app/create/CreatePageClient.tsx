@@ -1,19 +1,25 @@
 'use client';
 
-import { Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { AuthGateCard } from '@/components/auth/AuthGateCard';
-import { CreateHub } from '@/components/create/CreateHub';
 import { OneFlowCreate } from '@/components/create/OneFlowCreate';
 import { currentReturnTo } from '@/lib/auth/returnTo';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 
 function CreatePageContent({ voices }: { voices: readonly PublicStreamstarVoice[] }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const artistStep = searchParams.get('step') === 'artist';
 
-  if (authLoading) {
+  useEffect(() => {
+    if (authLoading || artistStep) return;
+    router.replace(user ? '/dashboard' : '/signin?next=%2Fdashboard');
+  }, [artistStep, authLoading, router, user]);
+
+  if (authLoading || !artistStep) {
     return <div className="min-h-[70vh]" />;
   }
 
@@ -39,11 +45,11 @@ function CreatePageContent({ voices }: { voices: readonly PublicStreamstarVoice[
     );
   }
 
-  if (searchParams.get('step') === 'artist') {
+  if (artistStep) {
     return <OneFlowCreate voices={voices} />;
   }
 
-  return <CreateHub />;
+  return <div className="min-h-[70vh]" />;
 }
 
 export function CreatePageClient({ voices }: { voices: readonly PublicStreamstarVoice[] }) {

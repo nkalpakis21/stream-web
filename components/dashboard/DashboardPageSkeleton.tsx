@@ -1,7 +1,7 @@
 'use client';
 
 import { DashboardTabs } from '@/components/dashboard/DashboardTabs';
-import { StudioCreateCards } from '@/components/dashboard/StudioCreateCards';
+import { StudioCreateTiles } from '@/components/dashboard/StudioCreateTiles';
 
 /** Studio chrome. The create cards are the same ones the overview renders. */
 export function DashboardPageSkeleton() {
@@ -18,7 +18,7 @@ export function DashboardPageSkeleton() {
           <DashboardTabs activeTab="overview" onTabChange={() => {}} />
         </div>
         <div className="min-h-[60vh]">
-          <StudioCreateCards />
+          <StudioCreateTiles />
         </div>
       </main>
     </div>
