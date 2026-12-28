@@ -79,7 +79,8 @@ module.exports = {
       },
       fontFamily: {
         sans: ['var(--font-figtree)', 'system-ui', 'sans-serif'],
-        playfair: ['var(--font-playfair)', 'serif'],
+        playfair: ['var(--font-figtree)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-figtree)', 'system-ui', 'sans-serif'],
       },
       spacing: {
         '18': '4.5rem',

@@ -226,7 +226,7 @@ function ellipsisLines(text: string, fontSize: number, maxWidth: number, factor:
   return [line1, truncateToWidth(rest, fontSize, maxWidth, factor)];
 }
 
-/** Playfair title. 64px when two lines fit, otherwise 52px, then an ellipsis. */
+/** Figtree title. 64px when two lines fit, otherwise 52px, then an ellipsis. */
 export function layoutShareTitle(title: string): { lines: string[]; fontSize: 64 | 52 } {
   const clean = title.replace(/\s+/g, ' ').trim() || 'Untitled';
   const at64 = wrapLines(clean, SHARE_TITLE_SIZE, TITLE_WIDTH, 0.52);
