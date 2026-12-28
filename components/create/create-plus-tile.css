@@ -1,14 +1,14 @@
 .create-plus-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 16px;
+  gap: 16px 12px;
   align-items: flex-start;
 }
 
 .create-plus-tile {
   display: flex;
-  width: calc(50% - 8px);
-  max-width: 168px;
+  width: calc(50% - 6px);
+  max-width: 165px;
   flex-direction: column;
   align-items: stretch;
   padding: 0;
@@ -31,7 +31,7 @@
   aspect-ratio: 1 / 1;
   align-items: center;
   justify-content: center;
-  border-radius: 28px;
+  border-radius: 20px;
   border: 1px solid #2a2a38;
   background: #14141c;
   color: #f5f4f8;
@@ -63,42 +63,42 @@
 }
 
 .create-plus-icon {
-  font-size: 44px;
+  font-size: 30px;
   font-weight: 300;
   line-height: 1;
   letter-spacing: 0;
 }
 
 .create-plus-headline {
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   color: #f5f4f8;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 20px;
   white-space: nowrap;
 }
 
 .create-plus-sub {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: #8b8896;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
 }
 
 @media (min-width: 768px) {
   .create-plus-tile {
-    width: 180px;
-    max-width: 180px;
+    width: 172px;
+    max-width: 172px;
   }
 
   .create-plus-headline {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: 16px;
+    line-height: 22px;
   }
 
   .create-plus-sub {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 13px;
+    line-height: 18px;
   }
 }

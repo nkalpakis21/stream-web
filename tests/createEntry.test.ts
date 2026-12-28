@@ -52,6 +52,10 @@ describe('generic Create routing', () => {
     assert.match(sheet, /CreatePlusTile/);
     assert.match(hub, /CreatePlusTile/);
     assert.match(tile, /create-plus-square/);
+    const css = readFileSync('components/create/create-plus-tile.css', 'utf8');
+    assert.match(css, /max-width: 165px/);
+    assert.match(css, /border-radius: 20px/);
+    assert.match(css, /font-size: 30px/);
     assert.match(page, /CreateHub/);
     assert.match(page, /step'\) === 'artist'/);
     assert.match(sheet, /rounded-\[12px\]/);
