@@ -9,12 +9,15 @@ import {
 } from '@/lib/create/paths';
 import {
   CREATE_ARTIST_TILE_BODY,
+  CREATE_ARTIST_TILE_LABEL,
   CREATE_ARTIST_TILE_TITLE,
   CREATE_HUB_LEDE,
   CREATE_HUB_TITLE,
   CREATE_PODCAST_TILE_BODY,
+  CREATE_PODCAST_TILE_LABEL,
   CREATE_PODCAST_TILE_TITLE,
   CREATE_SONG_TILE_BODY,
+  CREATE_SONG_TILE_LABEL,
   CREATE_SONG_TILE_TITLE,
 } from '@/lib/create/tiles';
 
@@ -31,17 +34,20 @@ export function CreateHub() {
           <CreatePlusTile
             headline={CREATE_SONG_TILE_TITLE}
             subheadline={CREATE_SONG_TILE_BODY}
+            accessibilityLabel={CREATE_SONG_TILE_LABEL}
             href={STUDIO_NEW_SONG_HREF}
           />
           <CreatePlusTile
             headline={CREATE_ARTIST_TILE_TITLE}
             subheadline={CREATE_ARTIST_TILE_BODY}
+            accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
             href={CREATE_ARTIST_HREF}
           />
           {podcastsEnabled ? (
             <CreatePlusTile
               headline={CREATE_PODCAST_TILE_TITLE}
               subheadline={CREATE_PODCAST_TILE_BODY}
+              accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
               href={CREATE_PODCAST_HREF}
             />
           ) : null}

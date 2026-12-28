@@ -13,7 +13,9 @@ import {
 import {
   CREATE_ARTIST_TILE_BODY,
   CREATE_ARTIST_TILE_TITLE,
+  CREATE_PODCAST_TILE_TITLE,
   CREATE_SONG_TILE_TITLE,
+  NEW_EPISODE_TILE_TITLE,
 } from '../lib/create/tiles';
 
 describe('generic Create routing', () => {
@@ -41,8 +43,10 @@ describe('generic Create routing', () => {
     assert.match(sheet, /CREATE_SONG_TILE_TITLE/);
     assert.match(sheet, /CREATE_ARTIST_TILE_TITLE/);
     assert.match(sheet, /CREATE_ARTIST_TILE_BODY/);
-    assert.equal(CREATE_SONG_TILE_TITLE, 'Song');
-    assert.equal(CREATE_ARTIST_TILE_TITLE, 'Artist');
+    assert.equal(CREATE_SONG_TILE_TITLE, 'Song 🎧');
+    assert.equal(CREATE_ARTIST_TILE_TITLE, 'Artist ✨');
+    assert.equal(CREATE_PODCAST_TILE_TITLE, 'Podcast 🎙️');
+    assert.equal(NEW_EPISODE_TILE_TITLE, 'New Episode 🎙️');
     assert.equal(CREATE_ARTIST_TILE_BODY, 'Name and optional face.');
     assert.equal(sheet.includes('first song'), false);
     assert.match(sheet, /CreatePlusTile/);

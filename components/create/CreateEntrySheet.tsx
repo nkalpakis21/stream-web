@@ -8,10 +8,13 @@ import { ANALYTICS_EVENTS, trackEvent } from '@/lib/analytics/track';
 import { CREATE_ARTIST_HREF, CREATE_PODCAST_HREF, STUDIO_NEW_SONG_HREF } from '@/lib/create/paths';
 import {
   CREATE_ARTIST_TILE_BODY,
+  CREATE_ARTIST_TILE_LABEL,
   CREATE_ARTIST_TILE_TITLE,
   CREATE_PODCAST_TILE_BODY,
+  CREATE_PODCAST_TILE_LABEL,
   CREATE_PODCAST_TILE_TITLE,
   CREATE_SONG_TILE_BODY,
+  CREATE_SONG_TILE_LABEL,
   CREATE_SONG_TILE_TITLE,
 } from '@/lib/create/tiles';
 
@@ -74,17 +77,20 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
           <CreatePlusTile
             headline={CREATE_SONG_TILE_TITLE}
             subheadline={CREATE_SONG_TILE_BODY}
+            accessibilityLabel={CREATE_SONG_TILE_LABEL}
             onClick={() => go(STUDIO_NEW_SONG_HREF, ANALYTICS_EVENTS.CREATE_SHEET_SONG)}
           />
           <CreatePlusTile
             headline={CREATE_ARTIST_TILE_TITLE}
             subheadline={CREATE_ARTIST_TILE_BODY}
+            accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
             onClick={() => go(CREATE_ARTIST_HREF, ANALYTICS_EVENTS.CREATE_SHEET_ARTIST)}
           />
           {podcastsEnabled ? (
             <CreatePlusTile
               headline={CREATE_PODCAST_TILE_TITLE}
               subheadline={CREATE_PODCAST_TILE_BODY}
+              accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
               onClick={() => go(CREATE_PODCAST_HREF)}
             />
           ) : null}

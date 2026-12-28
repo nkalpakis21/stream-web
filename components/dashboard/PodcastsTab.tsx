@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { CreatePlusTile } from '@/components/create/CreatePlusTile';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
-import { NEW_EPISODE_TILE_BODY, NEW_EPISODE_TILE_TITLE } from '@/lib/create/tiles';
+import { NEW_EPISODE_TILE_BODY, NEW_EPISODE_TILE_LABEL, NEW_EPISODE_TILE_TITLE } from '@/lib/create/tiles';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import {
   CONVERSATION_MODE_LABEL,
@@ -162,7 +162,7 @@ export function PodcastsTab() {
           <CreatePlusTile
             headline={NEW_EPISODE_TILE_TITLE}
             subheadline={NEW_EPISODE_TILE_BODY}
-            accessibilityLabel={NEW_EPISODE_CTA}
+            accessibilityLabel={NEW_EPISODE_TILE_LABEL}
             onClick={openCreate}
           />
         </div>
