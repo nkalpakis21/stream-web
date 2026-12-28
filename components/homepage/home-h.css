@@ -15,10 +15,11 @@
 .hh-head h2 {
   margin: 0;
   overflow: visible;
-  font-family: var(--font-display, Georgia, serif);
+  font-family: var(--font-display, Figtree, sans-serif);
   font-size: 28px;
   line-height: 36px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   white-space: normal;
 }
 

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Figtree, Playfair_Display } from 'next/font/google';
+import { Figtree } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { BlocksProvider } from '@/components/providers/BlocksProvider';
@@ -31,13 +31,6 @@ const figtree = Figtree({
   variable: '--font-figtree',
   display: 'swap',
   weight: ['400', '500', '600', '700'],
-});
-
-const playfairDisplay = Playfair_Display({
-  subsets: ['latin'],
-  variable: '--font-playfair',
-  display: 'swap',
-  weight: ['500', '600', '700'],
 });
 
 const siteDescription = 'Listen and create on Streamstar.';
@@ -90,7 +83,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark listen ${figtree.variable} ${playfairDisplay.variable}`}
+      className={`dark listen ${figtree.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased flex flex-col min-h-screen overflow-x-hidden bg-background text-foreground">

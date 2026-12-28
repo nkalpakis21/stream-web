@@ -581,7 +581,7 @@
 }
 
 .pin-title {
-  font-family: var(--font-playfair), Georgia, serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
   font-size: 18px;
   line-height: 22px;
   font-weight: 600;

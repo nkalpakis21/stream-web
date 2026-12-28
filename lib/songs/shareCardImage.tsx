@@ -35,12 +35,6 @@ function shareFonts() {
   if (!fonts) {
     fonts = [
       { name: 'Figtree', data: fontBuffer('Figtree-600.woff'), weight: 600, style: 'normal' },
-      {
-        name: 'Playfair Display',
-        data: fontBuffer('PlayfairDisplay-600.woff'),
-        weight: 600,
-        style: 'normal',
-      },
     ];
   }
   return fonts;
@@ -219,7 +213,7 @@ export async function renderSongShareCard(input: {
                 key={`${index}-${line}`}
                 style={{
                   display: 'flex',
-                  fontFamily: 'Playfair Display',
+                  fontFamily: 'Figtree',
                   fontWeight: 600,
                   fontSize: title.fontSize,
                   color: ICE,

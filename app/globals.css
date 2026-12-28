@@ -32,7 +32,9 @@ html.listen {
   /* Open /chat thread ends above the tab bar and the mini player. */
   --chat-chrome: calc(var(--tab-h) + var(--player-m) + env(safe-area-inset-bottom, 0px));
 
-  --font-display: var(--font-playfair);
+  --font-display: var(--font-figtree);
+  /* Legacy alias. Headers now use the Streamstar wordmark face. */
+  --font-playfair: var(--font-figtree);
 
   /* Tailwind bridges so existing utilities resolve to the hex tokens */
   --listen-bg: var(--bg);
@@ -56,14 +58,14 @@ html.listen body {
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Playfair for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
+/* Figtree semibold for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
 html.listen main h1,
 html.listen .listen-h1 {
-  font-family: var(--font-playfair), Georgia, serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
   font-size: 40px;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 
@@ -99,11 +101,11 @@ html.listen .listen-h1.song-unavailable-title {
 }
 
 html.listen .listen-title {
-  font-family: var(--font-playfair), Georgia, serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
   font-size: 28px;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 
@@ -520,7 +522,7 @@ html.listen .lyrics-listen {
 }
 
 .font-playfair {
-  font-family: var(--font-playfair), serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
 @layer utilities {
