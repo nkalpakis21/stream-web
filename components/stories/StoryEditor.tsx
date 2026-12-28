@@ -5,10 +5,8 @@ import {
   STORY_AA,
   STORY_DISCARD,
   STORY_DISCARD_TITLE,
-  STORY_DONE,
   STORY_KEEP_EDITING,
   STORY_SHARE,
-  STORY_TYPE,
   STORY_A11Y_CLOSE,
   STORY_A11Y_TEXT,
 } from '@/lib/stories/copy';
@@ -41,11 +39,16 @@ export function StoryEditor({
   const [confirm, setConfirm] = useState(false);
   const [dragging, setDragging] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const layerRef = useRef<StoryTextLayer | null>(null);
+  const typingRef = useRef(false);
+  const draftRef = useRef('');
   const pinch = useRef(createPinchTracker());
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const gestureMoved = useRef(false);
   layerRef.current = layer;
+  typingRef.current = typing;
+  draftRef.current = draft;
 
   useEffect(() => {
     const node = frame.current;
@@ -64,8 +67,14 @@ export function StoryEditor({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') requestClose();
-      if ((event.key === 'Delete' || event.key === 'Backspace') && layerRef.current && !typing) {
+      if (event.key === 'Escape') {
+        if (typingRef.current) {
+          finishType();
+          return;
+        }
+        requestClose();
+      }
+      if ((event.key === 'Delete' || event.key === 'Backspace') && layerRef.current && !typingRef.current) {
         event.preventDefault();
         setLayer(null);
       }
@@ -73,6 +82,10 @@ export function StoryEditor({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => {
+    if (typing) input.current?.focus();
+  }, [typing]);
 
   const requestClose = () => {
     if (layerRef.current?.text.trim()) setConfirm(true);
@@ -86,14 +99,16 @@ export function StoryEditor({
   };
 
   const finishType = () => {
-    const text = draft.slice(0, STORY_TEXT_MAX);
+    const text = draftRef.current.slice(0, STORY_TEXT_MAX);
+    input.current?.blur();
     setTyping(false);
     if (!text.trim()) setLayer(null);
     else setLayer(current => ({ ...(current ?? { x: 0.5, y: 0.5, scale: 1, rotation: 0 }), text }));
   };
 
   const onFramePointerDown = (event: React.PointerEvent) => {
-    if (!layerRef.current?.text || typing) return;
+    if (typingRef.current) return;
+    if (!layerRef.current?.text) return;
     const target = event.target as HTMLElement;
     if (target.closest('button') && !target.closest('.st-text')) return;
     frame.current?.setPointerCapture(event.pointerId);
@@ -152,6 +167,8 @@ export function StoryEditor({
     onShare(file, layerRef.current?.text ?? '');
   };
 
+  const placed = layer ?? { text: '', x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+
   return (
     <div className="st-editor" role="dialog" aria-label="Story editor">
       <div
@@ -161,7 +178,14 @@ export function StoryEditor({
         onPointerMove={onFramePointerMove}
         onPointerUp={onFramePointerUp}
         onPointerCancel={onFramePointerUp}
-        onClick={() => { if (!typing && !gestureMoved.current) startType(); }}
+        onClick={() => {
+          if (gestureMoved.current) return;
+          if (typingRef.current) {
+            finishType();
+            return;
+          }
+          startType();
+        }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="st-blur" src={photoUrl} alt="" />
@@ -169,35 +193,58 @@ export function StoryEditor({
         <img className="st-photo" src={photoUrl} alt="" />
         <div className="st-topfade" />
         <div className="st-botfade" />
-        <button type="button" className="st-iconbtn" style={{ top: 8, left: 8 }} aria-label={STORY_A11Y_CLOSE} onClick={event => { event.stopPropagation(); requestClose(); }}>×</button>
-        <button type="button" className="st-iconbtn st-aa" style={{ top: 8, right: 8 }} aria-label={STORY_A11Y_TEXT} onClick={event => { event.stopPropagation(); startType(); }}>{STORY_AA}</button>
+        <button
+          type="button"
+          className="st-iconbtn"
+          style={{ top: 8, left: 8 }}
+          aria-label={STORY_A11Y_CLOSE}
+          onClick={event => {
+            event.stopPropagation();
+            if (typingRef.current) {
+              finishType();
+              return;
+            }
+            requestClose();
+          }}
+        >×</button>
+        <button
+          type="button"
+          className="st-iconbtn st-aa"
+          style={{ top: 8, right: 8 }}
+          aria-label={STORY_A11Y_TEXT}
+          onClick={event => {
+            event.stopPropagation();
+            if (typingRef.current) {
+              finishType();
+              return;
+            }
+            startType();
+          }}
+        >{STORY_AA}</button>
         {typing ? <div className="st-count">{draft.length}/{STORY_TEXT_MAX}</div> : null}
         {typing ? (
-          <textarea
-            autoFocus
-            value={draft}
-            maxLength={STORY_TEXT_MAX}
-            placeholder={STORY_TYPE}
-            onChange={event => setDraft(event.target.value.slice(0, STORY_TEXT_MAX))}
-            onClick={event => event.stopPropagation()}
+          <div
+            className="st-type"
+            data-value={draft}
             style={{
-              position: 'absolute',
-              left: '7%',
-              right: '7%',
-              top: '42%',
-              background: 'transparent',
-              border: 0,
-              color: '#fff',
-              font: '700 32px Figtree, sans-serif',
-              textAlign: 'center',
-              resize: 'none',
-              outline: 'none',
-              zIndex: 4,
+              left: `${placed.x * 100}%`,
+              top: `${placed.y * 100}%`,
+              transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${placed.scale})`,
             }}
-          />
-        ) : null}
-        {typing ? (
-          <button type="button" className="st-share" style={{ bottom: 42 }} onClick={event => { event.stopPropagation(); finishType(); }}>{STORY_DONE}</button>
+            onPointerDown={event => event.stopPropagation()}
+            onClick={event => event.stopPropagation()}
+          >
+            <textarea
+              ref={input}
+              autoFocus
+              value={draft}
+              maxLength={STORY_TEXT_MAX}
+              rows={1}
+              cols={1}
+              aria-label={STORY_A11Y_TEXT}
+              onChange={event => setDraft(event.target.value.slice(0, STORY_TEXT_MAX))}
+            />
+          </div>
         ) : null}
         {layer?.text && !typing ? (
           <div
@@ -208,7 +255,10 @@ export function StoryEditor({
               transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scale})`,
               touchAction: 'none',
             }}
-            onClick={event => event.stopPropagation()}
+            onClick={event => {
+              event.stopPropagation();
+              if (!gestureMoved.current) startType();
+            }}
           >
             {layer.text}
             <button
@@ -237,6 +287,7 @@ export function StoryEditor({
                 window.addEventListener('pointermove', move);
                 window.addEventListener('pointerup', up);
               }}
+              onClick={event => event.stopPropagation()}
             />
           </div>
         ) : null}

@@ -42,6 +42,34 @@ function drawContain(
   ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
 }
 
+function wrapStoryLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    if (!paragraph) {
+      lines.push('');
+      continue;
+    }
+    let current = '';
+    for (const word of paragraph.split(/(\s+)/)) {
+      const next = current + word;
+      if (current && ctx.measureText(next).width > maxWidth) {
+        lines.push(current.replace(/\s+$/, ''));
+        current = word.replace(/^\s+/, '');
+        while (current && ctx.measureText(current).width > maxWidth && current.length > 1) {
+          let cut = current.length - 1;
+          while (cut > 1 && ctx.measureText(current.slice(0, cut)).width > maxWidth) cut -= 1;
+          lines.push(current.slice(0, cut));
+          current = current.slice(cut);
+        }
+      } else {
+        current = next;
+      }
+    }
+    lines.push(current);
+  }
+  return lines.length ? lines : [''];
+}
+
 /** Bake the 9:16 story, blurred fill, and one text field into a JPEG. */
 export async function bakeStoryImage(photoUrl: string, layer: StoryTextLayer | null): Promise<Blob> {
   const image = await loadImage(photoUrl);
@@ -69,11 +97,11 @@ export async function bakeStoryImage(photoUrl: string, layer: StoryTextLayer | n
     ctx.shadowColor = 'rgba(0,0,0,.55)';
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 2;
-    const lines = layer.text.trim().split('\n');
+    const lines = wrapStoryLines(ctx, layer.text.trim(), FRAME_W * 0.86);
     const lineHeight = fontSize * 1.15;
     const start = -((lines.length - 1) * lineHeight) / 2;
     lines.forEach((line, index) => {
-      ctx.fillText(line, 0, start + index * lineHeight, FRAME_W * 0.86);
+      ctx.fillText(line, 0, start + index * lineHeight);
     });
     ctx.restore();
   }
