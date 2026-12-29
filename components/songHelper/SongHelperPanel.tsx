@@ -35,6 +35,11 @@ type Props = {
   formDirty: boolean;
   onClose: () => void;
   onUse: (fill: SongHelperFill) => void;
+  preview?: {
+    session: SongHelperSessionView;
+    messages: SongHelperMessageView[];
+    versions: SongHelperVersionView[];
+  };
 };
 
 const STARTER_ICONS = [Music, Plus, Check, RefreshCw];
@@ -50,6 +55,7 @@ export function SongHelperPanel({
   formDirty,
   onClose,
   onUse,
+  preview,
 }: Props) {
   const [session, setSession] = useState<SongHelperSessionView | null>(null);
   const [messages, setMessages] = useState<SongHelperMessageView[]>([]);
@@ -62,11 +68,18 @@ export function SongHelperPanel({
   const [lyricsOpen, setLyricsOpen] = useState<Record<string, boolean>>({});
   const [confirmVersion, setConfirmVersion] = useState<SongHelperVersionView | null>(null);
   const [handoff, setHandoff] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const reduceMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
+    if (preview) {
+      setSession(preview.session);
+      setMessages(preview.messages);
+      setVersions(preview.versions);
+      return;
+    }
     if (!open || !token || !artistId) return;
     let cancelled = false;
     setError(null);
@@ -86,7 +99,7 @@ export function SongHelperPanel({
     return () => {
       cancelled = true;
     };
-  }, [open, token, artistId, sourceSongId]);
+  }, [open, token, artistId, sourceSongId, preview]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
@@ -112,6 +125,12 @@ export function SongHelperPanel({
       setSession(body.session);
       setMessages(body.messages);
       setVersions(body.versions);
+      const switchedId = body.proposal ? null : body.session.currentVersionId;
+      const switched =
+        switchedId && switchedId !== session.currentVersionId
+          ? body.versions.find(version => version.id === switchedId) ?? null
+          : null;
+      if (switched) await applyVersion(switched, body.session.id);
     } catch (err) {
       const cappedHit = Boolean(err && typeof err === 'object' && 'capped' in err && (err as { capped?: boolean }).capped);
       if (cappedHit) {
@@ -127,14 +146,32 @@ export function SongHelperPanel({
     }
   }
 
-  async function applyVersion(version: SongHelperVersionView) {
-    if (!token || !session) return;
+  async function applyVersion(version: SongHelperVersionView, sessionId = session?.id) {
+    if (!sessionId) return;
     if (formDirty && !confirmVersion) {
       setConfirmVersion(version);
       return;
     }
     setConfirmVersion(null);
-    const body = await applySongHelperVersion(token, { sessionId: session.id, versionId: version.id });
+    if (preview) {
+      setVersions(current => current.map(item => (item.id === version.id ? { ...item, used: true } : item)));
+      onUse({
+        artistId: version.artistId,
+        title: version.title,
+        prompt: appendStyleToPrompt(version.prompt, version.style),
+        lyrics: version.lyrics,
+        sessionId,
+        versionId: version.id,
+      });
+      setHandoff(true);
+      if (window.matchMedia('(max-width: 1023px)').matches) setCollapsed(true);
+      window.requestAnimationFrame(() => {
+        scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+      });
+      return;
+    }
+    if (!token) return;
+    const body = await applySongHelperVersion(token, { sessionId, versionId: version.id });
     setSession(body.session);
     setVersions(body.versions);
     const prompt = appendStyleToPrompt(version.prompt, version.style);
@@ -143,16 +180,40 @@ export function SongHelperPanel({
       title: version.title,
       prompt,
       lyrics: version.lyrics,
-      sessionId: session.id,
+      sessionId,
       versionId: version.id,
     });
     setHandoff(true);
+    window.requestAnimationFrame(() => {
+      scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    });
+    const mobile = window.matchMedia('(max-width: 1023px)').matches;
+    if (mobile) setCollapsed(true);
     const generate = document.querySelector<HTMLButtonElement>('button[type="submit"]');
     generate?.focus();
     generate?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
   }
 
   if (!open) return null;
+
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        aria-label={SONG_HELPER_COPY.addedToForm}
+        onClick={() => setCollapsed(false)}
+        className="fixed inset-x-4 bottom-[calc(var(--tab-h,56px)+16px)] z-[80] flex h-[52px] items-center justify-between rounded-xl border border-[#2A2A38] bg-[#1C1C28] px-4 text-[15px] font-semibold text-[#F5F4F8] lg:hidden"
+        style={{
+          transition: reduceMotion
+            ? 'opacity 160ms ease'
+            : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
+        {SONG_HELPER_COPY.addedToForm}
+        <span aria-hidden>⌃</span>
+      </button>
+    );
+  }
 
   const panel = (
     <section
@@ -334,7 +395,14 @@ export function SongHelperPanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-[80] bg-[#0A0A10] pb-[calc(var(--tab-h,56px)+72px)] lg:hidden lg:pb-0">
+      <div
+        className="fixed inset-0 z-[80] bg-[#0A0A10] pb-[calc(var(--tab-h,56px)+72px)] lg:hidden lg:pb-0"
+        style={{
+          transition: reduceMotion
+            ? 'opacity 160ms ease'
+            : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
         {panel}
       </div>
       <div className="fixed right-6 top-[88px] z-30 hidden h-[616px] w-[400px] overflow-hidden rounded-xl border border-[#2A2A38] lg:block">

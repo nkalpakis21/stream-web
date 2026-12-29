@@ -18,6 +18,18 @@ export function isSongHelperModelConfigured(): boolean {
 }
 
 function mockTurn(userText: string): SongHelperTurn {
+  const asked = userText.trim().toLowerCase();
+  const versionAsk = asked.match(/\buse (?:the )?(first|second|third|\d+)(?: one| version)?\b/);
+  if (versionAsk) {
+    const word = versionAsk[1];
+    const number = word === 'first' ? 1 : word === 'second' ? 2 : word === 'third' ? 3 : Number(word);
+    return {
+      reply: `Using version ${number}.`,
+      proposal: null,
+      switchToVersion: number,
+      offTopic: false,
+    };
+  }
   const idea = userText.trim() || 'a late-night drive';
   return {
     reply:

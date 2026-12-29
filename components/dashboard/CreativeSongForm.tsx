@@ -384,7 +384,7 @@ export function CreativeSongForm({
 
   return (
     <div className={helperOpen ? 'lg:flex lg:items-start lg:gap-6' : undefined}>
-      <div className="mx-auto w-full max-w-[680px]">
+      <div className={`mx-auto w-full max-w-[680px] ${helperOpen ? 'lg:mr-[424px]' : ''}`}>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <form onSubmit={handleSubmit} className="space-y-5">
           <div>
@@ -457,7 +457,7 @@ export function CreativeSongForm({
               }}
               placeholder="Vibe and story of the song"
               className={`w-full resize-none rounded-[12px] border bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
-                highlight ? 'ring-2 ring-[#E8E6F2] ' : ''
+                highlight ? 'song-helper-highlight ' : ''
               }${
                 formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
@@ -489,7 +489,9 @@ export function CreativeSongForm({
                 setFormDirty(true);
               }}
               placeholder="Optional. Leave blank and the artist writes the lyrics."
-              className="w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
+              className={`w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
+                highlight ? 'song-helper-highlight' : ''
+              }`}
             />
           </div>
 
