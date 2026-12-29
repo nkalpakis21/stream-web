@@ -19,6 +19,10 @@ import type { AIArtistDocument } from '@/types/firestore';
 import { useToast, ToastContainer } from '@/components/ui/toast';
 import { rememberSongJob } from '@/components/songs/SongJobBar';
 import { browseReturnHref } from '@/lib/create/browseReturn';
+import { useSongHelperEnabled } from '@/hooks/useSongHelperEnabled';
+import { SongHelperPanel, persistSongHelperFormEdit, type SongHelperFill } from '@/components/songHelper/SongHelperPanel';
+import { SONG_HELPER_COPY } from '@/lib/songHelper/copy';
+import { useSearchParams } from 'next/navigation';
 
 export function SongCreateFailureNotice({
   onRetry,
@@ -66,6 +70,16 @@ export function CreativeSongForm({
 }: CreativeSongFormProps) {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { enabled: songHelperEnabled } = useSongHelperEnabled();
+  const helperRequested = searchParams.get('helper') === '1';
+  const sourceSongId = searchParams.get('fromSong') || undefined;
+  const [helperOpen, setHelperOpen] = useState(false);
+  const [helperSessionId, setHelperSessionId] = useState<string | null>(null);
+  const [helperVersionId, setHelperVersionId] = useState<string | null>(null);
+  const [helperToken, setHelperToken] = useState<string | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [highlight, setHighlight] = useState(false);
   const [loading, setLoading] = useState(false);
   const [generationFailed, setGenerationFailed] = useState(false);
   const submitLock = useRef(false);
@@ -81,6 +95,16 @@ export function CreativeSongForm({
   });
   const [lyrics, setLyrics] = useState('');
   const [trimNotice, setTrimNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!songHelperEnabled || !helperRequested) return;
+    setHelperOpen(true);
+  }, [songHelperEnabled, helperRequested]);
+
+  useEffect(() => {
+    if (!user || !helperOpen) return;
+    void getFreshIdToken(user).then(setHelperToken).catch(() => setHelperToken(null));
+  }, [user, helperOpen]);
 
   const loadArtists = useCallback(async () => {
     if (!user) return;
@@ -167,7 +191,19 @@ export function CreativeSongForm({
     }
     const idempotencyKey = idempotencyKeyRef.current;
     setLoading(true);
+    let activeVersionId = helperVersionId;
     try {
+      if (helperSessionId && user) {
+        const token = await getFreshIdToken(user);
+        const saved = await persistSongHelperFormEdit(token, helperSessionId, {
+          prompt: formData.prompt,
+          lyrics: customLyrics,
+          artistId: formData.artistId,
+          title: formData.title,
+        });
+        activeVersionId = saved.version.id;
+        setHelperVersionId(saved.version.id);
+      }
       const created = await runSongCreateAttempt({
         createSong: async () => {
           const result = await createSong(user.uid, {
@@ -177,6 +213,8 @@ export function CreativeSongForm({
             idempotencyKey,
             prompt: formData.prompt,
             ...(customLyrics ? { lyrics: customLyrics } : {}),
+            ...(helperSessionId ? { songHelperSessionId: helperSessionId } : {}),
+            ...(activeVersionId ? { songHelperVersionId: activeVersionId } : {}),
           });
           return { id: result.song.id, reused: result.reused };
         },
@@ -202,6 +240,8 @@ export function CreativeSongForm({
               vocalIdentity: artistVersion.vocalIdentity ?? selectedArtist.vocalIdentity ?? null,
             },
             ...(customLyrics ? { lyrics: customLyrics } : {}),
+            ...(helperSessionId ? { songHelperSessionId: helperSessionId } : {}),
+            ...(activeVersionId ? { songHelperVersionId: activeVersionId } : {}),
           });
           rememberSongJob({
             songId,
@@ -325,8 +365,26 @@ export function CreativeSongForm({
     );
   }
 
+  const selectedArtist = artists.find(artist => artist.id === formData.artistId) ?? artists[0];
+
+  const applyHelperFill = (fill: SongHelperFill) => {
+    setFormData(prev => ({
+      ...prev,
+      artistId: fill.artistId || prev.artistId,
+      title: fill.title || prev.title,
+      prompt: fill.prompt,
+    }));
+    setLyrics(fill.lyrics);
+    setHelperSessionId(fill.sessionId);
+    setHelperVersionId(fill.versionId);
+    setFormDirty(false);
+    setHighlight(true);
+    window.setTimeout(() => setHighlight(false), 1460);
+  };
+
   return (
-    <div>
+    <div className={helperOpen ? 'lg:flex lg:items-start lg:gap-6' : undefined}>
+      <div className="mx-auto w-full max-w-[680px]">
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <form onSubmit={handleSubmit} className="space-y-5">
           <div>
@@ -363,6 +421,17 @@ export function CreativeSongForm({
               <label htmlFor="prompt" className="block text-sm font-medium text-foreground">
                 Prompt
               </label>
+              {songHelperEnabled ? (
+                <button
+                  type="button"
+                  aria-label={SONG_HELPER_COPY.entry}
+                  onClick={() => setHelperOpen(true)}
+                  className="mr-auto ml-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#F5F4F8]"
+                >
+                  <Sparkles className="h-4 w-4 text-logo" aria-hidden />
+                  {SONG_HELPER_COPY.entry}
+                </button>
+              ) : null}
               <span
                 className={`text-xs font-medium transition-colors ${
                   formData.prompt.length > SONG_PROMPT_MAX
@@ -384,9 +453,12 @@ export function CreativeSongForm({
                 const fitted = fitUserText(e.target.value, SONG_PROMPT_MAX);
                 setFormData({ ...formData, prompt: fitted.text });
                 setTrimNotice(fitted.trimmed ? TRIM_NOTICE.prompt : null);
+                setFormDirty(true);
               }}
               placeholder="Vibe and story of the song"
               className={`w-full resize-none rounded-[12px] border bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
+                highlight ? 'ring-2 ring-[#E8E6F2] ' : ''
+              }${
                 formData.prompt.length > SONG_PROMPT_MAX
                   ? 'border-red-500 focus:ring-red-500'
                   : formData.prompt.length > SONG_PROMPT_MAX - 100
@@ -414,6 +486,7 @@ export function CreativeSongForm({
                 const fitted = fitUserText(event.target.value, SONG_LYRICS_MAX);
                 setLyrics(fitted.text);
                 setTrimNotice(fitted.trimmed ? TRIM_NOTICE.lyrics : null);
+                setFormDirty(true);
               }}
               placeholder="Optional. Leave blank and the artist writes the lyrics."
               className="w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
@@ -449,6 +522,21 @@ export function CreativeSongForm({
             </button>
           </div>
       </form>
+      </div>
+      {songHelperEnabled && helperOpen && selectedArtist ? (
+        <SongHelperPanel
+          open={helperOpen}
+          token={helperToken}
+          artistId={selectedArtist.id}
+          artistName={selectedArtist.name}
+          artistAvatar={selectedArtist.avatarURL}
+          sourceSongId={sourceSongId}
+          sourceSongTitle={searchParams.get('fromTitle') || undefined}
+          formDirty={formDirty}
+          onClose={() => setHelperOpen(false)}
+          onUse={applyHelperFill}
+        />
+      ) : null}
     </div>
   );
 }

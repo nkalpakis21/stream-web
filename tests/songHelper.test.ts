@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { songHelperEnabled, songHelperFallbackOn } from '../lib/songHelper/flags';
+import { nextSongHelperQuota, songHelperDayKey } from '../lib/server/songHelperQuota';
+import { SONG_HELPER_COPY } from '../lib/songHelper/copy';
+import { isFunnelEvent } from '../lib/server/funnel';
+
+describe('song helper flag', () => {
+  it('defaults off when the field is missing', () => {
+    assert.equal(songHelperEnabled(undefined, false), false);
+    assert.equal(songHelperEnabled(true, false), true);
+    assert.equal(songHelperEnabled(false, true), false);
+    assert.equal(songHelperFallbackOn({ vercelEnv: 'production', forceOn: 'true' }), false);
+    assert.equal(songHelperFallbackOn({ vercelEnv: 'preview', forceOn: 'true' }), true);
+  });
+});
+
+describe('song helper daily cap', () => {
+  it('allows 30 messages and then blocks', () => {
+    let state = null as { dayKey: string; dayCount: number } | null;
+    const now = Date.parse('2026-12-29T15:00:00.000Z');
+    for (let i = 0; i < 30; i += 1) {
+      const next = nextSongHelperQuota(state, now, 0);
+      assert.equal(next.ok, true);
+      if (next.ok) state = next.state;
+    }
+    const blocked = nextSongHelperQuota(state, now, 0);
+    assert.equal(blocked.ok, false);
+  });
+
+  it('resets on the next local day', () => {
+    const evening = Date.parse('2026-12-29T23:30:00.000Z');
+    assert.equal(songHelperDayKey(evening, 0), '2026-12-29');
+    const next = nextSongHelperQuota({ dayKey: '2026-12-29', dayCount: 30 }, evening + 60 * 60 * 1000, 0);
+    assert.equal(next.ok, true);
+  });
+});
+
+describe('song helper copy and wiring', () => {
+  it('uses the approved customer copy', () => {
+    assert.equal(SONG_HELPER_COPY.entry, 'Help me write it');
+    assert.equal(SONG_HELPER_COPY.makeASong, 'Make a song');
+    assert.equal(SONG_HELPER_COPY.generate, 'Generate song');
+    assert.equal(SONG_HELPER_COPY.dailyCap.includes('today'), true);
+    assert.equal(SONG_HELPER_COPY.offTopic, 'I can only help with your song.');
+  });
+
+  it('adds helper events to the funnel allowlist', () => {
+    for (const event of [
+      'song_helper_opened',
+      'song_helper_message_sent',
+      'song_helper_version_proposed',
+      'song_helper_version_used',
+      'song_helper_song_created',
+      'song_helper_cap_hit',
+    ]) {
+      assert.equal(isFunnelEvent(event), true, event);
+    }
+  });
+
+  it('hides helper UI when the flag hook is off', () => {
+    const form = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
+    assert.match(form, /songHelperEnabled \?/);
+    assert.match(form, /Help me write it|SONG_HELPER_COPY.entry/);
+    assert.match(form, /Generate song/);
+    const grok = readFileSync('lib/server/songHelperGrok.ts', 'utf8');
+    assert.match(grok, /grok-4.3/);
+    assert.match(grok, /reasoningEffort: 'none'/);
+    assert.equal(grok.includes('GEMINI'), false);
+  });
+});

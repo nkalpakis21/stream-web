@@ -1104,6 +1104,11 @@ export async function deleteAccount(
     await deleteDocIds(db, writer, COLLECTIONS.artistVersions, artistVersionIds);
     await deleteDocIds(db, writer, COLLECTIONS.songs, songIds);
     await deleteDocIds(db, writer, COLLECTIONS.artists, artistIds);
+    const helperSessions = await db.collection(COLLECTIONS.songHelperSessions).where('ownerId', '==', uid).get();
+    for (const session of helperSessions.docs) {
+      await db.recursiveDelete(session.ref);
+    }
+    await db.collection(COLLECTIONS.songHelperQuota).doc(uid).delete().catch(() => undefined);
 
     await closeWriter();
   } catch (err) {

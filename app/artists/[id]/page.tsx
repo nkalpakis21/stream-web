@@ -27,6 +27,7 @@ import { fetchArtistCoinModule } from '@/lib/solana/fetchArtistCoinModule';
 import { publicStreamstarVoices } from '@/lib/voices/streamstarVoices';
 import { CommentsSection } from '@/components/comments/CommentsSection';
 import { EmptyAction } from '@/components/states/EmptyAction';
+import { ArtistCreateSongAction } from '@/components/artists/ArtistCreateSongAction';
 import { OwnerSongListRecovery } from '@/app/artists/[id]/OwnerSongListRecovery';
 
 export const dynamic = 'force-dynamic';
@@ -263,11 +264,7 @@ async function ArtistPageBody({
           ) : (
             <div className="rounded-xl border-2 border-dashed border-border bg-muted/30 p-12 text-center">
               {ownerView ? (
-                <EmptyAction
-                  message="No songs yet."
-                  href={`/dashboard?tab=songs&new=1&artistId=${encodeURIComponent(view.id)}`}
-                  label="Create song"
-                />
+                <ArtistCreateSongAction artistId={view.id} artistName={view.name} />
               ) : (
                 <EmptyAction message="No songs yet." href="/discover" label="Discover" />
               )}

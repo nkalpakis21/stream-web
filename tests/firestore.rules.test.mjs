@@ -3507,3 +3507,36 @@ test('stories collections are admin-sdk only', async () => {
     await assertFails(setDoc(doc(client, 'storyReports/story-1_alice'), { reporterUid: 'alice' }));
   }
 });
+
+test('song helper sessions are owner-read and server-write', async () => {
+  await seed(async db => {
+    await setDoc(doc(db, 'songHelperSessions/session-1'), {
+      id: 'session-1',
+      ownerId: 'alice',
+      artistId: 'artist1',
+      currentVersionId: null,
+      currentVersionNumber: 0,
+    });
+    await setDoc(doc(db, 'songHelperSessions/session-1/messages/m1'), {
+      ownerId: 'alice',
+      role: 'user',
+      text: 'late night drive',
+    });
+    await setDoc(doc(db, 'songHelperSessions/session-1/versions/v1'), {
+      ownerId: 'alice',
+      number: 1,
+      prompt: 'late night drive',
+    });
+    await setDoc(doc(db, 'songHelperQuota/alice'), { dayKey: '2026-12-29', dayCount: 1 });
+  });
+
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1')));
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/messages/m1')));
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/versions/v1')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'songHelperSessions/session-1')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'songHelperSessions/session-1/messages/m1')));
+  await assertFails(getDoc(doc(dbFor(null), 'songHelperSessions/session-1')));
+  await assertFails(setDoc(doc(dbFor('alice'), 'songHelperSessions/session-2'), { ownerId: 'alice' }));
+  await assertFails(setDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/messages/m2'), { text: 'hi' }));
+  await assertFails(getDoc(doc(dbFor('alice'), 'songHelperQuota/alice')));
+});

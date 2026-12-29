@@ -16,6 +16,7 @@ import { ClearOwnerRecovery } from '@/components/states/ClearOwnerRecovery';
 import { toPlain, type Plain } from '@/lib/serialize/toPlain';
 import { VersionCards } from '@/components/songs/VersionCards';
 import { SongOwnerActions } from '@/components/songs/SongOwnerActions';
+import { MakeNewVersionButton } from '@/components/songs/MakeNewVersionButton';
 import { publicUrl } from '@/lib/brand/site';
 import { isCoverModerationEnabled, resolveVisibleCover } from '@/lib/covers/moderation';
 import { resolveCoverPoster } from '@/lib/covers/resolve';
@@ -144,6 +145,14 @@ async function SongPageBody({
           )}
         </SongStage>
         <div className="mt-3 mb-6 flex flex-col items-start gap-2">
+          {ownerView ? (
+            <MakeNewVersionButton
+              songId={song.id}
+              songTitle={song.title}
+              artistId={song.artistId}
+              sessionId={song.songHelperSessionId}
+            />
+          ) : null}
           <SongOwnerActions
             songId={song.id}
             songTitle={song.title}

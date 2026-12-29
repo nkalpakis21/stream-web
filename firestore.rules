@@ -377,7 +377,17 @@ service cloud.firestore {
         && !('voiceChange' in request.resource.data)
         && !('voiceSplit' in request.resource.data)
         && (!('createSubmittedAt' in request.resource.data)
-          || request.resource.data.createSubmittedAt is timestamp);
+          || request.resource.data.createSubmittedAt is timestamp)
+        && (!('songHelperSessionId' in request.resource.data) || (
+          request.resource.data.songHelperSessionId is string
+          && request.resource.data.songHelperSessionId.size() > 0
+          && request.resource.data.songHelperSessionId.size() <= 80
+        ))
+        && (!('songHelperVersionId' in request.resource.data) || (
+          request.resource.data.songHelperVersionId is string
+          && request.resource.data.songHelperVersionId.size() > 0
+          && request.resource.data.songHelperVersionId.size() <= 80
+        ));
     }
 
     function curatedVoiceSlug(slug) {
@@ -1172,6 +1182,27 @@ service cloud.firestore {
     }
 
     match /storyReports/{reportId} {
+      allow read, write: if false;
+    }
+
+    // Song helper. The owner can read their own session, messages, and versions.
+    // Creates and updates go through the Admin SDK so Grok writes stay on the server.
+    match /songHelperSessions/{sessionId} {
+      allow read: if isOwner(resource.data.ownerId);
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/songHelperSessions/$(sessionId)).data.ownerId);
+        allow write: if false;
+      }
+
+      match /versions/{versionId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/songHelperSessions/$(sessionId)).data.ownerId);
+        allow write: if false;
+      }
+    }
+
+    match /songHelperQuota/{uid} {
       allow read, write: if false;
     }
 
