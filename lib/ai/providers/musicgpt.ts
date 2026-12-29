@@ -9,6 +9,7 @@
 import { AIProvider, AIGenerationRequest, AIGenerationResponse } from '../types';
 import { isFalCoverPipeline } from '@/lib/covers/config';
 import { redactForLog, redactSecrets, redactUrl } from '@/lib/webhooks/redactUrl';
+import { trimToBoundary } from '@/lib/create/trimToBoundary';
 
 /**
  * MusicAI v2 default. v7-pro is the Pro-plan model.
@@ -372,7 +373,7 @@ export function buildMusicGPTStyleFromArtistContext(artistContext?: ArtistContex
   }
 
   if (music_style.length > MUSIC_STYLE_MAX_LENGTH) {
-    music_style = music_style.slice(0, MUSIC_STYLE_MAX_LENGTH).trimEnd();
+    music_style = trimToBoundary(music_style, MUSIC_STYLE_MAX_LENGTH);
   }
 
   return {

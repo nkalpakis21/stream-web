@@ -7,6 +7,7 @@
  */
 
 import { SONG_LYRICS_MAX } from './limits';
+import { trimToBoundary } from './trimToBoundary';
 
 export { SONG_LYRICS_MAX };
 
@@ -353,7 +354,7 @@ export function appendCreateStyleHints(
   const trimmed = base?.trim() ?? '';
   const combined = trimmed ? `${trimmed}. ${suffix}` : suffix;
   if (combined.length <= MUSIC_STYLE_MAX_LENGTH) return combined;
-  return combined.slice(0, MUSIC_STYLE_MAX_LENGTH).trimEnd();
+  return trimToBoundary(combined, MUSIC_STYLE_MAX_LENGTH);
 }
 
 export type ResolvedCreateRequest = {
