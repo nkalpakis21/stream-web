@@ -76,6 +76,12 @@ export const REPEAT_FUNNEL_EVENTS = [
   'story_viewed',
   'story_deleted',
   'story_reported',
+  'song_helper_opened',
+  'song_helper_message_sent',
+  'song_helper_version_proposed',
+  'song_helper_version_used',
+  'song_helper_song_created',
+  'song_helper_cap_hit',
 ] as const;
 
 /**

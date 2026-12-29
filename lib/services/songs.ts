@@ -65,6 +65,8 @@ export async function createSong(
     /** Kept so a failed shell can be retried from the owner tile. */
     prompt?: string | null;
     lyrics?: string | null;
+    songHelperSessionId?: string | null;
+    songHelperVersionId?: string | null;
   }
 ): Promise<{ song: SongDocument; reused: boolean }> {
   // Validate that the artist belongs to the user
@@ -138,6 +140,12 @@ export async function createSong(
           ...(idempotencyKey ? { idempotencyKey } : {}),
           ...(createPrompt ? { createPrompt } : {}),
           ...(createLyrics ? { createLyrics } : {}),
+          ...(typeof data.songHelperSessionId === 'string' && data.songHelperSessionId.trim()
+            ? { songHelperSessionId: data.songHelperSessionId.trim() }
+            : {}),
+          ...(typeof data.songHelperVersionId === 'string' && data.songHelperVersionId.trim()
+            ? { songHelperVersionId: data.songHelperVersionId.trim() }
+            : {}),
           createSubmittedAt: now,
           createdAt: now,
           updatedAt: now,

@@ -105,7 +105,7 @@ function DashboardContent() {
       <PageHeader title="Studio" />
       <main
         className={`mx-auto px-4 sm:px-6 lg:px-8 ${
-          songCreateOpen ? 'max-w-[560px] pt-4 pb-6' : 'max-w-7xl pt-4 pb-6 lg:pb-10'
+          songCreateOpen ? 'max-w-7xl pt-4 pb-6' : 'max-w-7xl pt-4 pb-6 lg:pb-10'
         }`}
       >
         {/* Desktop Tab Navigation */}

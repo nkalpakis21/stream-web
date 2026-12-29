@@ -274,13 +274,27 @@ export async function adminSaveSongCreateOptions(
 /** Full create text. Admin SDK only, so the shell can stay inside the client rule caps. */
 export async function adminSaveSongCreateText(
   songId: string,
-  input: { prompt?: string | null; lyrics?: string | null; taskId?: string | null; conversionId?: string | null; etaSeconds?: number | null }
+  input: {
+    prompt?: string | null;
+    lyrics?: string | null;
+    taskId?: string | null;
+    conversionId?: string | null;
+    etaSeconds?: number | null;
+    songHelperSessionId?: string | null;
+    songHelperVersionId?: string | null;
+  }
 ): Promise<void> {
   const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
   const prompt = typeof input.prompt === 'string' ? fitUserText(input.prompt.trim(), 1000).text : '';
   const lyrics = typeof input.lyrics === 'string' ? fitUserText(input.lyrics.trim(), 5000).text : '';
   if (prompt) updates.createPrompt = prompt;
   if (lyrics) updates.createLyrics = lyrics;
+  if (typeof input.songHelperSessionId === 'string' && input.songHelperSessionId.trim()) {
+    updates.songHelperSessionId = input.songHelperSessionId.trim();
+  }
+  if (typeof input.songHelperVersionId === 'string' && input.songHelperVersionId.trim()) {
+    updates.songHelperVersionId = input.songHelperVersionId.trim();
+  }
   if (input.taskId) updates.musicgptTaskId = input.taskId;
   if (input.conversionId) updates.musicgptConversionId = input.conversionId;
   if (typeof input.etaSeconds === 'number' && Number.isFinite(input.etaSeconds)) {

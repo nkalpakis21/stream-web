@@ -176,12 +176,16 @@ describe('artist page song visibility', () => {
     assert.equal(signedOut.length, 0);
     const page = readFileSync('app/artists/[id]/page.tsx', 'utf8');
     const selected = page.indexOf('selectArtistPageSongs(');
-    const empty = page.indexOf('No songs yet.');
+    const empty = page.lastIndexOf('ArtistCreateSongAction');
     assert.equal(selected > 0 && selected < empty, true);
     assert.match(page, /songs\.length > 0/);
     assert.match(page, /ownerView \?/);
-    assert.match(page, /Create song/);
-    assert.match(page, /dashboard\?tab=songs&new=1&artistId=/);
+    assert.match(page, /ArtistCreateSongAction/);
+    assert.match(readFileSync('components/artists/ArtistCreateSongAction.tsx', 'utf8'), /No songs yet\./);
+    const action = readFileSync('components/artists/ArtistCreateSongAction.tsx', 'utf8');
+    assert.match(action, /Create song/);
+    assert.match(action, /Make a song|makeASong/);
+    assert.match(action, /dashboard\?tab=songs&new=1&artistId=/);
   });
 
   it('drops deleted songs and songs owned by someone else', () => {

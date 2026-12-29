@@ -30,6 +30,8 @@ const names = [
   'ARTIST_NAME_MAX',
   'SONG_SHELL_PROMPT_MAX',
   'SONG_SHELL_LYRICS_MAX',
+  'SONG_HELPER_MESSAGE_MAX',
+  'SONG_HELPER_DAILY_MESSAGE_CAP',
 ];
 
 const body = `/**
@@ -38,6 +40,7 @@ const body = `/**
  */
 export const SONG_RULES_HASH = '${hash}';
 ${names.map(name => `export const ${name} = ${readConst(name)};`).join('\n')}
+export const SONG_VOCAL_STYLE_MAX = VOCAL_STYLE_MAX;
 
 export const TRIM_NOTICE = {
   prompt: 'Shortened to fit 1,000 characters',
@@ -48,9 +51,68 @@ export const TRIM_NOTICE = {
   artist: 'Shortened to fit 50 characters',
 } as const;
 
-export function fitUserText(text: string, max: number, trimToBoundary: (text: string, max: number) => string): { text: string; trimmed: boolean } {
+export const MUSICGPT_FIELDS = [
+  'prompt',
+  'lyrics',
+  'music_style',
+  'make_instrumental',
+  'gender',
+] as const;
+
+export const FEEL_LABELS = [
+  'Hype',
+  'Chill',
+  'Happy',
+  'Sad',
+  'Romantic',
+  'Dreamy',
+  'Dark',
+  'Angry',
+] as const;
+
+import { trimToBoundary } from './trimToBoundary.ts';
+
+export { trimToBoundary };
+
+export function fitUserText(text: string, max: number): { text: string; trimmed: boolean } {
   if (text.length <= max) return { text, trimmed: false };
   return { text: trimToBoundary(text, max), trimmed: true };
+}
+
+export function combinedPromptLength(prompt: string, style: string): number {
+  const left = prompt.trim();
+  const right = style.trim();
+  if (!left) return right.length;
+  if (!right) return left.length;
+  return left.length + 1 + right.length;
+}
+
+export function appendStyleToPrompt(prompt: string, style: string): string {
+  const left = prompt.trim();
+  const right = style.trim();
+  if (!right) return left;
+  if (!left) return right;
+  return \`\${left} \${right}\`;
+}
+
+export function shortenAtBoundary(text: string, max: number): { text: string; shortened: boolean } {
+  const value = text.trim();
+  if (value.length <= max) return { text: value, shortened: false };
+  return { text: trimToBoundary(value, max), shortened: true };
+}
+
+export function songRulesFingerprint(): string {
+  return [
+    SONG_RULES_VERSION,
+    SONG_PROMPT_MAX,
+    SONG_LYRICS_MAX,
+    SONG_TITLE_MAX,
+    MUSIC_STYLE_MAX_LENGTH,
+    SONG_VOCAL_STYLE_MAX,
+    SONG_HELPER_DAILY_MESSAGE_CAP,
+    MUSICGPT_FIELDS.join(','),
+    FEEL_LABELS.join(','),
+  ].join('|');
 }
 `;
 

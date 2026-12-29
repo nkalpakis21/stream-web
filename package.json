@@ -16,6 +16,7 @@
     "postinstall": "node scripts/patch-wallet-adapter.cjs"
   },
   "dependencies": {
+    "@ai-sdk/xai": "^5.0.70",
     "@breezystack/lamejs": "^1.2.7",
     "@fal-ai/client": "^1.6.2",
     "@metaplex-foundation/mpl-token-metadata": "^3.4.0",
@@ -37,6 +38,7 @@
     "@solana/wallet-adapter-wallets": "^0.19.37",
     "@solana/web3.js": "^1.95.0",
     "@vercel/functions": "^2.2.12",
+    "ai": "^7.1.22",
     "bs58": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.0.0",

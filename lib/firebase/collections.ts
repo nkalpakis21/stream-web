@@ -136,6 +136,14 @@ export const COLLECTIONS = {
    * Admin SDK only.
    */
   storyReports: 'storyReports',
+  /**
+   * Song helper sessions. Owner can read their own. Writes go through the server.
+   */
+  songHelperSessions: 'songHelperSessions',
+  /**
+   * Per-user daily Song helper message cap. Admin SDK only.
+   */
+  songHelperQuota: 'songHelperQuota',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];
