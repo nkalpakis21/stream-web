@@ -81,7 +81,7 @@ export function sendSongHelperTurn(
   }>('/api/song-helper/turn', token, { method: 'POST', body });
 }
 
-export function useSongHelperVersion(token: string, body: { sessionId: string; versionId: string }) {
+export function applySongHelperVersion(token: string, body: { sessionId: string; versionId: string }) {
   return helperFetch<{
     version: SongHelperVersionView;
     session: SongHelperSessionView;

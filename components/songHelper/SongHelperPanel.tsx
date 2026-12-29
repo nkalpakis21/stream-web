@@ -7,7 +7,7 @@ import {
   openSongHelperSession,
   saveSongHelperEdit,
   sendSongHelperTurn,
-  useSongHelperVersion,
+  applySongHelperVersion,
   type SongHelperMessageView,
   type SongHelperSessionView,
   type SongHelperVersionView,
@@ -134,7 +134,7 @@ export function SongHelperPanel({
       return;
     }
     setConfirmVersion(null);
-    const body = await useSongHelperVersion(token, { sessionId: session.id, versionId: version.id });
+    const body = await applySongHelperVersion(token, { sessionId: session.id, versionId: version.id });
     setSession(body.session);
     setVersions(body.versions);
     const prompt = appendStyleToPrompt(version.prompt, version.style);
