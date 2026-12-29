@@ -13,6 +13,7 @@ import {
   type LyricsDraftResult,
   type SongCustomizeValue,
 } from '@/lib/create/songOptions';
+import { fitUserText } from '@/lib/create/songRules';
 
 const tileBase =
   'min-h-12 rounded-[12px] border px-3 text-sm font-medium transition-colors';
@@ -313,10 +314,9 @@ export function SongCustomizePanel({
                     <textarea
                       aria-label="Your words"
                       rows={6}
-                      maxLength={SONG_LYRICS_MAX}
                       value={value.lyrics}
                       disabled={disabled}
-                      onChange={event => patch({ lyrics: event.target.value.slice(0, SONG_LYRICS_MAX) })}
+                      onChange={event => patch({ lyrics: fitUserText(event.target.value, SONG_LYRICS_MAX).text })}
                       placeholder="Write your words here"
                       className="w-full rounded-[12px] border border-[#2A2A38] bg-[#14141C] px-4 py-3 text-sm text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
                     />

@@ -352,7 +352,7 @@ export function OneFlowCreate(_props?: { voices?: readonly unknown[] }) {
     }
     const issue = artistNameIssue(draft.name);
     if (issue === 'empty' || issue === 'length') {
-      setSubmitError('Enter a name, 2 to 32 characters.');
+      setSubmitError('Enter a name, 2 to 50 characters.');
       return;
     }
     if (issue === 'charset') {

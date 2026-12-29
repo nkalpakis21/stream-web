@@ -6,8 +6,8 @@
 
 export const CREATE_DRAFT_KEY = 'stream.create.draft.v1';
 
-export const ARTIST_NAME_MIN = 2;
-export const ARTIST_NAME_MAX = 32;
+export { ARTIST_NAME_MIN, ARTIST_NAME_MAX } from './songRules';
+import { ARTIST_NAME_MAX, ARTIST_NAME_MIN, fitUserText } from './songRules';
 
 export { SONG_PROMPT_MAX } from './limits';
 import { SONG_PROMPT_MAX } from './limits';
@@ -82,7 +82,7 @@ export function parseCreateDraft(raw: unknown): CreateDraft {
   const record = raw as Record<string, unknown>;
   return {
     name: typeof record.name === 'string' ? record.name.slice(0, 80) : '',
-    prompt: typeof record.prompt === 'string' ? record.prompt.slice(0, SONG_PROMPT_MAX) : '',
+    prompt: typeof record.prompt === 'string' ? fitUserText(record.prompt, SONG_PROMPT_MAX).text : '',
     lookPrompt: typeof record.lookPrompt === 'string' ? record.lookPrompt.slice(0, 200) : '',
     launchCoin: record.launchCoin === true,
     coinName: typeof record.coinName === 'string' ? record.coinName.slice(0, 32) : '',
@@ -142,7 +142,7 @@ export function artistNameIssue(name: string): 'empty' | 'length' | 'charset' | 
 }
 
 export function artistNameError(issue: ReturnType<typeof artistNameIssue>, taken: boolean): string | null {
-  if (issue === 'length') return 'Use 2 to 32 characters.';
+  if (issue === 'length') return `Use 2 to ${ARTIST_NAME_MAX} characters.`;
   if (issue === 'charset') return 'Use letters, numbers, spaces, hyphens, or underscores.';
   if (issue === 'empty') return null;
   if (taken) return 'That name is taken.';

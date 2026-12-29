@@ -17,6 +17,7 @@ import {
   musicGptApiVersion,
 } from '@/lib/ai/providers/musicgpt';
 import { HttpError } from '@/lib/api/requireAuth';
+import { fitUserText } from '@/lib/create/songRules';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import type { FunnelPlatform } from '@/lib/funnel/platform';
@@ -184,7 +185,7 @@ export function parseVoiceChangeRequest(raw: unknown): {
         : '';
   if (!style) throw new HttpError(400, 'Describe the voice first');
   return {
-    voice: style.slice(0, 280),
+    voice: fitUserText(style, 280).text,
     ...(record.gender === 'female' || record.gender === 'male' ? { gender: record.gender } : {}),
     ...(typeof record.register === 'string' ? { register: record.register } : {}),
     ...(typeof record.delivery === 'string' ? { delivery: record.delivery } : {}),
@@ -551,7 +552,7 @@ export async function startVoiceChange(input: {
     if (voiceChangesLeft(state.used) <= 0) throw new HttpError(409, 'No voice changes left');
     const next = emptyVoice(target.singNow ? state.used + 1 : state.used, state.creditEstimate);
     next.status = 'making';
-    next.voice = composed.styleText.slice(0, 280);
+    next.voice = fitUserText(composed.styleText, 280).text;
     next.startedAt = Timestamp.fromMillis(clockMs()) as NonNullable<SongDocument['voiceChange']>['startedAt'];
     next.originalVersionId = inputs.originalVersionId;
     next.sourceVersionId = target.sourceVersionId;

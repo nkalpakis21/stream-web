@@ -10,6 +10,7 @@ import {
   type Energy,
   type FeelLabel,
 } from '@/lib/create/songOptions';
+import { trimToBoundary } from '@/lib/create/trimToBoundary';
 
 export const BEAT_FIRST_PATH = 'beat_first' as const;
 
@@ -157,7 +158,7 @@ export function singOverPromptText(input: {
   if (!direction) return idea;
   if (direction.includes(idea)) return direction;
   const combined = `${direction}. ${idea}`;
-  return combined.length <= 1000 ? combined : combined.slice(0, 1000).trimEnd();
+  return combined.length <= 1000 ? combined : trimToBoundary(combined, 1000);
 }
 
 export function lyricsNeeded(words: unknown, lyrics: unknown): boolean {

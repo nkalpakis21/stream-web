@@ -320,7 +320,8 @@ function callbackToken(webhookUrl?: string): string | null {
 type ArtistContext = NonNullable<AIGenerationRequest['artistContext']>;
 
 /** MusicGPT prompt guidance is ~280 chars; style can be longer, but keep it bounded. */
-export const MUSIC_STYLE_MAX_LENGTH = 1000;
+export { MUSIC_STYLE_MAX_LENGTH } from '@/lib/create/songRules';
+import { MUSIC_STYLE_MAX_LENGTH } from '@/lib/create/songRules';
 
 /**
  * Map an artist's full style DNA into MusicGPT request fields.

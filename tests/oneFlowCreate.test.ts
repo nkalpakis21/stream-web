@@ -36,9 +36,10 @@ describe('one-flow create helpers', () => {
     assert.equal(artistNameIssue(''), 'empty');
     assert.equal(artistNameIssue('J'), 'length');
     assert.equal(artistNameIssue('Jimmy'), null);
-    assert.equal(artistNameIssue('a'.repeat(33)), 'length');
+    assert.equal(artistNameIssue('a'.repeat(51)), 'length');
+    assert.equal(artistNameIssue('a'.repeat(50)), null);
     assert.equal(artistNameIssue('Jimmy!'), 'charset');
-    assert.equal(artistNameError('length', false), 'Use 2 to 32 characters.');
+    assert.equal(artistNameError('length', false), 'Use 2 to 50 characters.');
     assert.equal(artistNameError('charset', false), 'Use letters, numbers, spaces, hyphens, or underscores.');
     assert.equal(artistNameError(null, true), 'That name is taken.');
     assert.equal(canSubmitCreate('Jimmy'), true);
