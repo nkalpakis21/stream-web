@@ -10,6 +10,7 @@
  */
 
 import { isVoiceSlug, voiceBySlug } from '@/lib/voices/streamstarVoices';
+import { trimToBoundary } from '@/lib/create/trimToBoundary';
 
 export const VOCAL_STYLE_MAX = 280;
 
@@ -92,10 +93,10 @@ export function appendVocalStyle(musicStyle: string | undefined, styleText: stri
   const vocal = styleText.trim();
   const base = musicStyle?.trim() ?? '';
   if (!vocal) return base || undefined;
-  if (base && base.toLowerCase().includes(vocal.toLowerCase())) return base.slice(0, max);
+  if (base && base.toLowerCase().includes(vocal.toLowerCase())) return trimToBoundary(base, max);
   const combined = base ? `${base}. ${vocal}` : vocal;
   if (combined.length <= max) return combined;
-  return combined.slice(0, max).trimEnd();
+  return trimToBoundary(combined, max);
 }
 
 export function legacyGenderFromSlug(slug: unknown): VocalGender | null {
