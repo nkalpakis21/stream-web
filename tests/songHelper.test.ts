@@ -68,5 +68,16 @@ describe('song helper copy and wiring', () => {
     assert.match(grok, /grok-4.3/);
     assert.match(grok, /reasoningEffort: 'none'/);
     assert.equal(grok.includes('GEMINI'), false);
+    assert.match(grok, /use the first|switchToVersion/);
+  });
+
+  it('fills the form when a turn switches to an earlier version', () => {
+    const panel = readFileSync('components/songHelper/SongHelperPanel.tsx', 'utf8');
+    assert.match(panel, /switchedId !== session.currentVersionId/);
+    assert.match(panel, /applyVersion\(switched/);
+    assert.match(panel, /cubic-bezier\(0.2, 0.8, 0.2, 1\)/);
+    const form = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
+    assert.match(form, /setHelperVersionId\(fill.versionId\)/);
+    assert.match(form, /song-helper-highlight/);
   });
 });

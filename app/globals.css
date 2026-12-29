@@ -701,6 +701,23 @@ html[data-ss-signed-in]:not([data-ss-recover-settled]) .ss-not-found-pending {
   }
 }
 
+@keyframes song-helper-highlight {
+  0% { box-shadow: 0 0 0 0 rgba(232, 230, 242, 0); }
+  11% { box-shadow: 0 0 0 1.5px #e8e6f2; }
+  73% { box-shadow: 0 0 0 1.5px #e8e6f2; }
+  100% { box-shadow: 0 0 0 0 rgba(232, 230, 242, 0); }
+}
+
+.song-helper-highlight {
+  animation: song-helper-highlight 1460ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .song-helper-highlight {
+    animation: song-helper-highlight 160ms ease;
+  }
+}
+
 .page-header {
   min-height: 52px;
   padding: 8px 16px;
