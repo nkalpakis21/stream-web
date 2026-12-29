@@ -139,7 +139,7 @@ export function CreateFlowView({
               id="artist-name"
               type="text"
               value={name}
-              maxLength={32}
+              maxLength={50}
               autoComplete="off"
               onChange={event => onNameChange(event.target.value)}
               placeholder="Jimmy"

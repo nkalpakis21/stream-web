@@ -8,6 +8,7 @@ import { ArtistPickList } from '@/components/create/ArtistPickList';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
+import { fitUserText, TRIM_NOTICE } from '@/lib/create/songRules';
 import { postBeatFirst, postBeatRetry } from '@/lib/songs/beatFirstClient';
 import { getSong } from '@/lib/services/songs';
 import { getArtist, getUserArtists } from '@/lib/services/artists';
@@ -55,7 +56,7 @@ interface CreativeSongFormProps {
 }
 
 function trimmedLyrics(value: string): string {
-  return value.trim().slice(0, SONG_LYRICS_MAX);
+  return fitUserText(value.trim(), SONG_LYRICS_MAX).text;
 }
 
 export function CreativeSongForm({
@@ -79,6 +80,7 @@ export function CreativeSongForm({
     provider: 'musicgpt',
   });
   const [lyrics, setLyrics] = useState('');
+  const [trimNotice, setTrimNotice] = useState<string | null>(null);
 
   const loadArtists = useCallback(async () => {
     if (!user) return;
@@ -377,13 +379,11 @@ export function CreativeSongForm({
               id="prompt"
               required
               rows={3}
-              maxLength={SONG_PROMPT_MAX}
               value={formData.prompt}
               onChange={e => {
-                const value = e.target.value;
-                if (value.length <= SONG_PROMPT_MAX) {
-                  setFormData({ ...formData, prompt: value });
-                }
+                const fitted = fitUserText(e.target.value, SONG_PROMPT_MAX);
+                setFormData({ ...formData, prompt: fitted.text });
+                setTrimNotice(fitted.trimmed ? TRIM_NOTICE.prompt : null);
               }}
               placeholder="Vibe and story of the song"
               className={`w-full resize-none rounded-[12px] border bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
@@ -408,14 +408,23 @@ export function CreativeSongForm({
             <textarea
               id="lyrics"
               rows={4}
-              maxLength={SONG_LYRICS_MAX}
               value={lyrics}
               disabled={loading}
-              onChange={event => setLyrics(event.target.value.slice(0, SONG_LYRICS_MAX))}
+              onChange={event => {
+                const fitted = fitUserText(event.target.value, SONG_LYRICS_MAX);
+                setLyrics(fitted.text);
+                setTrimNotice(fitted.trimmed ? TRIM_NOTICE.lyrics : null);
+              }}
               placeholder="Optional. Leave blank and the artist writes the lyrics."
               className="w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
             />
           </div>
+
+          {trimNotice ? (
+            <p role="status" className="text-xs text-[#8B8896]">
+              {trimNotice}
+            </p>
+          ) : null}
 
           {generationFailed ? (
             <SongCreateFailureNotice onRetry={() => { void submitSong(); }} disabled={loading} />

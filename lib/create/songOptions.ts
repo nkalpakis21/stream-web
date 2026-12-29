@@ -6,13 +6,9 @@
  * from older clients are accepted and ignored. They do not change music_style.
  */
 
-import { SONG_LYRICS_MAX } from './limits';
-import { trimToBoundary } from './trimToBoundary';
+import { MUSIC_STYLE_MAX_LENGTH, SONG_LYRICS_MAX, trimToBoundary } from './songRules';
 
-export { SONG_LYRICS_MAX };
-
-/** MusicGPT style text stays bounded. Matches the provider cap. */
-export const MUSIC_STYLE_MAX_LENGTH = 1000;
+export { MUSIC_STYLE_MAX_LENGTH, SONG_LYRICS_MAX };
 
 export const FEEL_MAX = 2;
 
@@ -330,7 +326,7 @@ export function cleanLyrics(value: string | null | undefined): string | undefine
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  return trimmed.slice(0, SONG_LYRICS_MAX);
+  return trimToBoundary(trimmed, SONG_LYRICS_MAX);
 }
 
 /**

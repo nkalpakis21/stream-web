@@ -48,6 +48,7 @@ import { readMusicGptCreditEstimate } from '@/lib/server/musicgptUsage';
 import { saveMusicGptTaskBinding } from '@/lib/server/musicgptTaskBinding';
 import { adminGetArtist } from '@/lib/server/artistsAdmin';
 import { assertNoObjectionableContent } from '@/lib/server/objectionable';
+import { fitUserText } from '@/lib/create/songRules';
 import {
   adminAbandonOrphanSong,
   adminGetSong,
@@ -296,8 +297,8 @@ export function parseBeatRequest(raw: unknown): {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'Invalid request');
   const body = raw as Record<string, unknown>;
   const artistId = typeof body.artistId === 'string' ? body.artistId.trim() : '';
-  const title = typeof body.title === 'string' ? body.title.trim().slice(0, 300) : '';
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 1000) : '';
+  const title = typeof body.title === 'string' ? fitUserText(body.title.trim(), 300).text : '';
+  const prompt = typeof body.prompt === 'string' ? fitUserText(body.prompt.trim(), 1000).text : '';
   if (!artistId || !title || !prompt) throw new HttpError(400, 'Artist, title, and prompt are required');
   const parsed = parseCreateOptions({
     instrumental: true,
@@ -511,7 +512,7 @@ export async function retryBeat(input: {
 
   const artist = await loadOwnedArtist(song.artistId, input.uid);
   const version = await loadArtistVersion(song.artistVersionId);
-  const prompt = (song.createPrompt || input.energy).slice(0, 1000);
+  const prompt = fitUserText(song.createPrompt || input.energy, 1000).text;
   try {
     await startInstrumental({
       song: { ...song, beatFirst: { ...beatOf(song), retriesUsed: reserved, stage: 'generating' } },
@@ -593,7 +594,7 @@ async function draftIfNeeded(input: {
     throw new HttpError(429, decision.reason === 'day' ? 'Daily draft limit reached.' : 'This song already has 3 drafts.');
   }
   const lyrics = await (deps().draftLyrics ?? createMusicGptLyrics)(prompt);
-  const text = lyrics.trim().slice(0, 2000);
+  const text = fitUserText(lyrics.trim(), 2000).text;
   if (!text) throw new HttpError(502, "Couldn't write a draft.");
   assertNoObjectionableContent(text);
   return text;

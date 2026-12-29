@@ -46,6 +46,7 @@ import {
   isSongCreateIdempotencyKey,
   SongCreateIdTaken,
 } from '@/lib/songs/songCreate';
+import { fitUserText, SONG_SHELL_LYRICS_MAX, SONG_SHELL_PROMPT_MAX } from '@/lib/create/songRules';
 
 /**
  * Create a new song
@@ -88,8 +89,8 @@ export async function createSong(
   const idempotencyKey = isSongCreateIdempotencyKey(data.idempotencyKey)
     ? data.idempotencyKey
     : null;
-  const createPrompt = typeof data.prompt === 'string' ? data.prompt.trim().slice(0, 1000) : '';
-  const createLyrics = typeof data.lyrics === 'string' ? data.lyrics.trim().slice(0, 5000) : '';
+  const createPrompt = typeof data.prompt === 'string' ? fitUserText(data.prompt.trim(), SONG_SHELL_PROMPT_MAX).text : '';
+  const createLyrics = typeof data.lyrics === 'string' ? fitUserText(data.lyrics.trim(), SONG_SHELL_LYRICS_MAX).text : '';
 
   const result = await commitIdempotentSongCreate<SongDocument>(
     {
