@@ -13,7 +13,7 @@ import { getReplies } from '@/lib/services/comments';
 import { commentAuthorName } from '@/lib/comments/author';
 import { commentMenuShowsModeration, visibleThread } from '@/lib/comments/visibility';
 import type { CommentDeleteOutcome } from '@/lib/comments/live';
-import { useUserDisplayName, useUsersDisplayNames } from '@/hooks/useUserDisplayName';
+import { useCommentAuthors } from '@/hooks/useCommentAuthors';
 import type { CommentDocument } from '@/types/firestore';
 import { Reply } from 'lucide-react';
 import Link from 'next/link';
@@ -53,12 +53,14 @@ export function CommentThread({
   const repliesLoadedRef = useRef(false);
   
   // Fetch display names. Tombstones have no author.
-  const { displayName: authorDisplayName, loading: authorLoading } = useUserDisplayName(
-    comment.deleted ? null : comment.authorId
-  );
   const replyAuthorIds = replies.map(r => (r.deleted ? null : r.authorId));
-  const { displayNames: replyDisplayNames, loading: replyNamesLoading } =
-    useUsersDisplayNames(replyAuthorIds);
+  const { authors, loading: authorsLoading } = useCommentAuthors([
+    comment.deleted ? null : comment.authorId,
+    ...replyAuthorIds,
+  ]);
+  const authorFace = comment.deleted ? undefined : authors[comment.authorId];
+  const authorDisplayName = authorFace?.displayName ?? null;
+  const authorLoading = authorsLoading && !authorFace;
 
   const loadReplies = useCallback(async () => {
     if (repliesLoadedRef.current) return;
@@ -155,7 +157,11 @@ export function CommentThread({
             <>
               <div className="flex items-start justify-between mb-2">
                 <div className="flex min-w-0 items-center">
-                  <CommentAuthor displayName={authorDisplayName} loading={authorLoading} />
+                  <CommentAuthor
+                    displayName={authorDisplayName}
+                    photoURL={authorFace?.photoURL}
+                    loading={authorLoading}
+                  />
                   <CommentTimestamp createdAt={comment.createdAt} now={now} />
                 </div>
                 {user && user.uid === comment.authorId ? (
@@ -229,15 +235,16 @@ export function CommentThread({
                     </div>
                   );
                 }
-                const replyAuthorName = replyDisplayNames.get(reply.authorId) ?? null;
-                const replyNamePending =
-                  replyNamesLoading && !replyDisplayNames.has(reply.authorId);
+                const replyFace = authors[reply.authorId];
+                const replyAuthorName = replyFace?.displayName ?? null;
+                const replyNamePending = authorsLoading && !replyFace;
                 return (
                   <div key={reply.id} className="pb-4 last:pb-0">
                     <div className="flex items-start justify-between mb-1">
                       <div className="flex min-w-0 items-center">
                         <CommentAuthor
                           displayName={replyAuthorName}
+                          photoURL={replyFace?.photoURL}
                           loading={replyNamePending}
                           nameClassName="font-medium text-xs"
                         />

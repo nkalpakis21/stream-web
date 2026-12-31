@@ -4,7 +4,12 @@ import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CommentAuthor } from '../components/comments/CommentAuthor';
-import { commentAuthorInitial, commentAuthorName, commentClientPayload } from '../lib/comments/author';
+import {
+  commentAuthorInitial,
+  commentAuthorName,
+  commentClientPayload,
+  storedCommentAuthorName,
+} from '../lib/comments/author';
 
 const UID = 'abcd1234WXYZlistener';
 
@@ -31,6 +36,9 @@ describe('comment authors', () => {
     assert.equal(commentAuthorInitial(''), 'L');
     assert.equal(commentAuthorName('Ada Lovelace'), 'Ada Lovelace');
     assert.equal(commentAuthorInitial('Ada Lovelace'), 'AL');
+    assert.equal(commentAuthorName('ada@example.com'), 'Listener');
+    assert.equal(storedCommentAuthorName('Ada Lovelace'), 'Ada Lovelace');
+    assert.equal(storedCommentAuthorName(''), null);
   });
 
   it('does not send a uid-derived fallback name from the comments API', () => {
