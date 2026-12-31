@@ -6,6 +6,8 @@ import { countLiveComments, type CommentDeleteOutcome } from '@/lib/comments/liv
 import { readReplyCount } from '@/lib/comments/replyCount';
 import { deleteOneComment } from '@/lib/server/commentDelete';
 import type { CommentDocument } from '@/types/firestore';
+import { storedCommentAuthorName } from '@/lib/comments/author';
+import { liveChatAuthorFaces } from '@/lib/server/liveChat';
 
 async function adminGetComment(commentId: string): Promise<CommentDocument | null> {
   const snap = await getAdminDb().collection(COLLECTIONS.comments).doc(commentId).get();
@@ -31,6 +33,10 @@ export async function adminCreateComment(
   const db = getAdminDb();
   const commentRef = db.collection(COLLECTIONS.comments).doc();
   const now = Timestamp.now();
+  const face = await liveChatAuthorFaces([authorId]).catch(
+    (): Record<string, { displayName: string | null; handle: string | null; photoURL: string | null }> => ({})
+  );
+  const authorName = storedCommentAuthorName(face[authorId]?.displayName);
   const stored = {
     id: commentRef.id,
     targetType,
@@ -41,6 +47,7 @@ export async function adminCreateComment(
     createdAt: now,
     updatedAt: now,
     deletedAt: null as Timestamp | null,
+    ...(authorName ? { authorName } : {}),
   };
 
   if (!parentCommentId) {

@@ -15,8 +15,19 @@ export function isUidFallbackName(value: string | null | undefined): boolean {
 /** Missing names and uid-shaped fallbacks are listeners. Real names pass through. */
 export function commentAuthorName(displayName: string | null | undefined): string {
   const name = displayName?.trim() ?? '';
-  if (!name || isUidFallbackName(name)) return LISTENER_NAME;
+  if (!name || isUidFallbackName(name) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return LISTENER_NAME;
   return name;
+}
+
+/** Name saved on a new comment. Null when there is no public name to store. */
+export function storedCommentAuthorName(displayName: string | null | undefined): string | null {
+  const name = commentAuthorName(displayName);
+  return name === LISTENER_NAME ? null : name;
+}
+
+export function publicCommentPhoto(value: string | null | undefined): string | null {
+  const url = value?.trim() ?? '';
+  return url.startsWith('https://') ? url : null;
 }
 
 export function commentAuthorInitial(displayName: string | null | undefined): string {
