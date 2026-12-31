@@ -130,8 +130,9 @@ function DiscoverPageInner() {
             <label className="relative block min-w-0">
               <span className="sr-only">Search</span>
               <Search
-                className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2"
-                style={{ color: 'var(--mute)' }}
+                className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2"
+                style={{ color: '#111111' }}
+                strokeWidth={2.75}
                 aria-hidden
               />
               <input
@@ -139,12 +140,16 @@ function DiscoverPageInner() {
                 value={searchQuery}
                 onChange={e => handleChange(e.target.value)}
                 placeholder="Songs, artists, titles."
-                className="h-12 w-full rounded-xl border pl-12 pr-5 focus:outline-none transition-all"
+                className="discover-search h-12 w-full rounded-xl border pl-12 pr-5 focus:outline-none transition-all"
                 style={{
                   borderRadius: 'var(--radius, 12px)',
-                  borderColor: 'var(--line)',
-                  background: 'var(--surface-2)',
-                  color: 'var(--ink)',
+                  borderColor: 'rgba(255, 255, 255, 0.72)',
+                  background: 'rgba(255, 255, 255, 0.9)',
+                  color: '#111111',
+                  caretColor: '#111111',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.08)',
                 }}
               />
             </label>

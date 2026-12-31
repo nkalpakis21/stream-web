@@ -16,8 +16,9 @@ export function DiscoverPageSkeleton() {
             className="mb-4 h-12 w-full rounded-xl border"
             style={{
               borderRadius: 'var(--radius, 12px)',
-              borderColor: 'var(--line)',
-              background: 'var(--surface-2)',
+              borderColor: 'rgba(255, 255, 255, 0.72)',
+              background: 'rgba(255, 255, 255, 0.9)',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.08)',
             }}
             aria-hidden
           />
