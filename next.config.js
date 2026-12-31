@@ -24,6 +24,21 @@ const nextConfig = {
       headers: cacheControl,
     }));
   },
+  async rewrites() {
+    // Firebase option 3: proxy the sign-in helper so the browser stays on
+    // this app's domain. A redirect would break the handler. Query strings
+    // pass through. There is no middleware or trailing-slash redirect.
+    return [
+      {
+        source: '/__/auth/:path*',
+        destination: 'https://stream-prod-864df.firebaseapp.com/__/auth/:path*',
+      },
+      {
+        source: '/__/firebase/:path*',
+        destination: 'https://stream-prod-864df.firebaseapp.com/__/firebase/:path*',
+      },
+    ];
+  },
   async redirects() {
     return [
       {
