@@ -20,4 +20,18 @@ describe('discover grid', () => {
     assert.match(card, /fontSize: 11/);
     assert.match(card, /compact/);
   });
+
+  it('paints the search field light, with a bold dark icon and dark type', () => {
+    const page = readFileSync('app/discover/page.tsx', 'utf8');
+    const css = readFileSync('app/globals.css', 'utf8');
+    assert.match(page, /strokeWidth=\{2\.75\}/);
+    assert.match(page, /color: '#111111'/);
+    assert.match(page, /caretColor: '#111111'/);
+    assert.match(page, /rgba\(255, 255, 255, 0\.9\)/);
+    assert.match(page, /placeholder="Songs, artists, titles\."/);
+    assert.match(page, /sr-only">Search/);
+    assert.match(css, /input\.discover-search::placeholder/);
+    assert.match(css, /input\.discover-search\[type='search'\]/);
+    assert.match(css, /#6B7280/);
+  });
 });

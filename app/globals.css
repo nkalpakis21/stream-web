@@ -642,6 +642,22 @@ textarea::placeholder {
   opacity: 1;
 }
 
+input.discover-search::placeholder {
+  color: #6B7280 !important;
+}
+
+/* Discover search is a light frosted field. The global field rule stays dark. */
+input.discover-search[type='search']:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']):not([type='color']) {
+  color-scheme: light;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #111111 !important;
+  caret-color: #111111 !important;
+  border-color: rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
 input:focus,
 input:focus-visible,
 textarea:focus,
