@@ -23,6 +23,8 @@ import {
 } from '@/lib/firebase/collections';
 import { isLiveCommentData, type CommentDeleteOutcome } from '@/lib/comments/live';
 import { readReplyCount } from '@/lib/comments/replyCount';
+import { storedCommentAuthorName } from '@/lib/comments/author';
+import { getUser } from '@/lib/services/users';
 import type { CommentDocument } from '@/types/firestore';
 
 function commentFromSnapshot(id: string, data: DocumentData): CommentDocument {
@@ -79,6 +81,11 @@ export async function createComment(
 
   const now = Timestamp.now();
 
+  let authorName = storedCommentAuthorName(auth.currentUser?.displayName);
+  if (!authorName) {
+    const profile = await getUser(authorId).catch(() => null);
+    authorName = storedCommentAuthorName(profile?.displayName);
+  }
   const stored = {
     id: commentId,
     targetType,
@@ -89,6 +96,7 @@ export async function createComment(
     createdAt: now,
     updatedAt: now,
     deletedAt: null as Timestamp | null,
+    ...(authorName ? { authorName } : {}),
   };
 
   const batch = writeBatch(db);
@@ -101,11 +109,33 @@ export async function createComment(
       lastReplyId: commentId,
     });
     await batch.commit();
-    return { ...stored, replyCount: 0 };
+    return {
+      id: commentId,
+      targetType,
+      targetId,
+      authorId,
+      content: trimmedContent,
+      parentCommentId,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      replyCount: 0,
+    };
   }
 
-  const comment: CommentDocument = { ...stored, replyCount: 0 };
-  batch.set(commentRef, comment);
+  const comment: CommentDocument = {
+    id: commentId,
+    targetType,
+    targetId,
+    authorId,
+    content: trimmedContent,
+    parentCommentId,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    replyCount: 0,
+  };
+  batch.set(commentRef, { ...stored, replyCount: 0 });
   await batch.commit();
   return comment;
 }

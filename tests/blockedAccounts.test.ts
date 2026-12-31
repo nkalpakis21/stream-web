@@ -195,7 +195,8 @@ describe('blocked accounts view', () => {
     assert.match(css, /\.blocked-accounts-card\s*\{[^}]*border:\s*1px solid #2a2a38/i);
     assert.match(css, /\.blocked-accounts-row\s*\{[^}]*height:\s*56px/);
     assert.match(css, /\.blocked-accounts-row\s*\{[^}]*padding:\s*0 16px/);
-    assert.match(css, /\.blocked-accounts-row \+ \.blocked-accounts-row\s*\{[^}]*border-top:\s*1px solid #2a2a38/i);
+    assert.doesNotMatch(css, /\.blocked-accounts-row \+ \.blocked-accounts-row/);
+    assert.doesNotMatch(css, /border-top:\s*1px solid #2a2a38/i);
     assert.match(css, /\.blocked-accounts-avatar\s*\{[^}]*width:\s*32px/);
     assert.match(css, /\.blocked-accounts-avatar\s*\{[^}]*height:\s*32px/);
     assert.match(css, /\.blocked-accounts-avatar\s*\{[^}]*border-radius:\s*50%/);

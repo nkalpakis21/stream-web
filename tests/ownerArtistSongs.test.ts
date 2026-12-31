@@ -9,7 +9,6 @@ import {
   artistPageFaceSong,
   selectArtistPageSongs,
   shouldRefreshOwnerCatalog,
-  songShowsPrivateTag,
 } from '../lib/artists/ownerSongs';
 import { adminListOwnerArtistSongs } from '../lib/server/songsAdmin';
 
@@ -128,7 +127,7 @@ describe('artist page song visibility', () => {
     setAdminDbForTests(null);
   });
 
-  it('shows the owner public and private songs, newest first, with the tag only on private', async () => {
+  it('shows the owner public and draft songs, newest first, with no private tag', async () => {
     const visible = selectArtistPageSongs(
       [publicSong, privateSong, olderPrivate],
       OWNER,
@@ -139,23 +138,15 @@ describe('artist page song visibility', () => {
       visible.map(item => item.id),
       ['private', 'public', 'older-private']
     );
-    assert.equal(songShowsPrivateTag(visible[0], true), true);
-    assert.equal(songShowsPrivateTag(visible[1], true), false);
-    assert.equal(songShowsPrivateTag(visible[2], true), true);
-
     const html = await renderSongs(visible, true);
     assert.match(html, /Unreleased/);
     assert.match(html, /On the radio/);
     assert.match(html, /Demo/);
-    assert.equal(html.split('private-song-tag').length - 1, 2);
-    assert.match(html, /aria-label="Private, only you can see this song"/);
-    assert.match(html, /lucide-lock/);
-    assert.doesNotMatch(html, /eye-off|EyeOff/i);
-    assert.match(html, /min-w-0[\s\S]{0,180}Unreleased[\s\S]{0,400}private-song-tag/);
-    assert.match(html, /truncate[^>]*>Unreleased/);
+    assert.equal(html.includes('private-song-tag'), false);
+    assert.equal(html.includes('Private, only you can see this song'), false);
   });
 
-  it('hides private songs and the tag from a non-owner and from a signed-out viewer', async () => {
+  it('hides draft songs from a non-owner and from a signed-out viewer', async () => {
     for (const viewerId of [null, 'bob']) {
       const visible = selectArtistPageSongs(
         [publicSong, privateSong, olderPrivate],
@@ -177,14 +168,7 @@ describe('artist page song visibility', () => {
     }
   });
 
-  it('does not tag a private song unless the surface is the owner catalog', async () => {
-    const html = await renderSongs([privateSong], false);
-    assert.match(html, /Unreleased/);
-    assert.equal(html.includes('private-song-tag'), false);
-    assert.equal(html.includes('Private, only you can see this song'), false);
-  });
-
-  it('keeps an owner who only has private songs off the empty state', () => {
+  it('keeps an owner who only has draft songs off the empty state', () => {
     const visible = selectArtistPageSongs([privateSong], OWNER, OWNER, ARTIST);
     assert.equal(visible.length, 1);
     assert.equal(visible[0].title, 'Unreleased');
@@ -192,12 +176,16 @@ describe('artist page song visibility', () => {
     assert.equal(signedOut.length, 0);
     const page = readFileSync('app/artists/[id]/page.tsx', 'utf8');
     const selected = page.indexOf('selectArtistPageSongs(');
-    const empty = page.indexOf('No songs yet.');
+    const empty = page.lastIndexOf('ArtistCreateSongAction');
     assert.equal(selected > 0 && selected < empty, true);
     assert.match(page, /songs\.length > 0/);
     assert.match(page, /ownerView \?/);
-    assert.match(page, /Create song/);
-    assert.match(page, /dashboard\?tab=songs&new=1&artistId=/);
+    assert.match(page, /ArtistCreateSongAction/);
+    assert.match(readFileSync('components/artists/ArtistCreateSongAction.tsx', 'utf8'), /No songs yet\./);
+    const action = readFileSync('components/artists/ArtistCreateSongAction.tsx', 'utf8');
+    assert.match(action, /Create song/);
+    assert.match(action, /Make a song|makeASong/);
+    assert.match(action, /dashboard\?tab=songs&new=1&artistId=/);
   });
 
   it('drops deleted songs and songs owned by someone else', () => {
@@ -283,22 +271,6 @@ describe('artist page song visibility', () => {
     assert.match(readFileSync('components/dashboard/OverviewTab.tsx', 'utf8'), /ownerCatalog/);
     assert.equal(readFileSync('components/feed/FeedPageClient.tsx', 'utf8').includes('ownerCatalog'), false);
     assert.equal(readFileSync('components/discover/DiscoverSongCard.tsx', 'utf8').includes('PrivateSongTag'), false);
-
-    const css = readFileSync('components/songs/private-song-tag.css', 'utf8');
-    assert.match(css, /rgba\(232, 230, 242, 0\.6\)/);
-    assert.match(css, /#2A2A38/);
-    assert.match(css, /border-radius:\s*12px/);
-    assert.match(css, /font-size:\s*11px/);
-    assert.match(css, /height:\s*20px/);
-    assert.match(css, /padding:\s*0 6px/);
-    assert.match(css, /font-family:\s*var\(--font-figtree\)/);
-    assert.match(css, /background:\s*transparent/);
-    assert.match(css, /flex-shrink:\s*0/);
-    assert.doesNotMatch(css, /lime|red|#CEFF00|#FF/i);
-    assert.match(readFileSync('components/songs/PrivateSongTag.tsx', 'utf8'), /Lock/);
-    assert.equal(
-      readFileSync('components/songs/PrivateSongTag.tsx', 'utf8').includes('Eye'),
-      false
-    );
+    assert.equal(readFileSync('components/songs/SongCard.tsx', 'utf8').includes('PrivateSongTag'), false);
   });
 });

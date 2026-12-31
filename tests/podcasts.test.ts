@@ -28,6 +28,7 @@ import {
 } from '../lib/podcasts/copy';
 import {
   episodesForSeries,
+  podcastSeriesCoverUrl,
   seriesEpisodeCountLabel,
   seriesStudioStatus,
   studioSeriesEpisodeCount,
@@ -150,6 +151,9 @@ describe('podcasts v1 model', () => {
     assert.equal(seriesEpisodeCountLabel(2), '2 episodes');
 
     const tab = readFileSync('components/dashboard/PodcastsTab.tsx', 'utf8');
+    assert.match(tab, /CreatePlusTile/);
+    assert.match(tab, /NEW_EPISODE_TILE_TITLE/);
+    assert.match(tab, /NEW_EPISODE_TILE_BODY/);
     assert.match(tab, /openSeriesId/);
     assert.match(tab, /episodesForSeries/);
     assert.match(tab, /seriesStudioStatus/);
@@ -157,6 +161,25 @@ describe('podcasts v1 model', () => {
     assert.match(tab, /creating \|\| !openSeriesId/);
     assert.match(tab, /TOPIC_PLACEHOLDER/);
     assert.match(tab, /playPodcastEpisode/);
+    assert.match(tab, /MoreHorizontal/);
+    assert.match(tab, /pod-menu-delete/);
+    assert.match(tab, /podcastSeriesCoverUrl/);
+    assert.match(tab, /Pause/);
+    assert.equal(tab.includes('>Play<'), false);
+    assert.match(tab, /pod-menu-delete[\s\S]*Delete/);
+    assert.equal(tab.includes('>Delete<'), false);
+    assert.equal(
+      podcastSeriesCoverUrl({ id: 's1', coverUrl: null }, [
+        { seriesId: 's1', coverUrl: 'https://cdn.example/ep.jpg' },
+      ]),
+      'https://cdn.example/ep.jpg'
+    );
+    assert.equal(
+      podcastSeriesCoverUrl({ id: 's1', coverUrl: 'https://cdn.example/series.jpg' }, [
+        { seriesId: 's1', coverUrl: 'https://cdn.example/ep.jpg' },
+      ]),
+      'https://cdn.example/series.jpg'
+    );
     assert.equal(tab.includes('{episodes.map(episode'), false);
     assert.match(tab, /seriesEpisodes\.map\(episode/);
     assert.equal(tab.includes('#C8F542'), false);

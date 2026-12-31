@@ -2,8 +2,8 @@ import { notFound } from 'next/navigation';
 
 /**
  * Who may open a song page or a song-by-id payload.
- * Public songs are visible. A private song is visible only to its verified owner.
- * A deleted song is visible to no one.
+ * Public songs are visible. A song still waiting on its first audio file is
+ * visible only to its verified owner. A deleted song is visible to no one.
  */
 export interface SongVisibilityInput {
   isPublic?: unknown;
@@ -39,7 +39,7 @@ export function rejectHiddenSong<T extends SongVisibilityInput>(
 }
 
 /**
- * Private songs stay out of the title and social tags, including for the owner.
+ * Hidden songs stay out of the title and social tags, including for the owner.
  * The owner still gets the page. Crawlers get a generic noindex document.
  */
 export function hiddenSongPageMetadata() {

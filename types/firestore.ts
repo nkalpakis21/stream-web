@@ -334,6 +334,10 @@ export interface SongDocument {
    * Clients cannot write it.
    */
   generationAttemptAt?: Timestamp | null;
+  /** Song helper session this song was generated from. */
+  songHelperSessionId?: string | null;
+  /** Song helper draft version this song was generated from. */
+  songHelperVersionId?: string | null;
   /** Prompt from the create attempt. Used to retry a failed shell. */
   createPrompt?: string | null;
   /** Optional lyrics from the create attempt. */

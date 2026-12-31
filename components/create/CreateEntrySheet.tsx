@@ -2,8 +2,21 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { CreatePlusTile } from '@/components/create/CreatePlusTile';
+import { usePodcastsEnabled } from '@/hooks/usePodcastsEnabled';
 import { ANALYTICS_EVENTS, trackEvent } from '@/lib/analytics/track';
-import { CREATE_ARTIST_HREF, STUDIO_NEW_SONG_HREF } from '@/lib/create/paths';
+import { CREATE_ARTIST_HREF, CREATE_PODCAST_HREF, STUDIO_NEW_SONG_HREF } from '@/lib/create/paths';
+import {
+  CREATE_ARTIST_TILE_BODY,
+  CREATE_ARTIST_TILE_LABEL,
+  CREATE_ARTIST_TILE_TITLE,
+  CREATE_PODCAST_TILE_BODY,
+  CREATE_PODCAST_TILE_LABEL,
+  CREATE_PODCAST_TILE_TITLE,
+  CREATE_SONG_TILE_BODY,
+  CREATE_SONG_TILE_LABEL,
+  CREATE_SONG_TILE_TITLE,
+} from '@/lib/create/tiles';
 
 interface CreateEntrySheetProps {
   open: boolean;
@@ -12,6 +25,7 @@ interface CreateEntrySheetProps {
 
 export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) {
   const router = useRouter();
+  const { enabled: podcastsEnabled } = usePodcastsEnabled();
 
   useEffect(() => {
     if (!open) return;
@@ -31,8 +45,8 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
 
   if (!open) return null;
 
-  const go = (href: string, eventName: string) => {
-    trackEvent(eventName);
+  const go = (href: string, eventName?: string) => {
+    if (eventName) trackEvent(eventName);
     onOpenChange(false);
     router.push(href);
   };
@@ -49,39 +63,37 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-entry-title"
-        className="relative w-full max-w-md rounded-[12px] border border-white/10 bg-card p-6 shadow-xl sm:p-8"
+        className="relative w-full max-w-lg rounded-[12px] border border-white/10 bg-card p-6 shadow-xl sm:p-8"
       >
         <h2
           id="create-entry-title"
-          className="font-playfair text-[28px] font-semibold tracking-tight text-foreground sm:text-[34px]"
+          className="font-playfair text-[24px] font-semibold tracking-tight text-foreground sm:text-[29px]"
         >
           Create
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Managers only. Listening stays on home.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Pick a song, artist, or podcast.</p>
 
-        <div className="mt-6 space-y-3">
-          <button
-            type="button"
+        <div className="create-plus-grid mt-6">
+          <CreatePlusTile
+            headline={CREATE_SONG_TILE_TITLE}
+            subheadline={CREATE_SONG_TILE_BODY}
+            accessibilityLabel={CREATE_SONG_TILE_LABEL}
             onClick={() => go(STUDIO_NEW_SONG_HREF, ANALYTICS_EVENTS.CREATE_SHEET_SONG)}
-            className="w-full rounded-[12px] border border-white/10 bg-card/60 p-4 text-left transition-colors hover:border-primary/40"
-          >
-            <p className="text-base font-semibold text-foreground">New song</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Generate for one of your artists. One generation.
-            </p>
-          </button>
-          <button
-            type="button"
+          />
+          <CreatePlusTile
+            headline={CREATE_ARTIST_TILE_TITLE}
+            subheadline={CREATE_ARTIST_TILE_BODY}
+            accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
             onClick={() => go(CREATE_ARTIST_HREF, ANALYTICS_EVENTS.CREATE_SHEET_ARTIST)}
-            className="w-full rounded-[12px] border border-white/10 bg-card/60 p-4 text-left transition-colors hover:border-primary/40"
-          >
-            <p className="text-base font-semibold text-foreground">New artist</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Name and an optional face.
-            </p>
-          </button>
+          />
+          {podcastsEnabled ? (
+            <CreatePlusTile
+              headline={CREATE_PODCAST_TILE_TITLE}
+              subheadline={CREATE_PODCAST_TILE_BODY}
+              accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
+              onClick={() => go(CREATE_PODCAST_HREF)}
+            />
+          ) : null}
         </div>
 
         <button

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { BlockedAccounts } from '@/components/settings/BlockedAccounts';
+import { PageHeader } from '@/components/navigation/PageHeader';
 import { authHref, currentReturnTo } from '@/lib/auth/returnTo';
 
 export default function AccountSettingsPage() {
@@ -16,13 +17,17 @@ export default function AccountSettingsPage() {
   }, [loading, router, user]);
 
   if (loading || !user) {
-    return <div className="min-h-screen bg-background" />;
+    return (
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Account" />
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-background">
+      <PageHeader title="Account" />
       <main className="account-settings">
-        <h1 className="listen-h1 account-settings-title">Account settings</h1>
         <BlockedAccounts />
       </main>
     </div>

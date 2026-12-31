@@ -8,6 +8,7 @@ import {
   countedPlayFieldUpdates,
   type PlayAttribution,
 } from '@/lib/server/playAttribution';
+import { fitUserText } from '@/lib/create/songRules';
 
 const OWNER_ARTIST_SONG_LIMIT = 100;
 
@@ -162,11 +163,10 @@ export async function adminIncrementPlayCount(
 
 export async function adminUpdateSongOwnerFields(
   songId: string,
-  fields: { title?: string; isPublic?: boolean; incrementPlayCount?: boolean }
+  fields: { title?: string; incrementPlayCount?: boolean }
 ): Promise<void> {
   const updates: Record<string, unknown> = {};
   if (fields.title !== undefined) updates.title = fields.title;
-  if (fields.isPublic !== undefined) updates.isPublic = fields.isPublic;
   if (fields.incrementPlayCount) updates.playCount = FieldValue.increment(1);
   if (Object.keys(updates).length === 0) return;
   await getAdminDb().collection(COLLECTIONS.songs).doc(songId).update(updates);
@@ -236,8 +236,8 @@ export async function adminMarkSongGenerationFailed(
   };
   const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
   const lyrics = typeof input?.lyrics === 'string' ? input.lyrics.trim() : '';
-  if (prompt) updates.createPrompt = prompt.slice(0, 1000);
-  if (lyrics) updates.createLyrics = lyrics.slice(0, 5000);
+  if (prompt) updates.createPrompt = fitUserText(prompt, 1000).text;
+  if (lyrics) updates.createLyrics = fitUserText(lyrics, 5000).text;
   await getAdminDb().collection(COLLECTIONS.songs).doc(songId).set(updates, { merge: true });
   return true;
 }
@@ -274,13 +274,27 @@ export async function adminSaveSongCreateOptions(
 /** Full create text. Admin SDK only, so the shell can stay inside the client rule caps. */
 export async function adminSaveSongCreateText(
   songId: string,
-  input: { prompt?: string | null; lyrics?: string | null; taskId?: string | null; conversionId?: string | null; etaSeconds?: number | null }
+  input: {
+    prompt?: string | null;
+    lyrics?: string | null;
+    taskId?: string | null;
+    conversionId?: string | null;
+    etaSeconds?: number | null;
+    songHelperSessionId?: string | null;
+    songHelperVersionId?: string | null;
+  }
 ): Promise<void> {
   const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 1000) : '';
-  const lyrics = typeof input.lyrics === 'string' ? input.lyrics.trim().slice(0, 5000) : '';
+  const prompt = typeof input.prompt === 'string' ? fitUserText(input.prompt.trim(), 1000).text : '';
+  const lyrics = typeof input.lyrics === 'string' ? fitUserText(input.lyrics.trim(), 5000).text : '';
   if (prompt) updates.createPrompt = prompt;
   if (lyrics) updates.createLyrics = lyrics;
+  if (typeof input.songHelperSessionId === 'string' && input.songHelperSessionId.trim()) {
+    updates.songHelperSessionId = input.songHelperSessionId.trim();
+  }
+  if (typeof input.songHelperVersionId === 'string' && input.songHelperVersionId.trim()) {
+    updates.songHelperVersionId = input.songHelperVersionId.trim();
+  }
   if (input.taskId) updates.musicgptTaskId = input.taskId;
   if (input.conversionId) updates.musicgptConversionId = input.conversionId;
   if (typeof input.etaSeconds === 'number' && Number.isFinite(input.etaSeconds)) {

@@ -15,10 +15,11 @@
 .hh-head h2 {
   margin: 0;
   overflow: visible;
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 500;
+  font-family: var(--font-display, Figtree, sans-serif);
+  font-size: 24px;
+  line-height: 31px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   white-space: normal;
 }
 
@@ -34,6 +35,27 @@
   color: #8b8896;
   font-size: 14px;
   line-height: 20px;
+}
+
+.hh-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+
+.hh-more-spin {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--accent, #9b8fd9);
+  border-top-color: transparent;
+  border-radius: 999px;
+  animation: hh-more-spin 0.7s linear infinite;
+}
+
+@keyframes hh-more-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .hh-heat {
@@ -176,14 +198,6 @@
   background: transparent;
   color: inherit;
   font-weight: 600;
-}
-
-.hh-end {
-  margin: 12px 0 0;
-  color: #8b8896;
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
 }
 
 @media (min-width: 640px) {

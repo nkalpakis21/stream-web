@@ -581,9 +581,9 @@
 }
 
 .pin-title {
-  font-family: var(--font-playfair), Georgia, serif;
-  font-size: 18px;
-  line-height: 22px;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 20px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -591,7 +591,7 @@
 }
 
 @media (max-width: 1023px) {
-  .pin-title { font-size: 16px; line-height: 20px; }
+  .pin-title { font-size: 15px; line-height: 19px; }
 }
 
 .pin-artist {

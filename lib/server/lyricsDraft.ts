@@ -13,6 +13,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { createMusicGptLyrics } from '@/lib/ai/providers/musicgpt';
 import { errorResponse, HttpError, requireUser } from '@/lib/api/requireAuth';
 import { isLyricsSessionId, SONG_LYRICS_MAX } from '@/lib/create/songOptions';
+import { fitUserText } from '@/lib/create/songRules';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { adminGetArtist } from '@/lib/server/artistsAdmin';
@@ -287,7 +288,7 @@ export async function postLyricsDraft(request: NextRequest): Promise<NextRespons
       );
     }
 
-    const text = lyrics.trim().slice(0, SONG_LYRICS_MAX);
+    const text = fitUserText(lyrics.trim(), SONG_LYRICS_MAX).text;
     if (!text) {
       return NextResponse.json(
         { error: "Couldn't write a draft.", remaining: decision.remaining },

@@ -76,7 +76,7 @@ export function CreateFlowView({
         onSubmit();
       }}
     >
-      <h1 className="font-playfair text-[32px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[36px]">
+      <h1 className="font-playfair text-[27px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[30px]">
         Create artist
       </h1>
       <p className="mt-2 text-sm leading-5 text-[#8B8896]">Name your artist. A face is optional.</p>
@@ -139,7 +139,7 @@ export function CreateFlowView({
               id="artist-name"
               type="text"
               value={name}
-              maxLength={32}
+              maxLength={50}
               autoComplete="off"
               onChange={event => onNameChange(event.target.value)}
               placeholder="Jimmy"

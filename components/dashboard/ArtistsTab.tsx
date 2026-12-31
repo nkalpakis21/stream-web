@@ -13,7 +13,7 @@ export function ArtistsTab({ artists, songs = [], displays }: ArtistsTabProps) {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Your artists</h2>
+        <h2 className="text-[21px] leading-7 sm:text-2xl font-bold tracking-tight mb-2">Your artists</h2>
         <p className="text-muted-foreground">
           A new artist starts with a name. A face is optional.
         </p>

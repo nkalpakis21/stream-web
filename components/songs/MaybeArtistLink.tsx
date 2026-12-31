@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 
 /**
- * Artist name or coin cluster. Private artists are plain text with no tap target.
+ * Artist name or coin cluster. Unlinkable artists stay plain text with no tap target.
  */
 export function MaybeArtistLink({
   artistId,

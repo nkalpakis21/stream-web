@@ -10,8 +10,10 @@
  */
 
 import { isVoiceSlug, voiceBySlug } from '@/lib/voices/streamstarVoices';
+import { trimToBoundary } from '@/lib/create/trimToBoundary';
+import { VOCAL_STYLE_MAX } from '@/lib/create/songRules';
 
-export const VOCAL_STYLE_MAX = 280;
+export { VOCAL_STYLE_MAX };
 
 export const VOCAL_GENDERS = ['female', 'male'] as const;
 export type VocalGender = (typeof VOCAL_GENDERS)[number];
@@ -36,7 +38,7 @@ export type ComposedVocalStyle = {
 
 function clip(value: string | null | undefined, max: number): string {
   if (typeof value !== 'string') return '';
-  return value.trim().slice(0, max);
+  return trimToBoundary(value.trim(), max);
 }
 
 export function parseVocalGender(value: unknown): VocalGender | null {
@@ -92,10 +94,10 @@ export function appendVocalStyle(musicStyle: string | undefined, styleText: stri
   const vocal = styleText.trim();
   const base = musicStyle?.trim() ?? '';
   if (!vocal) return base || undefined;
-  if (base && base.toLowerCase().includes(vocal.toLowerCase())) return base.slice(0, max);
+  if (base && base.toLowerCase().includes(vocal.toLowerCase())) return trimToBoundary(base, max);
   const combined = base ? `${base}. ${vocal}` : vocal;
   if (combined.length <= max) return combined;
-  return combined.slice(0, max).trimEnd();
+  return trimToBoundary(combined, max);
 }
 
 export function legacyGenderFromSlug(slug: unknown): VocalGender | null {

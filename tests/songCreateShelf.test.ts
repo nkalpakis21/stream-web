@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { Timestamp } from 'firebase-admin/firestore';
-import { selectArtistPageSongs, songShowsPrivateTag } from '../lib/artists/ownerSongs';
+import { selectArtistPageSongs } from '../lib/artists/ownerSongs';
 import { setAdminDbForTests } from '../lib/firebase/admin';
 import { COLLECTIONS } from '../lib/firebase/collections';
 import { adminAbandonOrphanSong } from '../lib/server/songsAdmin';
@@ -87,7 +87,6 @@ describe('public shelves require playable audio', () => {
       selectArtistPageSongs([withIntent], OWNER, OWNER, 'band').map(song => song.id),
       ['held']
     );
-    assert.equal(songShowsPrivateTag(withIntent, true), false);
     assert.deepEqual(
       selectArtistPageSongs([withIntent], 'bob', OWNER, 'band').map(song => song.id),
       []

@@ -18,14 +18,14 @@ export default function PrivacyPolicyPage() {
 
           <div className="space-y-8 text-foreground">
             <section>
-              <h2 className="text-2xl font-semibold mb-4">1. Introduction</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">1. Introduction</h2>
               <p className="text-muted-foreground leading-relaxed">
                 Welcome to Streamstar (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy and ensuring you have a positive experience on our platform. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use Streamstar, a music app for listening, creating artists, and optionally launching an artist coin.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">2. Information We Collect</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">2. Information We Collect</h2>
               <div className="space-y-4 text-muted-foreground">
                 <div>
                   <h3 className="text-xl font-medium mb-2 text-foreground">2.1 Information You Provide</h3>
@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">3. How We Use Your Information</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">3. How We Use Your Information</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
                 We use the information we collect to:
               </p>
@@ -68,14 +68,14 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">4. Content you create</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">4. Content you create</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We use the content you create — including artist profiles, songs, and preferences — to operate Streamstar as a music app. That includes listening, artist creation, and optional artist-coin features. By using the Service, you consent to this use of your data to provide those features.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">5. Information Sharing and Disclosure</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">5. Information Sharing and Disclosure</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
                 We do not sell your personal information. We may share your information in the following circumstances:
               </p>
@@ -89,14 +89,14 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">6. Data Security</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">6. Data Security</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We implement appropriate technical and organizational measures to protect your personal information. However, no method of transmission over the internet or electronic storage is 100% secure. While we strive to use commercially acceptable means to protect your information, we cannot guarantee absolute security.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">7. Your Rights and Choices</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">7. Your Rights and Choices</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
                 Depending on your location, you may have certain rights regarding your personal information, including:
               </p>
@@ -118,28 +118,28 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">8. Cookies and Tracking Technologies</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">8. Cookies and Tracking Technologies</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We use cookies and similar tracking technologies to track activity on our platform and hold certain information. You can instruct your browser to refuse all cookies or to indicate when a cookie is being sent. However, if you do not accept cookies, you may not be able to use some portions of our service.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">9. Children&apos;s Privacy</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">9. Children&apos;s Privacy</h2>
               <p className="text-muted-foreground leading-relaxed">
                 Our service is not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If you are a parent or guardian and believe your child has provided us with personal information, please contact us.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">10. Changes to This Privacy Policy</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">10. Changes to This Privacy Policy</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We may update our Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page and updating the &quot;Last updated&quot; date. You are advised to review this Privacy Policy periodically for any changes.
               </p>
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">11. Contact Us</h2>
+              <h2 className="text-[21px] leading-7 font-semibold mb-4">11. Contact Us</h2>
               <p className="text-muted-foreground leading-relaxed">
                 If you have any questions about this Privacy Policy, please contact us at:
               </p>

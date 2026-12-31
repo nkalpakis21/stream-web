@@ -49,6 +49,8 @@ import {
   vocalStyleFromArtist,
 } from '@/lib/create/vocalStyle';
 import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
+import { resolveSongHelperDraft } from '@/lib/server/songHelperTurn';
+import { recordFunnelEvent as recordSongHelperFunnel } from '@/lib/server/funnel';
 import { checkMusicGptDailyCap } from '@/lib/server/musicgptAbuseCap';
 import { withMusicGptRetry } from '@/lib/server/musicgptRetry';
 import { readMusicGptTaskStart } from '@/lib/ai/providers/musicgpt';
@@ -159,6 +161,8 @@ export type OwnedMusicGptInput = {
   platform: 'web' | 'ios' | 'unknown';
   recordGeneration?: boolean;
   artistVersionId?: string | null;
+  songHelperSessionId?: string;
+  songHelperVersionId?: string;
 };
 
 export type OwnedMusicGptResult =
@@ -400,7 +404,17 @@ export async function startOwnedMusicGptGeneration(
           taskId,
           conversionId: conversionIds[0] ?? null,
           etaSeconds: started.etaSeconds,
+          songHelperSessionId: input.songHelperSessionId,
+          songHelperVersionId: input.songHelperVersionId,
         });
+        if (input.songHelperSessionId && input.songHelperVersionId) {
+          void recordSongHelperFunnel(
+            input.ownerId,
+            'song_helper_song_created',
+            { songId },
+            input.platform
+          );
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
         if (!message.includes('Firebase Admin') && !message.includes('not initialized')) {
@@ -497,8 +511,17 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
     const deps = generationDeps();
     const userId = await requireUser(request, { verifyToken: deps.verifyToken });
     const body = await request.json();
-    const { prompt, lyrics, artistContext, artistId, songId: songIdRaw, createOptions: createOptionsRaw, vocalStyle } =
-      body as {
+    const {
+      prompt: promptRaw,
+      lyrics: lyricsRaw,
+      artistContext,
+      artistId,
+      songId: songIdRaw,
+      createOptions: createOptionsRaw,
+      vocalStyle,
+      songHelperSessionId,
+      songHelperVersionId,
+    } = body as {
         prompt?: string;
         lyrics?: string;
         artistContext?: AIGenerationRequest['artistContext'];
@@ -506,7 +529,21 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         songId?: unknown;
         createOptions?: unknown;
         vocalStyle?: unknown;
+        songHelperSessionId?: unknown;
+        songHelperVersionId?: unknown;
       };
+
+    let prompt = promptRaw;
+    let lyrics = lyricsRaw;
+    const helperDraft = await resolveSongHelperDraft({
+      ownerId: userId,
+      sessionId: songHelperSessionId,
+      versionId: songHelperVersionId,
+    });
+    if (helperDraft) {
+      prompt = helperDraft.prompt;
+      lyrics = helperDraft.lyrics;
+    }
 
     let artistVoiceSlug: string | null = null;
     let artistVocalStyle: string | null = null;
@@ -553,6 +590,8 @@ export async function postMusicGptGeneration(request: NextRequest): Promise<Next
         ownerId: userId,
         prompt,
         lyrics: typeof lyrics === 'string' ? lyrics : undefined,
+        songHelperSessionId: helperDraft?.sessionId,
+        songHelperVersionId: helperDraft?.versionId,
         artistContext,
         artistId: typeof artistId === 'string' ? artistId : undefined,
         artistVoiceSlug,

@@ -316,7 +316,6 @@ service cloud.firestore {
     function songServerFieldsUnchanged() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'title',
-        'isPublic',
         'updatedAt',
         'deletedAt',
         'currentVersionId',
@@ -330,7 +329,7 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 300
-        && request.resource.data.isPublic is bool;
+        && request.resource.data.isPublic == resource.data.isPublic;
     }
 
     // Create may store playCount 0 and null cover fields (TF 15 setDoc).
@@ -378,7 +377,17 @@ service cloud.firestore {
         && !('voiceChange' in request.resource.data)
         && !('voiceSplit' in request.resource.data)
         && (!('createSubmittedAt' in request.resource.data)
-          || request.resource.data.createSubmittedAt is timestamp);
+          || request.resource.data.createSubmittedAt is timestamp)
+        && (!('songHelperSessionId' in request.resource.data) || (
+          request.resource.data.songHelperSessionId is string
+          && request.resource.data.songHelperSessionId.size() > 0
+          && request.resource.data.songHelperSessionId.size() <= 80
+        ))
+        && (!('songHelperVersionId' in request.resource.data) || (
+          request.resource.data.songHelperVersionId is string
+          && request.resource.data.songHelperVersionId.size() > 0
+          && request.resource.data.songHelperVersionId.size() <= 80
+        ));
     }
 
     function curatedVoiceSlug(slug) {
@@ -515,7 +524,7 @@ service cloud.firestore {
         && isValidArtistName(request.resource.data.name)
         && request.resource.data.nameLowercase == request.resource.data.name.lower()
         && request.resource.data.deletedAt == null
-        && request.resource.data.isPublic is bool
+        && request.resource.data.isPublic == true
         && pumpFunOnCreate()
         && xOnCreate()
         && coinMetadataClean()
@@ -1173,6 +1182,27 @@ service cloud.firestore {
     }
 
     match /storyReports/{reportId} {
+      allow read, write: if false;
+    }
+
+    // Song helper. The owner can read their own session, messages, and versions.
+    // Creates and updates go through the Admin SDK so Grok writes stay on the server.
+    match /songHelperSessions/{sessionId} {
+      allow read: if isOwner(resource.data.ownerId);
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/songHelperSessions/$(sessionId)).data.ownerId);
+        allow write: if false;
+      }
+
+      match /versions/{versionId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/songHelperSessions/$(sessionId)).data.ownerId);
+        allow write: if false;
+      }
+    }
+
+    match /songHelperQuota/{uid} {
       allow read, write: if false;
     }
 

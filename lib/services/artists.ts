@@ -61,7 +61,6 @@ export async function createArtist(
     lore: string;
     vocalIdentity?: string | null;
     voiceSlug?: string | null;
-    isPublic?: boolean;
     /** Optional artist-level pump.fun coin. Defaults to all-null (no token). */
     pumpFun?: PumpFunCoin | null;
   }
@@ -108,7 +107,7 @@ export async function createArtist(
     lore: data.lore,
     vocalIdentity: data.vocalIdentity?.trim() || null,
     ...(voiceSlug ? { voiceSlug } : {}),
-    isPublic: data.isPublic ?? true,
+    isPublic: true,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

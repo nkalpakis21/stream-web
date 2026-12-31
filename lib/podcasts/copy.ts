@@ -11,6 +11,10 @@ export const STUDIO_SERIES_EMPTY_TITLE = 'No episodes yet';
 export const STUDIO_SERIES_EMPTY_BODY = 'Generate the first episode in this series.';
 export const STUDIO_SERIES_MISSING = 'Series not found.';
 export const STUDIO_BACK_TO_SERIES = 'All series';
+export const DELETE_EPISODE_TITLE = 'Delete episode?';
+export const DELETE_EPISODE_BODY = 'This removes the episode from your studio.';
+export const DELETE_SERIES_TITLE = 'Delete series?';
+export const DELETE_SERIES_BODY = 'This removes the series and its episodes.';
 export const STUDIO_PODCASTS_EMPTY_ALT =
   'Generate a short AI podcast hosted by your shows.';
 

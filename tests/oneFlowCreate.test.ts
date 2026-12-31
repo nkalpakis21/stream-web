@@ -36,9 +36,10 @@ describe('one-flow create helpers', () => {
     assert.equal(artistNameIssue(''), 'empty');
     assert.equal(artistNameIssue('J'), 'length');
     assert.equal(artistNameIssue('Jimmy'), null);
-    assert.equal(artistNameIssue('a'.repeat(33)), 'length');
+    assert.equal(artistNameIssue('a'.repeat(51)), 'length');
+    assert.equal(artistNameIssue('a'.repeat(50)), null);
     assert.equal(artistNameIssue('Jimmy!'), 'charset');
-    assert.equal(artistNameError('length', false), 'Use 2 to 32 characters.');
+    assert.equal(artistNameError('length', false), 'Use 2 to 50 characters.');
     assert.equal(artistNameError('charset', false), 'Use letters, numbers, spaces, hyphens, or underscores.');
     assert.equal(artistNameError(null, true), 'That name is taken.');
     assert.equal(canSubmitCreate('Jimmy'), true);
@@ -364,10 +365,10 @@ describe('create screen', () => {
 
 describe('legacy create routes', () => {
   it('sends the old artist form to /create and keeps extra query params', () => {
-    assert.equal(legacyArtistCreateHref('tab=artists&new=1'), '/create');
-    assert.equal(legacyArtistCreateHref('tab=artists&new=1&ref=home'), '/create?ref=home');
+    assert.equal(legacyArtistCreateHref('tab=artists&new=1'), '/create?step=artist');
+    assert.equal(legacyArtistCreateHref('tab=artists&new=1&ref=home'), '/create?ref=home&step=artist');
     assert.equal(legacyArtistCreateHref('tab=songs&new=1'), null);
-    assert.equal(studioHrefFromCreateSearch('step=artist'), '/create');
+    assert.equal(studioHrefFromCreateSearch('step=artist'), '/create?step=artist');
     assert.equal(
       studioHrefFromCreateSearch('step=song&artistId=abc'),
       '/dashboard?tab=songs&new=1&artistId=abc'

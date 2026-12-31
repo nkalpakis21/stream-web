@@ -144,7 +144,7 @@ function ChatPageContent() {
       <div className="min-h-screen bg-background">
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
           <div className="mb-8">
-            <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-2">Chat</h1>
+            <h1 className="text-3xl lg:text-4xl font-bold tracking-tight mb-2">Chat</h1>
             <p className="text-lg text-muted-foreground">
               Direct messages and group chats
             </p>
@@ -167,7 +167,7 @@ function ChatPageContent() {
         }`}
       >
         <div className={threadOpen ? 'mb-4 hidden shrink-0 lg:mb-8 lg:block' : 'mb-8'}>
-          <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-2">Chat</h1>
+          <h1 className="text-3xl lg:text-4xl font-bold tracking-tight mb-2">Chat</h1>
           <p className="text-lg text-muted-foreground">
             Direct messages and group chats
           </p>

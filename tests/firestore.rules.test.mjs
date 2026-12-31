@@ -358,6 +358,10 @@ test('nobody else can delete an artist or a user', async () => {
 test('owner can create an artist, including a launched coin, and cannot seize another uid', async () => {
   const alice = dbFor('alice');
   await assertSucceeds(setDoc(doc(alice, 'artists/newArtist'), artistData({ id: 'newArtist' })));
+  await assertFails(setDoc(doc(alice, 'artists/heldArtist'), artistData({
+    id: 'heldArtist',
+    isPublic: false,
+  })));
   await assertSucceeds(setDoc(doc(alice, 'artists/voiced'), artistData({
     id: 'voiced',
     voiceSlug: 'calla',
@@ -874,6 +878,7 @@ test('owner can retitle or soft-delete a song and cannot change ownerId or cover
   await assertFails(updateDoc(ref, { tokenMintAddress: 'MintAddress111', updatedAt: now }));
   await assertFails(updateDoc(doc(dbFor(null), 'songs/song1'), { title: 'Pwned' }));
   await assertFails(updateDoc(doc(dbFor('bob'), 'songs/song1'), { isPublic: false }));
+  await assertFails(updateDoc(doc(dbFor('alice'), 'songs/song1'), { isPublic: false }));
 });
 
 test('clients cannot write playCount, playsBySource, or playsBackground', async () => {
@@ -2472,7 +2477,7 @@ test('web client create payloads pass, and a missing or foreign owner is denied'
     styleDNA,
     lore: 'Launched',
     vocalIdentity: 'warm alto',
-    isPublic: false,
+    isPublic: true,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -3501,4 +3506,37 @@ test('stories collections are admin-sdk only', async () => {
     await assertFails(getDoc(doc(client, 'storyReports/story-1_bob')));
     await assertFails(setDoc(doc(client, 'storyReports/story-1_alice'), { reporterUid: 'alice' }));
   }
+});
+
+test('song helper sessions are owner-read and server-write', async () => {
+  await seed(async db => {
+    await setDoc(doc(db, 'songHelperSessions/session-1'), {
+      id: 'session-1',
+      ownerId: 'alice',
+      artistId: 'artist1',
+      currentVersionId: null,
+      currentVersionNumber: 0,
+    });
+    await setDoc(doc(db, 'songHelperSessions/session-1/messages/m1'), {
+      ownerId: 'alice',
+      role: 'user',
+      text: 'late night drive',
+    });
+    await setDoc(doc(db, 'songHelperSessions/session-1/versions/v1'), {
+      ownerId: 'alice',
+      number: 1,
+      prompt: 'late night drive',
+    });
+    await setDoc(doc(db, 'songHelperQuota/alice'), { dayKey: '2026-12-29', dayCount: 1 });
+  });
+
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1')));
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/messages/m1')));
+  await assertSucceeds(getDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/versions/v1')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'songHelperSessions/session-1')));
+  await assertFails(getDoc(doc(dbFor('bob'), 'songHelperSessions/session-1/messages/m1')));
+  await assertFails(getDoc(doc(dbFor(null), 'songHelperSessions/session-1')));
+  await assertFails(setDoc(doc(dbFor('alice'), 'songHelperSessions/session-2'), { ownerId: 'alice' }));
+  await assertFails(setDoc(doc(dbFor('alice'), 'songHelperSessions/session-1/messages/m2'), { text: 'hi' }));
+  await assertFails(getDoc(doc(dbFor('alice'), 'songHelperQuota/alice')));
 });

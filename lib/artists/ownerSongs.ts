@@ -83,19 +83,6 @@ export function selectArtistPageSongs<T extends ArtistSongVisibility>(
 }
 
 /**
- * Tag only on an owner surface, and only for a song marked private.
- * A public song held until its first audio is in progress, not private.
- */
-export function songShowsPrivateTag(
-  song: { isPublic?: unknown; audioReady?: unknown; publicOnReady?: unknown },
-  ownerCatalog: boolean
-): boolean {
-  if (!ownerCatalog || song.isPublic !== false) return false;
-  if (song.audioReady === false && song.publicOnReady === true) return false;
-  return true;
-}
-
-/**
  * Hero face stays on a public cover so a private poster never ships to fans.
  * The owner may fall back to their own private cover when nothing public exists.
  */

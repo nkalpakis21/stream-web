@@ -82,6 +82,8 @@ export async function createGeneration(
       feel?: string[];
       energy?: 'Slow' | 'Steady' | 'Fast';
     } | null;
+    songHelperSessionId?: string;
+    songHelperVersionId?: string;
     vocalStyle?: {
       description?: string;
       gender?: string | null;
@@ -126,6 +128,8 @@ export async function createGeneration(
           ...(data.lyrics && { lyrics: data.lyrics }),
           ...(data.createOptions ? { createOptions: data.createOptions } : {}),
           ...(data.vocalStyle ? { vocalStyle: data.vocalStyle } : {}),
+          ...(data.songHelperSessionId ? { songHelperSessionId: data.songHelperSessionId } : {}),
+          ...(data.songHelperVersionId ? { songHelperVersionId: data.songHelperVersionId } : {}),
         }),
       });
 

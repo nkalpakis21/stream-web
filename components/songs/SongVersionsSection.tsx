@@ -101,7 +101,7 @@ export function SongVersionsSection({
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <section className="mb-12">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold tracking-tight">Versions</h2>
+          <h2 className="text-[21px] leading-7 font-bold tracking-tight">Versions</h2>
           {hasPendingGeneration && !hasAnyAudio && (
             <span className="text-sm text-muted-foreground flex items-center gap-2">
               <SoundWaveLoader size="sm" className="text-accent" />

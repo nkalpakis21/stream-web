@@ -17,6 +17,7 @@ import type { SongDocument, AIArtistDocument } from '@/types/firestore';
 import { authHref, currentReturnTo } from '@/lib/auth/returnTo';
 import { legacyArtistCreateHref } from '@/lib/create/paths';
 import { DashboardPageSkeleton } from '@/components/dashboard/DashboardPageSkeleton';
+import { PageHeader } from '@/components/navigation/PageHeader';
 
 type DashboardTab = 'overview' | 'artists' | 'songs' | 'podcasts';
 
@@ -101,22 +102,12 @@ function DashboardContent() {
 
   return (
     <div className="min-h-screen bg-background">
+      <PageHeader title="Studio" />
       <main
         className={`mx-auto px-4 sm:px-6 lg:px-8 ${
-          songCreateOpen ? 'max-w-[560px] pt-6 pb-6' : 'max-w-7xl pt-10 pb-6 lg:pt-14 lg:pb-10'
+          songCreateOpen ? 'max-w-7xl pt-4 pb-6' : 'max-w-7xl pt-4 pb-6 lg:pb-10'
         }`}
       >
-        {songCreateOpen ? null : (
-          <div className="mb-8">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-2 text-foreground">
-              Studio
-            </h1>
-            <p className="text-muted-foreground">
-              Create artists and generate songs.
-            </p>
-          </div>
-        )}
-
         {/* Desktop Tab Navigation */}
         <div className={`${songCreateOpen ? 'mb-4' : 'mb-8'} overflow-x-auto`}>
           <DashboardTabs activeTab={activeTab} onTabChange={handleTabChange} showPodcasts={podcastsEnabled} />

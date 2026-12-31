@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mic, MoreHorizontal, Pause, Play, Sparkles } from 'lucide-react';
+import { CreatePlusTile } from '@/components/create/CreatePlusTile';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
+import { NEW_EPISODE_TILE_BODY, NEW_EPISODE_TILE_LABEL, NEW_EPISODE_TILE_TITLE } from '@/lib/create/tiles';
 import { useSongPlayer } from '@/components/songs/SongPlayerProvider';
 import {
   CONVERSATION_MODE_LABEL,
@@ -14,6 +16,10 @@ import {
   GENERATING_EPISODE_HINT,
   NEW_EPISODE_CTA,
   SOLO_MODE_LABEL,
+  DELETE_EPISODE_BODY,
+  DELETE_EPISODE_TITLE,
+  DELETE_SERIES_BODY,
+  DELETE_SERIES_TITLE,
   STUDIO_BACK_TO_SERIES,
   STUDIO_PODCASTS_EMPTY_BODY,
   STUDIO_PODCASTS_EMPTY_TITLE,
@@ -46,6 +52,7 @@ import {
 } from '@/lib/podcasts/client';
 import {
   episodesForSeries,
+  podcastSeriesCoverUrl,
   seriesEpisodeCountLabel,
   seriesStudioStatus,
   studioSeriesEpisodeCount,
@@ -53,14 +60,74 @@ import {
 import { playPodcastEpisode } from '@/components/podcasts/playPodcast';
 import '@/components/podcasts/podcasts.css';
 
+function PodcastCover({ url }: { url: string | null }) {
+  if (url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className="pod-row-cover" src={url} alt="" />
+    );
+  }
+  return (
+    <span className="pod-row-cover pod-row-cover-fallback" aria-hidden>
+      <Mic size={18} />
+    </span>
+  );
+}
+
+function PodcastRowMenu({
+  label,
+  open,
+  onToggle,
+  onDelete,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="pod-menu">
+      <button
+        type="button"
+        className="pod-menu-btn"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={event => {
+          event.stopPropagation();
+          onToggle();
+        }}
+      >
+        <MoreHorizontal size={18} aria-hidden />
+      </button>
+      {open ? (
+        <div className="pod-menu-pop" role="menu" onClick={event => event.stopPropagation()}>
+          <button
+            type="button"
+            role="menuitem"
+            className="pod-menu-delete"
+            onClick={event => {
+              event.stopPropagation();
+              onDelete();
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function PodcastsTab() {
   const { user } = useAuth();
-  const { play } = useSongPlayer();
+  const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
   const [series, setSeries] = useState<PodcastSeries[]>([]);
   const [episodes, setEpisodes] = useState<PodcastEpisode[]>([]);
   const [creating, setCreating] = useState(false);
   const [openSeriesId, setOpenSeriesId] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState('');
 
   const [seriesId, setSeriesId] = useState('');
   const [newSeriesTitle, setNewSeriesTitle] = useState('');
@@ -90,6 +157,13 @@ export function PodcastsTab() {
     }, 4000);
     return () => window.clearInterval(timer);
   }, [episodes, load]);
+
+  useEffect(() => {
+    if (!menuId) return;
+    const close = () => setMenuId('');
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
 
   const formats = speakerMode === 'solo' ? SOLO_FORMATS : CONVERSATION_FORMATS;
 
@@ -156,10 +230,13 @@ export function PodcastsTab() {
       {seriesMissing ? <p className="pod-sub">{STUDIO_SERIES_MISSING}</p> : null}
 
       {creating || seriesMissing ? null : (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="listen-btn-primary" style={{ height: 48, borderRadius: 12 }} onClick={openCreate}>
-            {NEW_EPISODE_CTA}
-          </button>
+        <div className="create-plus-grid">
+          <CreatePlusTile
+            headline={NEW_EPISODE_TILE_TITLE}
+            subheadline={NEW_EPISODE_TILE_BODY}
+            accessibilityLabel={NEW_EPISODE_TILE_LABEL}
+            onClick={openCreate}
+          />
         </div>
       )}
 
@@ -363,8 +440,12 @@ export function PodcastsTab() {
                   type="button"
                   className="pod-series-open"
                   aria-label={`Open ${item.title}`}
-                  onClick={() => setOpenSeriesId(item.id)}
+                  onClick={() => {
+                    setMenuId('');
+                    setOpenSeriesId(item.id);
+                  }}
                 >
+                  <PodcastCover url={podcastSeriesCoverUrl(item, episodes)} />
                   <div className="pod-series-copy">
                     <strong>{item.title}</strong>
                     <p className="pod-sub">{seriesEpisodeCountLabel(studioSeriesEpisodeCount(item.id, episodes))}</p>
@@ -377,18 +458,18 @@ export function PodcastsTab() {
                   </div>
                   <ChevronRight className="pod-chevron" size={16} aria-hidden />
                 </button>
-                <button
-                  type="button"
-                  className="pod-skip"
-                  onClick={async event => {
-                    event.stopPropagation();
+                <PodcastRowMenu
+                  label={`More actions for ${item.title}`}
+                  open={menuId === `series:${item.id}`}
+                  onToggle={() => setMenuId(current => (current === `series:${item.id}` ? '' : `series:${item.id}`))}
+                  onDelete={async () => {
+                    setMenuId('');
+                    if (!window.confirm(`${DELETE_SERIES_TITLE}\n${DELETE_SERIES_BODY}`)) return;
                     await deletePodcastSeries(user, item.id);
                     if (openSeriesId === item.id) setOpenSeriesId('');
                     await load();
                   }}
-                >
-                  Delete
-                </button>
+                />
               </div>
             );
           })}
@@ -425,25 +506,42 @@ export function PodcastsTab() {
                 </div>
               );
             }
+            const active = nowPlaying?.mediaType === 'podcast' && nowPlaying.episodeId === episode.id;
+            const playing = Boolean(active && isPlaying);
             return (
               <div key={episode.id} className="pod-row">
-                <div style={{ flex: 1 }}>
+                <PodcastCover url={episode.coverUrl} />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>{episode.title}</strong>
                   <p className="pod-sub">{formatDurationBadge(episode.durationSec)}</p>
                 </div>
-                <button type="button" className="pod-row-play" aria-label={`Play ${episode.title}`} onClick={() => playPodcastEpisode(play, episode, 'studio')}>
-                  Play
-                </button>
                 <button
                   type="button"
-                  className="pod-skip"
-                  onClick={async () => {
+                  className="pod-row-play"
+                  aria-label={playing ? `Pause ${episode.title}` : `Play ${episode.title}`}
+                  onClick={() => {
+                    if (active) {
+                      togglePlayPause();
+                      return;
+                    }
+                    playPodcastEpisode(play, episode, 'studio');
+                  }}
+                >
+                  {playing ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}
+                </button>
+                <PodcastRowMenu
+                  label={`More actions for ${episode.title}`}
+                  open={menuId === `episode:${episode.id}`}
+                  onToggle={() =>
+                    setMenuId(current => (current === `episode:${episode.id}` ? '' : `episode:${episode.id}`))
+                  }
+                  onDelete={async () => {
+                    setMenuId('');
+                    if (!window.confirm(`${DELETE_EPISODE_TITLE}\n${DELETE_EPISODE_BODY}`)) return;
                     await deletePodcastEpisode(user, episode.id);
                     await load();
                   }}
-                >
-                  Delete
-                </button>
+                />
               </div>
             );
           })}

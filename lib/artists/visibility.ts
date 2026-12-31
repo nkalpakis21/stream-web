@@ -1,6 +1,7 @@
 /**
  * Who may see an artist page, its metadata, or a full artist API payload.
- * Public artists are visible. Everyone else needs the verified owner.
+ * Public artists are visible. A deleted artist is hidden. The verified owner
+ * can still open an artist that is not public.
  * Song-card display (name + https face, linkable false) is a separate path.
  */
 export interface ArtistVisibilityInput {

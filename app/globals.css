@@ -32,7 +32,9 @@ html.listen {
   /* Open /chat thread ends above the tab bar and the mini player. */
   --chat-chrome: calc(var(--tab-h) + var(--player-m) + env(safe-area-inset-bottom, 0px));
 
-  --font-display: var(--font-playfair);
+  --font-display: var(--font-figtree);
+  /* Legacy alias. Headers now use the Streamstar wordmark face. */
+  --font-playfair: var(--font-figtree);
 
   /* Tailwind bridges so existing utilities resolve to the hex tokens */
   --listen-bg: var(--bg);
@@ -56,60 +58,60 @@ html.listen body {
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Playfair for H1 40/48, the unavailable heading 28/32, and section titles 28/34. */
+/* Figtree semibold for H1 34/40, the unavailable heading 24/27, and section titles 24/29. */
 html.listen main h1,
 html.listen .listen-h1 {
-  font-family: var(--font-playfair), Georgia, serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
-  font-size: 40px;
+  font-size: 34px;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 
 @media (min-width: 768px) {
   html.listen main h1,
   html.listen .listen-h1 {
-    font-size: 48px;
+    font-size: 40px;
   }
 }
 
 /* Song detail title stays smaller so the header takes less vertical space. */
 html.listen .listen-h1.song-stage-title {
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.15;
 }
 
 @media (min-width: 768px) {
   html.listen .listen-h1.song-stage-title {
-    font-size: 32px;
+    font-size: 27px;
   }
 }
 
-/* Unavailable song page only. Other listen-h1 headings stay 40/48. */
+/* Unavailable song page only. Other listen-h1 headings stay 34/40. */
 html.listen .listen-h1.song-unavailable-title {
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.2;
 }
 
 @media (min-width: 768px) {
   html.listen .listen-h1.song-unavailable-title {
-    font-size: 32px;
+    font-size: 27px;
   }
 }
 
 html.listen .listen-title {
-  font-family: var(--font-playfair), Georgia, serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
   font-weight: 600;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 
 @media (min-width: 768px) {
   html.listen .listen-title {
-    font-size: 34px;
+    font-size: 29px;
   }
 }
 
@@ -520,7 +522,7 @@ html.listen .lyrics-listen {
 }
 
 .font-playfair {
-  font-family: var(--font-playfair), serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
 @layer utilities {
@@ -640,6 +642,22 @@ textarea::placeholder {
   opacity: 1;
 }
 
+input.discover-search::placeholder {
+  color: #6B7280 !important;
+}
+
+/* Discover search is a light frosted field. The global field rule stays dark. */
+input.discover-search[type='search']:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']):not([type='color']) {
+  color-scheme: light;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #111111 !important;
+  caret-color: #111111 !important;
+  border-color: rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
 input:focus,
 input:focus-visible,
 textarea:focus,
@@ -697,5 +715,41 @@ html[data-ss-signed-in]:not([data-ss-recover-settled]) .ss-not-found-pending {
   to {
     transform: rotate(360deg);
   }
+}
+
+@keyframes song-helper-highlight {
+  0% { box-shadow: 0 0 0 0 rgba(232, 230, 242, 0); }
+  11% { box-shadow: 0 0 0 1.5px #e8e6f2; }
+  73% { box-shadow: 0 0 0 1.5px #e8e6f2; }
+  100% { box-shadow: 0 0 0 0 rgba(232, 230, 242, 0); }
+}
+
+.song-helper-highlight {
+  animation: song-helper-highlight 1460ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .song-helper-highlight {
+    animation: song-helper-highlight 160ms ease;
+  }
+}
+
+.page-header {
+  min-height: 52px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg, #0a0a10);
+}
+
+.page-header-title {
+  margin: 0;
+  color: var(--ink, #f5f4f8);
+  font-family: var(--font-figtree), Figtree, sans-serif;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
 }
 

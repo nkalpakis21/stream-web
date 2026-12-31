@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { errorResponse, HttpError, requireUser } from '@/lib/api/requireAuth';
-import { commentClientPayload } from '@/lib/comments/author';
+import { commentClientPayload, publicCommentPhoto, storedCommentAuthorName } from '@/lib/comments/author';
+import { liveChatAuthorFaces } from '@/lib/server/liveChat';
 import {
   adminCountLiveComments,
   adminCreateComment,
@@ -66,8 +67,13 @@ export async function GET(request: NextRequest) {
       ? await adminListReplies(parentCommentId, limit, cursor)
       : await adminListComments(targetType, targetId, limit, cursor);
 
-    const serializedComments = result.comments.map(comment =>
-      commentClientPayload({
+    const authorIds = result.comments
+      .filter(comment => comment.deleted !== true && comment.authorId)
+      .map(comment => comment.authorId);
+    const faces: Record<string, { displayName: string | null; handle: string | null; photoURL: string | null }> =
+      authorIds.length > 0 ? await liveChatAuthorFaces(authorIds).catch(() => ({})) : {};
+    const serializedComments = result.comments.map(comment => {
+      const payload = commentClientPayload({
         id: comment.id,
         targetType: comment.targetType,
         targetId: comment.targetId,
@@ -79,8 +85,22 @@ export async function GET(request: NextRequest) {
         deletedAt: comment.deletedAt ? comment.deletedAt.toMillis() : null,
         deleted: comment.deleted === true,
         replyCount: comment.replyCount,
-      })
-    );
+      });
+      if (payload.deleted || !payload.authorId) return payload;
+      const face = faces[payload.authorId];
+      const storedName =
+        typeof (comment as { authorName?: unknown }).authorName === 'string'
+          ? (comment as { authorName?: string }).authorName
+          : null;
+      return {
+        ...payload,
+        authorName:
+          storedCommentAuthorName(face?.displayName) ||
+          storedCommentAuthorName(face?.handle) ||
+          storedCommentAuthorName(storedName),
+        authorPhotoURL: publicCommentPhoto(face?.photoURL),
+      };
+    });
 
     return NextResponse.json({
       comments: serializedComments,

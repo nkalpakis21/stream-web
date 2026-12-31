@@ -113,7 +113,7 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
                     onChange={(e) => setEditValue(e.target.value)}
                     placeholder="Enter display name"
                     maxLength={30}
-                    className="flex-1 px-4 py-2 text-3xl sm:text-4xl font-semibold tracking-tight border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                    className="flex-1 px-4 py-2 text-2xl sm:text-3xl font-semibold tracking-tight border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                     disabled={saving}
                     autoFocus
                   />
@@ -144,7 +144,7 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
               </div>
             ) : (
               <div className="flex items-center gap-3 group mb-2">
-                <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
                   {currentDisplayName}
                 </h1>
                 <button

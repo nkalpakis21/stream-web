@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/providers/musicgpt';
 import { HttpError } from '@/lib/api/requireAuth';
 import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
+import { fitUserText } from '@/lib/create/songRules';
 import { COLLECTIONS } from '@/lib/firebase/collections';
 import { getAdminDb } from '@/lib/firebase/admin';
 import type { FunnelPlatform } from '@/lib/funnel/platform';
@@ -75,11 +76,11 @@ function latestLyrics(generations: GenerationDocument[]): string {
     const metadata = generation.output?.metadata;
     if (!metadata || typeof metadata !== 'object') continue;
     const direct = (metadata as { lyrics?: unknown }).lyrics;
-    if (typeof direct === 'string' && direct.trim()) return direct.trim().slice(0, SONG_LYRICS_MAX);
+    if (typeof direct === 'string' && direct.trim()) return fitUserText(direct.trim(), SONG_LYRICS_MAX).text;
     for (const value of Object.values(metadata)) {
       if (!value || typeof value !== 'object') continue;
       const lyrics = (value as { lyrics?: unknown }).lyrics;
-      if (typeof lyrics === 'string' && lyrics.trim()) return lyrics.trim().slice(0, SONG_LYRICS_MAX);
+      if (typeof lyrics === 'string' && lyrics.trim()) return fitUserText(lyrics.trim(), SONG_LYRICS_MAX).text;
     }
   }
   return '';
@@ -156,11 +157,11 @@ export async function startSongInpaint(input: {
   if (!callback.ok) throw new HttpError(callback.status, callback.error);
   const range = parseEditRange(input.replaceStartAt, input.replaceEndAt);
   if (!range) throw new HttpError(400, 'Pick a start and end for the section.');
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, SONG_PROMPT_MAX) : '';
+  const prompt = typeof input.prompt === 'string' ? fitUserText(input.prompt.trim(), SONG_PROMPT_MAX).text : '';
   if (!prompt) throw new HttpError(400, 'Describe what to change.');
   const lyricsSection =
     typeof input.lyricsSectionToReplace === 'string'
-      ? input.lyricsSectionToReplace.trim().slice(0, 3000)
+      ? fitUserText(input.lyricsSectionToReplace.trim(), 3000).text
       : '';
   const song = await ownedReadySong(input.songId, input.uid);
   const cap = await (editDeps().checkCap ?? checkMusicGptDailyCap)(input.uid);
@@ -172,7 +173,7 @@ export async function startSongInpaint(input: {
   const version = currentVersion(song, versions);
   const lyrics =
     typeof input.lyrics === 'string' && input.lyrics.trim()
-      ? input.lyrics.trim().slice(0, SONG_LYRICS_MAX)
+      ? fitUserText(input.lyrics.trim(), SONG_LYRICS_MAX).text
       : latestLyrics(generations);
   assertNoObjectionableContent(prompt, lyrics, lyricsSection);
   const started = await withMusicGptRetry(() =>
@@ -227,9 +228,9 @@ export async function startSongRemix(input: {
 }): Promise<{ songId: string; taskId: string; etaSeconds: number | null }> {
   const callback = musicGptGenerationCallback();
   if (!callback.ok) throw new HttpError(callback.status, callback.error);
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, SONG_PROMPT_MAX) : '';
-  const lyrics = typeof input.lyrics === 'string' ? input.lyrics.trim().slice(0, SONG_LYRICS_MAX) : '';
-  const musicStyle = typeof input.musicStyle === 'string' ? input.musicStyle.trim().slice(0, 1000) : '';
+  const prompt = typeof input.prompt === 'string' ? fitUserText(input.prompt.trim(), SONG_PROMPT_MAX).text : '';
+  const lyrics = typeof input.lyrics === 'string' ? fitUserText(input.lyrics.trim(), SONG_LYRICS_MAX).text : '';
+  const musicStyle = typeof input.musicStyle === 'string' ? fitUserText(input.musicStyle.trim(), 1000).text : '';
   if (!prompt && !lyrics) throw new HttpError(400, 'Describe the new vibe.');
   assertNoObjectionableContent(prompt, lyrics, musicStyle);
   const song = await ownedReadySong(input.songId, input.uid);

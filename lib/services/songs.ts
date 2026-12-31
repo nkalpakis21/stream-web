@@ -46,6 +46,7 @@ import {
   isSongCreateIdempotencyKey,
   SongCreateIdTaken,
 } from '@/lib/songs/songCreate';
+import { fitUserText, SONG_SHELL_LYRICS_MAX, SONG_SHELL_PROMPT_MAX } from '@/lib/create/songRules';
 
 /**
  * Create a new song
@@ -57,7 +58,6 @@ export async function createSong(
     artistId: string;
     artistVersionId: string;
     title: string;
-    isPublic?: boolean;
     parentSongId?: string | null;
     collaborationType?: CollaborationType | null;
     /** Client id. A retry inside the window returns the same song. */
@@ -65,6 +65,8 @@ export async function createSong(
     /** Kept so a failed shell can be retried from the owner tile. */
     prompt?: string | null;
     lyrics?: string | null;
+    songHelperSessionId?: string | null;
+    songHelperVersionId?: string | null;
   }
 ): Promise<{ song: SongDocument; reused: boolean }> {
   // Validate that the artist belongs to the user
@@ -86,12 +88,11 @@ export async function createSong(
   }
   const now = Timestamp.now();
   const nowMs = now.toMillis();
-  const releasePublic = data.isPublic !== false;
   const idempotencyKey = isSongCreateIdempotencyKey(data.idempotencyKey)
     ? data.idempotencyKey
     : null;
-  const createPrompt = typeof data.prompt === 'string' ? data.prompt.trim().slice(0, 1000) : '';
-  const createLyrics = typeof data.lyrics === 'string' ? data.lyrics.trim().slice(0, 5000) : '';
+  const createPrompt = typeof data.prompt === 'string' ? fitUserText(data.prompt.trim(), SONG_SHELL_PROMPT_MAX).text : '';
+  const createLyrics = typeof data.lyrics === 'string' ? fitUserText(data.lyrics.trim(), SONG_SHELL_LYRICS_MAX).text : '';
 
   const result = await commitIdempotentSongCreate<SongDocument>(
     {
@@ -132,13 +133,19 @@ export async function createSong(
           artistId: data.artistId,
           artistVersionId: data.artistVersionId,
           title: data.title,
-          // Hidden until the first audio file. A private create stays private.
+          // Hidden until the first audio file, then published.
           isPublic: false,
           audioReady: false,
-          ...(releasePublic ? { publicOnReady: true } : {}),
+          publicOnReady: true,
           ...(idempotencyKey ? { idempotencyKey } : {}),
           ...(createPrompt ? { createPrompt } : {}),
           ...(createLyrics ? { createLyrics } : {}),
+          ...(typeof data.songHelperSessionId === 'string' && data.songHelperSessionId.trim()
+            ? { songHelperSessionId: data.songHelperSessionId.trim() }
+            : {}),
+          ...(typeof data.songHelperVersionId === 'string' && data.songHelperVersionId.trim()
+            ? { songHelperVersionId: data.songHelperVersionId.trim() }
+            : {}),
           createSubmittedAt: now,
           createdAt: now,
           updatedAt: now,

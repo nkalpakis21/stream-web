@@ -21,7 +21,7 @@ export default function SupportPage() {
 
         <div className="space-y-8 text-foreground">
           <section>
-            <h2 className="mb-4 text-2xl font-semibold">Contact</h2>
+            <h2 className="mb-4 text-[21px] leading-7 font-semibold">Contact</h2>
             <p className="leading-relaxed text-muted-foreground">
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
@@ -33,28 +33,28 @@ export default function SupportPage() {
           </section>
 
           <section>
-            <h2 className="mb-4 text-2xl font-semibold">How to create a song</h2>
+            <h2 className="mb-4 text-[21px] leading-7 font-semibold">How to create a song</h2>
             <p className="leading-relaxed text-muted-foreground">
               Sign in and open Create. Name the artist. A face is optional. Later songs are in Studio, under Songs.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-4 text-2xl font-semibold">How to sign in</h2>
+            <h2 className="mb-4 text-[21px] leading-7 font-semibold">How to sign in</h2>
             <p className="leading-relaxed text-muted-foreground">
               Open Sign in and continue with Apple, Google, or your email and password. New accounts use the same choices on Sign up.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-4 text-2xl font-semibold">How to delete your account</h2>
+            <h2 className="mb-4 text-[21px] leading-7 font-semibold">How to delete your account</h2>
             <p className="leading-relaxed text-muted-foreground">
               In the app, open You, then Delete account. Sign in again when asked. Deletion is permanent and removes your account, profile, artists, and songs.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-4 text-2xl font-semibold">Privacy</h2>
+            <h2 className="mb-4 text-[21px] leading-7 font-semibold">Privacy</h2>
             <p className="leading-relaxed text-muted-foreground">
               Read the{' '}
               <Link href="/privacy" className="font-medium text-accent hover:opacity-80">
