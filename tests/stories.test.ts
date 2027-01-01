@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import { storiesEnabled, storiesFallbackOn } from '../lib/stories/flags';
-import { orderStoryRow, toRowArtist } from '../lib/stories/row';
+import { orderStoryRow, ownStoryBubble, toRowArtist } from '../lib/stories/row';
 import {
   flattenViewerArtists,
   nextArtist,
@@ -295,6 +296,37 @@ describe('story viewer navigation', () => {
       playback.map(item => item.artistId),
       ['new', 'old']
     );
+  });
+
+  it('uses the posting artist face for an active Your story and the placeholder otherwise', () => {
+    const row = orderStoryRow({
+      signedIn: true,
+      ownArtists: [
+        toRowArtist({
+          artistId: 'new',
+          ownerId: 'me',
+          name: 'New',
+          photoUrl: 'https://cdn.example/new.jpg',
+          stories: [photo({ id: 'new-1', postedAtMs: NOW + 50 })],
+        }),
+      ],
+      followed: [],
+      others: [],
+    });
+    assert.deepEqual(ownStoryBubble(row, { name: 'Placeholder', photoUrl: 'https://cdn.example/old.jpg' }), {
+      name: 'New',
+      photoUrl: 'https://cdn.example/new.jpg',
+    });
+    assert.deepEqual(ownStoryBubble([], { name: 'Placeholder', photoUrl: null }), {
+      name: 'Placeholder',
+      photoUrl: null,
+    });
+  });
+
+  it('resolves story artist photos through the artist card display lookup', () => {
+    const server = readFileSync('lib/server/stories.ts', 'utf8');
+    assert.match(server, /getArtistCardContext/);
+    assert.match(server, /withArtistDisplayPhotos/);
   });
 });
 

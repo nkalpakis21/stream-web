@@ -61,6 +61,13 @@
   object-fit: cover;
   background: #1C1C28;
 }
+.st-face-initials {
+  display: grid;
+  place-items: center;
+  color: #F5F4F8;
+  font-weight: 600;
+  font-size: 18px;
+}
 .st-plus {
   position: absolute;
   right: -2px;
