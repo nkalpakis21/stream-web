@@ -25,6 +25,7 @@ export function StudioCreateTiles() {
         headline={CREATE_SONG_TILE_TITLE}
         subheadline={CREATE_SONG_TILE_BODY}
         accessibilityLabel={CREATE_SONG_TILE_LABEL}
+        tone="song"
         href={STUDIO_NEW_SONG_HREF}
       />
       <CreatePlusTile
@@ -32,6 +33,7 @@ export function StudioCreateTiles() {
         headline={CREATE_ARTIST_TILE_TITLE}
         subheadline={CREATE_ARTIST_TILE_BODY}
         accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
+        tone="artist"
         href={CREATE_ARTIST_HREF}
       />
       {podcastsEnabled ? (
@@ -40,6 +42,8 @@ export function StudioCreateTiles() {
           headline={CREATE_PODCAST_TILE_TITLE}
           subheadline={CREATE_PODCAST_TILE_BODY}
           accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
+          tone="podcast"
+          span="full"
           href={CREATE_PODCAST_HREF}
         />
       ) : null}

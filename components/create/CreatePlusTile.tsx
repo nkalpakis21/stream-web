@@ -1,13 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import './create-plus-tile.css';
 
-function compactStudioTitle(headline: string, compact: boolean): string {
-  if (!compact) return headline;
-  return headline.replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, '').trim();
-}
+export type CreateTileTone = 'song' | 'artist' | 'podcast' | 'episode';
 
 type CreatePlusTileProps = {
   headline: string;
@@ -18,6 +14,8 @@ type CreatePlusTileProps = {
   selected?: boolean;
   accessibilityLabel?: string;
   density?: 'default' | 'studio';
+  tone?: CreateTileTone;
+  span?: 'half' | 'full';
 };
 
 export function CreatePlusTile({
@@ -29,24 +27,17 @@ export function CreatePlusTile({
   selected = false,
   accessibilityLabel,
   density = 'default',
+  tone,
+  span = 'half',
 }: CreatePlusTileProps) {
   const studio = density === 'studio';
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    if (!studio) return;
-    const media = window.matchMedia('(max-width: 767px)');
-    const sync = () => setCompact(media.matches);
-    sync();
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, [studio]);
-  const className = `create-plus-tile${studio ? ' is-studio' : ''}${selected ? ' is-selected' : ''}`;
+  const className = `create-plus-tile${studio ? ' is-studio' : ''}${span === 'full' ? ' is-wide' : ''}${selected ? ' is-selected' : ''}${tone ? ` is-${tone}` : ''}`;
   const label = accessibilityLabel ?? headline;
   const body = (
     <span className="create-plus-square">
       <span className="create-plus-icon" aria-hidden>+</span>
       <span className="create-plus-copy">
-        <span className="create-plus-headline">{compactStudioTitle(headline, studio && compact)}</span>
+        <span className="create-plus-headline">{headline}</span>
         <span className="create-plus-sub">{subheadline}</span>
       </span>
     </span>

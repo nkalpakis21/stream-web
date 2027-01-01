@@ -35,12 +35,14 @@ export function CreateHub() {
             headline={CREATE_SONG_TILE_TITLE}
             subheadline={CREATE_SONG_TILE_BODY}
             accessibilityLabel={CREATE_SONG_TILE_LABEL}
+            tone="song"
             href={STUDIO_NEW_SONG_HREF}
           />
           <CreatePlusTile
             headline={CREATE_ARTIST_TILE_TITLE}
             subheadline={CREATE_ARTIST_TILE_BODY}
             accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
+            tone="artist"
             href={CREATE_ARTIST_HREF}
           />
           {podcastsEnabled ? (
@@ -48,6 +50,7 @@ export function CreateHub() {
               headline={CREATE_PODCAST_TILE_TITLE}
               subheadline={CREATE_PODCAST_TILE_BODY}
               accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
+              tone="podcast"
               href={CREATE_PODCAST_HREF}
             />
           ) : null}
