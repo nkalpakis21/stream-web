@@ -22,17 +22,27 @@ describe('discover grid', () => {
     assert.match(card, /href=\{`\/songs\/\$\{song\.id\}`\}/);
   });
 
-  it('hides the artwork play overlay when the cover opens the song page', () => {
+  it('shows the artwork play overlay when the cover click plays', () => {
     const art = readFileSync('components/songs/PlayableArt.tsx', 'utf8');
     const songCard = readFileSync('components/songs/SongCard.tsx', 'utf8');
+    const discover = readFileSync('components/discover/DiscoverSongCard.tsx', 'utf8');
     const stage = readFileSync('components/songs/SongStage.tsx', 'utf8');
+    const home = readFileSync('components/homepage/HomeListenShell.tsx', 'utf8');
     const skeleton = readFileSync('components/discover/SongCardSkeleton.tsx', 'utf8');
-    assert.match(art, /showPlayAffordance \?\? !href/);
-    assert.match(art, /playOnArt \?/);
-    assert.match(songCard, /href=\{`\/songs\/\$\{shown\.id\}`\}/);
+    assert.match(art, /playsOnCoverClick = true/);
+    assert.match(art, /const playOnArt = playsOnCoverClick/);
+    assert.match(art, /onClick=\{onPlay\}/);
+    assert.match(art, /playOnArt \? \(/);
+    assert.doesNotMatch(art, /showPlayAffordance \?\? !href/);
+    assert.match(songCard, /<PlayableArt/);
+    assert.doesNotMatch(songCard, /playsOnCoverClick=\{false\}/);
+    assert.match(discover, /<PlayableArt/);
+    assert.doesNotMatch(discover, /playsOnCoverClick=\{false\}/);
     assert.match(stage, /<PlayableArt/);
     assert.doesNotMatch(stage, /href=/);
-    assert.doesNotMatch(skeleton, /rounded-full bg-black\/55/);
+    assert.match(home, /href=\{`\/songs\/\$\{track\.id\}`\}/);
+    assert.doesNotMatch(home, /song-play-orb|PlayableArt/);
+    assert.match(skeleton, /rounded-full bg-black\/55/);
   });
 
   it('paints the search field light, with a bold dark icon and dark type', () => {
