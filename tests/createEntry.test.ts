@@ -58,7 +58,14 @@ describe('generic Create routing', () => {
     const css = readFileSync('components/create/create-plus-tile.css', 'utf8');
     assert.match(css, /max-width: 165px/);
     assert.match(css, /border-radius: 20px/);
-    assert.match(css, /font-size: 30px/);
+    assert.match(css, /create-plus-copy/);
+    assert.match(css, /aspect-ratio: 1 \/ 1/);
+    assert.match(css, /padding: 42px 11px 11px/);
+    assert.match(css, /width: 24px/);
+    assert.match(css, /font-size: 14px/);
+    assert.match(css, /font-size: 11px/);
+    assert.match(css, /-webkit-line-clamp: 2/);
+    assert.match(css, /rgba\(255, 255, 255, 0\.12\)/);
     assert.match(css, /is-studio/);
     assert.match(css, /112px/);
     assert.match(page, /\/dashboard/);
