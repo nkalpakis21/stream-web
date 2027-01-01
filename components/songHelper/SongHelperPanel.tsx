@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, X, ArrowUp, Music, Plus, Check, RefreshCw } from 'lucide-react';
+import { X, ArrowUp, Music, Plus, Check, RefreshCw } from 'lucide-react';
+import { StreamstarAiIcon } from '@/components/branding/StreamstarAiIcon';
 import { SONG_HELPER_COPY, counterLabel, revisionHelper, startingFrom } from '@/lib/songHelper/copy';
 import {
   openSongHelperSession,
@@ -196,7 +197,7 @@ export function SongHelperPanel({
       className="flex h-full min-h-0 flex-col overflow-hidden bg-[#14141C] text-[#F5F4F8]"
     >
       <header className="flex h-14 shrink-0 items-center border-b border-[#2A2A38] px-2 pl-4 lg:h-[60px]">
-        <Sparkles className="h-5 w-5 text-[#6D5CFF]" aria-hidden />
+        <StreamstarAiIcon size={20} />
         <h2 className="ml-2 flex-1 font-playfair text-[20px] font-semibold leading-[26px]">
           {SONG_HELPER_COPY.title}
         </h2>
@@ -263,7 +264,7 @@ export function SongHelperPanel({
           return (
             <div key={message.id} className="flex flex-col gap-3">
               <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#978FD0]" aria-hidden />
+                <StreamstarAiIcon size={16} className="mt-0.5 shrink-0" />
                 <p className="text-[15px] leading-[21px]">{message.text}</p>
               </div>
               {version ? (
@@ -407,7 +408,7 @@ function ProposalCard({
       className="overflow-hidden rounded-xl border border-[#2A2A38] bg-[#0F0F16]"
     >
       <div className="flex items-center gap-2 px-3.5 pt-3">
-        <Sparkles className="h-4 w-4 text-[#6D5CFF]" aria-hidden />
+        <StreamstarAiIcon size={16} />
         <p className="flex-1 text-[15px] font-semibold">{SONG_HELPER_COPY.proposal}</p>
         <p className="text-xs text-[#8B8896]">
           {version.edited ? SONG_HELPER_COPY.edited : SONG_HELPER_COPY.nothingMade}

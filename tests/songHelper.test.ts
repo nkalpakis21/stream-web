@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { songHelperEnabled, songHelperFallbackOn } from '../lib/songHelper/flags';
 import { nextSongHelperQuota, songHelperDayKey } from '../lib/server/songHelperQuota';
 import { SONG_HELPER_COPY } from '../lib/songHelper/copy';
+import { resolveProposalArtist } from '../lib/songHelper/artistPick';
 import { isFunnelEvent } from '../lib/server/funnel';
 
 describe('song helper flag', () => {
@@ -40,10 +41,33 @@ describe('song helper daily cap', () => {
 describe('song helper copy and wiring', () => {
   it('uses the approved customer copy', () => {
     assert.equal(SONG_HELPER_COPY.entry, 'Help me write it');
+    assert.equal(SONG_HELPER_COPY.title, 'Producer');
+    assert.equal(SONG_HELPER_COPY.composerPlaceholder, 'Message Producer');
     assert.equal(SONG_HELPER_COPY.makeASong, 'Make a song');
     assert.equal(SONG_HELPER_COPY.generate, 'Generate song');
     assert.equal(SONG_HELPER_COPY.dailyCap.includes('today'), true);
     assert.equal(SONG_HELPER_COPY.offTopic, 'I can only help with your song.');
+  });
+
+  it('keeps the selected artist unless the user asks to switch', () => {
+    const artists = [
+      { id: 'nova', name: 'Nova Hale', moods: ['dreamy'] },
+      { id: 'flu', name: 'The Flu Fighters', moods: ['loud'] },
+    ];
+    const kept = resolveProposalArtist(
+      artists,
+      'nova',
+      { artistId: 'flu', artistName: 'The Flu Fighters' },
+      'a country song that should sound like Morgan Wallen'
+    );
+    assert.equal(kept?.id, 'nova');
+    const switched = resolveProposalArtist(
+      artists,
+      'nova',
+      { artistId: 'flu', artistName: 'The Flu Fighters' },
+      'Try a different artist'
+    );
+    assert.equal(switched?.id, 'flu');
   });
 
   it('adds helper events to the funnel allowlist', () => {

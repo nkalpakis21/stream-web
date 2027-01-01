@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Sparkles } from 'lucide-react';
+import { StreamstarAiIcon } from '@/components/branding/StreamstarAiIcon';
+import { StudioCreateHeader } from '@/components/create/StudioCreateHeader';
 import { PhotoFrameEditor, type PhotoFrameEditorHandle } from '@/components/artists/PhotoFrameEditor';
 import { getInitials } from '@/lib/utils/avatar';
 
@@ -76,10 +77,7 @@ export function CreateFlowView({
         onSubmit();
       }}
     >
-      <h1 className="font-playfair text-[27px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[30px]">
-        Create artist
-      </h1>
-      <p className="mt-2 text-sm leading-5 text-[#8B8896]">Name your artist. A face is optional.</p>
+      <StudioCreateHeader title="Create artist" subtitle="Name your artist. A face is optional." />
 
       <div className="mt-8 flex flex-col items-center">
         <div className="relative h-[128px] w-[128px] sm:h-[144px] sm:w-[144px]">
@@ -142,7 +140,7 @@ export function CreateFlowView({
               maxLength={50}
               autoComplete="off"
               onChange={event => onNameChange(event.target.value)}
-              placeholder="Jimmy"
+              placeholder="Prince"
               aria-invalid={nameError ? true : undefined}
               className={`${fieldClass} h-12`}
             />
@@ -247,7 +245,7 @@ export function CreateFlowView({
                 onClick={onGenerate}
                 className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] text-sm font-semibold text-[#0A0A10]"
               >
-                <Sparkles className="h-[18px] w-[18px] text-logo" aria-hidden />
+                <StreamstarAiIcon size={18} />
                 {generating ? 'Generating…' : 'Generate AI photo'}
               </button>
             </div>
@@ -281,7 +279,7 @@ export function CreateFlowView({
           aria-busy={submitting}
           className="group flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] px-6 text-base font-semibold text-[#0A0A10] disabled:cursor-not-allowed"
         >
-          <Sparkles className="h-[18px] w-[18px] shrink-0 text-logo" aria-hidden />
+          <StreamstarAiIcon size={18} className="shrink-0" />
           {submitting ? (
             <span className="opacity-70">Creating…</span>
           ) : (

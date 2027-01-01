@@ -2,7 +2,7 @@ export const SONG_HELPER_COPY = {
   entry: 'Help me write it',
   makeASong: 'Make a song',
   makeANewVersion: 'Make a new version',
-  title: 'Song helper',
+  title: 'Producer',
   firstOpenTitle: 'What should we write?',
   firstOpenBody:
     'Tell me a rough idea. I’ll suggest a prompt, style and lyrics. Nothing gets made until you tap Generate song.',
@@ -14,11 +14,12 @@ export const SONG_HELPER_COPY = {
     'Make it sound more…',
   ],
   revisionStarters: ['Make it sound more…', 'Tighten the lyrics', 'Try a different artist'],
-  composerPlaceholder: 'Message Song helper',
+  composerPlaceholder: 'Message Producer',
+  openProducer: 'Open Producer',
   send: 'Send message',
-  close: 'Close Song helper',
-  resize: 'Resize Song helper',
-  writing: 'Song helper is writing',
+  close: 'Close Producer',
+  resize: 'Resize Producer',
+  writing: 'Producer is writing',
   proposal: 'Song proposal',
   nothingMade: 'Nothing is made yet',
   useThis: 'Use this',
@@ -33,10 +34,10 @@ export const SONG_HELPER_COPY = {
   addedToFormDesktop: 'Added to the form. Edit anything you like, then tap Generate song.',
   shortened: 'Shortened to fit 1,000 characters',
   dailyCap: "You've hit today's limit. Your draft is saved. Try again tomorrow.",
-  cappedComposer: 'Song helper is back tomorrow',
+  cappedComposer: 'Producer is back tomorrow',
   error: "Couldn't get a reply.",
   tryAgain: 'Try again',
-  networkTitle: "Couldn't reach Song helper",
+  networkTitle: "Couldn't reach Producer",
   networkBody: 'Check your connection and try again. Your message is still here.',
   notSent: 'Not sent',
   offTopic: 'I can only help with your song.',
@@ -58,7 +59,7 @@ export function revisionHelper(title: string): string {
 }
 
 export function makeASongLabel(artistName: string): string {
-  return `Make a song with ${artistName}. Opens Song helper.`;
+  return `Make a song with ${artistName}. Opens Producer.`;
 }
 
 export function makeANewVersionLabel(songTitle: string): string {

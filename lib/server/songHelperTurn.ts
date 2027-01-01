@@ -40,6 +40,7 @@ import {
   type ArtistRuleContext,
   type SongProposal,
 } from '@/lib/create/songRules';
+import { resolveProposalArtist } from '@/lib/songHelper/artistPick';
 import { SONG_HELPER_COPY } from '@/lib/songHelper/copy';
 import type { AIArtistDocument } from '@/types/firestore';
 
@@ -74,7 +75,7 @@ function publicVersion(version: SongHelperVersion) {
 
 async function requireEnabled(): Promise<void> {
   if (!(await readSongHelperEnabled())) {
-    throw new HttpError(404, 'Song helper is off');
+    throw new HttpError(404, 'Producer is off');
   }
 }
 
@@ -107,18 +108,19 @@ async function requireOwnedSession(uid: string, sessionId: string): Promise<Song
 function sanitizeProposal(
   raw: unknown,
   artists: readonly ArtistRuleContext[],
-  fallbackArtistId: string
+  fallbackArtistId: string,
+  userText: string
 ): { proposal: SongProposal; shortened: boolean } | null {
   const parsed = songProposalSchema.safeParse(raw);
   if (!parsed.success) return null;
   const fitted = fitPromptAndStyle(parsed.data.prompt, parsed.data.style);
   const lyrics = fitLyrics(parsed.data.lyrics);
-  const artist =
-    artists.find(item => item.id === parsed.data.artistId) ||
-    artists.find(item => item.name === parsed.data.artistName) ||
-    artists.find(item => item.id === fallbackArtistId) ||
-    artists[0] ||
-    null;
+  const artist = resolveProposalArtist(
+    artists,
+    fallbackArtistId,
+    { artistId: parsed.data.artistId, artistName: parsed.data.artistName },
+    userText
+  );
   const proposal: SongProposal = {
     prompt: fitted.prompt,
     style: fitted.style,
@@ -161,7 +163,7 @@ export async function postSongHelperSession(request: NextRequest): Promise<NextR
     const artistId = typeof body.artistId === 'string' ? body.artistId.trim() : '';
     if (!artistId) throw new HttpError(400, 'artistId is required');
     const artist = await adminGetArtist(artistId);
-    if (!artist || artist.ownerId !== uid) throw new HttpError(403, 'Only the owner can open Song helper');
+    if (!artist || artist.ownerId !== uid) throw new HttpError(403, 'Only the owner can open Producer');
 
     const requestedId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
     let session = requestedId ? await getSongHelperSession(requestedId) : null;
@@ -257,7 +259,7 @@ export async function postSongHelperTurn(request: NextRequest): Promise<NextResp
     await requireEnabled();
     const uid = await requireUser(request, { verifyToken: depsForTests?.verifyToken });
     if (!isSongHelperModelConfigured()) {
-      throw new HttpError(503, 'Song helper is not configured.');
+      throw new HttpError(503, 'Producer is not configured.');
     }
     const body = (await request.json().catch(() => ({}))) as {
       sessionId?: unknown;
@@ -355,7 +357,7 @@ export async function postSongHelperTurn(request: NextRequest): Promise<NextResp
     if (turn.offTopic) reply = SONG_HELPER_COPY.offTopic;
     let version: SongHelperVersion | null = null;
     if (turn.proposal && !turn.offTopic) {
-      const clean = sanitizeProposal(turn.proposal, artists, session.artistId);
+      const clean = sanitizeProposal(turn.proposal, artists, session.artistId, message);
       if (clean) {
         version = await addSongHelperVersion(sessionId, {
           ownerId: uid,
@@ -450,7 +452,8 @@ export async function postSongHelperEdit(request: NextRequest): Promise<NextResp
         title: typeof body.title === 'string' ? body.title : null,
       },
       artists,
-      session.artistId
+      session.artistId,
+      ''
     );
     if (!clean) throw new HttpError(400, 'Could not save that draft.');
     const version = await addSongHelperVersion(sessionId, {

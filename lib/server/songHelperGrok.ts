@@ -59,7 +59,7 @@ export async function callSongHelperModel(input: {
   const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
   const xaiKey = process.env.XAI_API_KEY?.trim();
   if (!gatewayKey && !xaiKey) {
-    throw new Error('Song helper is not configured.');
+    throw new Error('Producer is not configured.');
   }
 
   const xai = createXai({
