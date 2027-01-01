@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getPublicSongs, getTopSongs } from '@/lib/services/songs';
+import { getHeatSongs, getPublicSongs } from '@/lib/services/songs';
 import { getArtistCardContext } from '@/lib/server/artistDisplay';
 import { HomeListenShell } from '@/components/homepage/HomeListenShell';
 import { HomeListenSkeleton } from '@/components/homepage/HomeListenSkeleton';
@@ -16,7 +16,7 @@ export const revalidate = 120;
 async function HomeListenContent() {
   const [latestSongs, topSongs] = await Promise.all([
     getPublicSongs(SONGS_FETCH),
-    getTopSongs(HEAT_LIMIT),
+    getHeatSongs(HEAT_LIMIT),
   ]);
 
   const heat = topSongs.length > 0 ? topSongs : latestSongs.slice(0, HEAT_LIMIT);
