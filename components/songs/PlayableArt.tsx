@@ -37,6 +37,11 @@ interface PlayableArtProps {
   emptyInitials?: string | null;
   /** Discover grid: 8px corners and a smaller play control. */
   compact?: boolean;
+  /**
+   * Artwork that navigates (`href`) hides the circular overlay.
+   * Artwork that plays in place keeps it. Pass this only to override that.
+   */
+  showPlayAffordance?: boolean;
 }
 
 export function PlayableArt({
@@ -53,7 +58,9 @@ export function PlayableArt({
   sharePage = false,
   emptyInitials = null,
   compact = false,
+  showPlayAffordance,
 }: PlayableArtProps) {
+  const playOnArt = showPlayAffordance ?? !href;
   const radius = compact ? 'rounded-[8px]' : 'rounded-cover';
   const coverSizes = compact ? '(max-width: 640px) 25vw, 16vw' : '(max-width: 768px) 50vw, 25vw';
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
@@ -147,26 +154,28 @@ export function PlayableArt({
           />
         )}
 
-        <button
-          type="button"
-          onClick={onPlay}
-          className={`song-play-orb absolute inset-0 z-10 m-auto flex items-center justify-center bg-black/55 text-white shadow-lg ${
-            compact ? 'h-8 w-8' : 'h-12 w-12'
-          }`}
-          aria-label={showPause ? `Pause ${title}` : `Play ${title}`}
-        >
-          {loading ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          ) : showPause ? (
-            <svg className={compact ? 'h-4 w-4' : 'h-6 w-6'} fill="currentColor" viewBox="0 0 24 24">
-              <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-            </svg>
-          ) : (
-            <svg className={`${compact ? 'h-4 w-4' : 'h-6 w-6'} ml-0.5`} fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          )}
-        </button>
+        {playOnArt ? (
+          <button
+            type="button"
+            onClick={onPlay}
+            className={`song-play-orb absolute inset-0 z-10 m-auto flex items-center justify-center bg-black/55 text-white shadow-lg ${
+              compact ? 'h-8 w-8' : 'h-12 w-12'
+            }`}
+            aria-label={showPause ? `Pause ${title}` : `Play ${title}`}
+          >
+            {loading ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            ) : showPause ? (
+              <svg className={compact ? 'h-4 w-4' : 'h-6 w-6'} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+              </svg>
+            ) : (
+              <svg className={`${compact ? 'h-4 w-4' : 'h-6 w-6'} ml-0.5`} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            )}
+          </button>
+        ) : null}
 
         {clock && !compact ? (
           <span className="absolute bottom-2 right-2 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
