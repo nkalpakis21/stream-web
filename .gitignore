@@ -43,6 +43,9 @@ next-env.d.ts
 # song-audio backfill logs (ids and provider URLs)
 /backfill-logs/
 
+# live Producer eval dumps
+/eval-results/
+
 # firebase emulator logs
 firestore-debug.log
 firebase-debug.log

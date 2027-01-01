@@ -6,6 +6,7 @@ import { nextSongHelperQuota, songHelperDayKey } from '../lib/server/songHelperQ
 import { SONG_HELPER_COPY } from '../lib/songHelper/copy';
 import { resolveProposalArtist } from '../lib/songHelper/artistPick';
 import { isFunnelEvent } from '../lib/server/funnel';
+import { songHelperMentionsReference, songHelperShouldSearch } from '../lib/server/songHelperSearch';
 
 describe('song helper flag', () => {
   it('defaults off when the field is missing', () => {
@@ -90,9 +91,14 @@ describe('song helper copy and wiring', () => {
     assert.match(form, /Generate song/);
     const grok = readFileSync('lib/server/songHelperGrok.ts', 'utf8');
     assert.match(grok, /grok-4.3/);
-    assert.match(grok, /reasoningEffort: 'none'/);
+    assert.match(grok, /reasoningEffort: 'low'/);
+    assert.match(grok, /webSearch/);
+    assert.match(grok, /xSearch/);
+    assert.match(grok, /allowedDomains/);
     assert.equal(grok.includes('GEMINI'), false);
     assert.match(grok, /use the first|switchToVersion/);
+    const turnRoute = readFileSync('app/api/song-helper/turn/route.ts', 'utf8');
+    assert.match(turnRoute, /maxDuration = 60/);
   });
 
   it('fills the form when a turn switches to an earlier version', () => {
@@ -114,5 +120,21 @@ describe('song helper copy and wiring', () => {
     const picker = readFileSync('components/create/ArtistPickList.tsx', 'utf8');
     assert.match(picker, /role="radiogroup"/);
     assert.match(picker, /#6D5CFF/);
+  });
+
+  it('turns search on only when a reference song or artist is named', () => {
+    assert.equal(
+      songHelperMentionsReference("Make a Calvin Harris 'Thinking About You' style song"),
+      true
+    );
+    assert.equal(songHelperMentionsReference('a slow late-night drive song'), false);
+    assert.equal(
+      songHelperShouldSearch({
+        userText: 'make it slower',
+        messages: [{ role: 'user', content: 'something like Daft Punk' }],
+      }),
+      true
+    );
+    assert.equal(songHelperShouldSearch({ userText: 'tighten the lyrics' }), false);
   });
 });

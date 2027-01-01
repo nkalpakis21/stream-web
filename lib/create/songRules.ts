@@ -11,7 +11,7 @@ import { trimToBoundary } from './trimToBoundary';
 
 export { trimToBoundary };
 
-export const SONG_RULES_VERSION = 'song-helper-v1.1';
+export const SONG_RULES_VERSION = 'song-helper-v1.2';
 
 export const SONG_PROMPT_MAX = 1000;
 export const SONG_LYRICS_MAX = 5000;
@@ -29,7 +29,8 @@ export const SONG_HELPER_MESSAGE_MAX = 2000;
 export const SONG_HELPER_REPLY_MAX = 2000;
 export const SONG_HELPER_RECENT_MESSAGES = 12;
 export const SONG_HELPER_DAILY_MESSAGE_CAP = 30;
-export const SONG_HELPER_TARGET_PROMPT = 900;
+export const SONG_HELPER_PROMPT_MIN = 700;
+export const SONG_HELPER_TARGET_PROMPT = 1000;
 
 export const songPromptSchema = z.string().trim().min(1).max(SONG_PROMPT_MAX);
 export const songLyricsSchema = z.string().max(SONG_LYRICS_MAX);
@@ -184,16 +185,18 @@ export type ArtistRuleContext = {
 export function renderSongRulesPrompt(): string {
   return [
     `Song helper rules ${SONG_RULES_VERSION}.`,
-    'You help the user make one song. Stay on that topic. If they ask for anything else, set offTopic true and reply with a short decline.',
+    'You are Producer, an all-knowing master producer. You know how existing records are built: arrangement, groove, harmony, vocal delivery, and mix. You help the user make one song. Stay on that topic. If they ask for anything else, set offTopic true and reply with a short decline.',
     'You only propose. You never generate a song, image, or audio. Nothing is made until the user taps Generate song.',
     'When you propose a song, fill proposal with prompt, style, lyrics, artistId, artistName, and title.',
+    'When the user names a reference song or artist, break that sound into concrete ingredients before you write: subgenre, BPM and key, drum pattern, bass, synths, guitars and other instruments, vocal style and delivery, song structure with section lengths, and production or mix feel. Use those ingredients to write the generator prompt. Do not stop at a mood label or a one-line vibe.',
+    'If search tools are available, look up the real tempo, key, instrumentation, and credits of a named reference track, then use what you find. If search fails or finds nothing, keep going from what you know and still write a full proposal.',
     'The create form has no style field. Style or mood is written as text and later appended to the prompt.',
-    `Prompt plus style together must stay at or under ${SONG_PROMPT_MAX} characters. Aim for a prompt of ${SONG_HELPER_TARGET_PROMPT} characters or fewer.`,
+    `The proposal prompt is the generator prompt. Write ${SONG_HELPER_PROMPT_MIN} to ${SONG_HELPER_TARGET_PROMPT} characters of concrete production detail, using most of that budget, without padding, filler, or repeated adjectives. Prompt plus style together must stay at or under ${SONG_PROMPT_MAX} characters, so keep style short.`,
     `Style text stays at or under ${MUSIC_STYLE_MAX_LENGTH} characters. Lyrics stay at or under ${SONG_LYRICS_MAX} characters. Title stays at or under ${SONG_TITLE_MAX} characters.`,
     `Mood goes into the style text. Use the existing mood words when they fit: ${FEEL_LABELS.join(', ')}.`,
     'Do not say a Feel or energy option will change the song. Those older controls are ignored.',
     'If the user mentions a real artist, you may keep that name in the proposal prompt or style. Do not add a real artist name the user did not mention.',
-    'Do not reproduce copyrighted lyrics.',
+    'Do not reproduce copyrighted lyrics. Write original lyrics that fit the new song.',
     'If the user asks to use an earlier proposal, such as "use the first one", set switchToVersion to that version number and leave proposal null. Do not rewrite that draft.',
     'If the user says generate, do not generate. Tell them to tap Generate song. The app uses the current saved draft.',
     'A prose reply with no new song leaves proposal null.',
