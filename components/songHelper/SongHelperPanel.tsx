@@ -67,8 +67,6 @@ export function SongHelperPanel({
   const [failedText, setFailedText] = useState<string | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState<Record<string, boolean>>({});
   const [confirmVersion, setConfirmVersion] = useState<SongHelperVersionView | null>(null);
-  const [handoff, setHandoff] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const reduceMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -163,8 +161,6 @@ export function SongHelperPanel({
         sessionId,
         versionId: version.id,
       });
-      setHandoff(true);
-      if (window.matchMedia('(max-width: 1023px)').matches) setCollapsed(true);
       window.requestAnimationFrame(() => {
         scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
       });
@@ -183,37 +179,15 @@ export function SongHelperPanel({
       sessionId,
       versionId: version.id,
     });
-    setHandoff(true);
     window.requestAnimationFrame(() => {
       scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
     });
-    const mobile = window.matchMedia('(max-width: 1023px)').matches;
-    if (mobile) setCollapsed(true);
     const generate = document.querySelector<HTMLButtonElement>('button[type="submit"]');
     generate?.focus();
     generate?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
   }
 
   if (!open) return null;
-
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        aria-label={SONG_HELPER_COPY.addedToForm}
-        onClick={() => setCollapsed(false)}
-        className="fixed inset-x-4 bottom-[calc(var(--tab-h,56px)+16px)] z-[80] flex h-[52px] items-center justify-between rounded-xl border border-[#2A2A38] bg-[#1C1C28] px-4 text-[15px] font-semibold text-[#F5F4F8] lg:hidden"
-        style={{
-          transition: reduceMotion
-            ? 'opacity 160ms ease'
-            : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-        }}
-      >
-        {SONG_HELPER_COPY.addedToForm}
-        <span aria-hidden>⌃</span>
-      </button>
-    );
-  }
 
   const panel = (
     <section
@@ -313,9 +287,6 @@ export function SongHelperPanel({
           <p className="text-sm text-[#8B8896]" aria-live="polite">
             {SONG_HELPER_COPY.writing}
           </p>
-        ) : null}
-        {handoff ? (
-          <p className="text-sm text-[#E8E6F2]">{SONG_HELPER_COPY.addedToFormDesktop}</p>
         ) : null}
         {error ? (
           <div role="alert" className="rounded-xl border border-[#FF4D6A]/40 px-3 py-2 text-sm">

@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { ArtistPickList } from '@/components/create/ArtistPickList';
+import { SongFieldCard } from '@/components/create/SongFieldCard';
 import { SongHelperPanel, type SongHelperFill } from '@/components/songHelper/SongHelperPanel';
+import { SONG_HELPER_COPY } from '@/lib/songHelper/copy';
 
 const PREVIEW = {
   session: {
@@ -38,9 +42,12 @@ const PREVIEW = {
 };
 
 export function SongHelperPreview() {
-  const [prompt, setPrompt] = useState('Vibe and story of the song');
+  const [artistId, setArtistId] = useState('preview');
+  const [title, setTitle] = useState('Midnight Dreams');
+  const [prompt, setPrompt] = useState('');
   const [lyrics, setLyrics] = useState('');
   const [filled, setFilled] = useState(false);
+  const [helperOpen, setHelperOpen] = useState(true);
 
   function onUse(fill: SongHelperFill) {
     setPrompt(fill.prompt);
@@ -50,44 +57,78 @@ export function SongHelperPreview() {
 
   return (
     <div className="min-h-screen bg-[#0A0A10] px-6 py-8 text-[#F5F4F8] lg:pr-[448px]">
-      <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
-      <h1 className="mt-1 font-playfair text-[30px] font-semibold">New song</h1>
-      <p className="mt-2 max-w-[680px] text-sm text-[#8B8896]">
-        Pick an artist, add a title and a prompt. Lyrics are optional.
-      </p>
-      <div className="mt-6 max-w-[680px] space-y-4">
-        <div className="rounded-xl border border-white/10 bg-[#14141C] px-4 py-3">Nova Hale</div>
-        <div className="flex h-12 items-center rounded-xl border border-white/10 bg-[#14141C] px-4 text-[#8B8896]">
-          Midnight Dreams
-        </div>
-        <div className="flex items-center justify-between text-sm">
-          <span>Prompt</span>
-          <span className="font-semibold">Help me write it</span>
-          <span className="text-xs text-[#8B8896]">{filled ? prompt.length : 0} / 1,000</span>
-        </div>
-        <div className={`min-h-[72px] rounded-xl border border-[#2A2A38] bg-[#14141C] px-4 py-2.5 ${filled ? 'song-helper-highlight text-[#F5F4F8]' : 'text-[#8B8896]'}`}>
-          {prompt}
-        </div>
-        {lyrics ? (
-          <div className="rounded-xl border border-[#2A2A38] bg-[#14141C] px-4 py-2.5 text-sm whitespace-pre-wrap">{lyrics}</div>
-        ) : null}
+      <div className="mx-auto w-full max-w-[720px] space-y-4">
+        <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
+        <h1 className="font-playfair text-[30px] font-semibold">New song</h1>
+        <button
+          type="button"
+          aria-label={SONG_HELPER_COPY.entry}
+          onClick={() => setHelperOpen(true)}
+          className="flex min-h-[72px] w-full cursor-pointer items-center gap-3 rounded-[20px] border border-[#6D5CFF]/50 bg-[#6D5CFF]/15 px-4 py-3 text-left"
+        >
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#6D5CFF]/30">
+            <Sparkles className="h-5 w-5 text-[#6D5CFF]" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold text-white">{SONG_HELPER_COPY.entry}</span>
+            <span className="mt-0.5 block text-[13px] leading-[18px] text-[#8B8896]">
+              Describe your idea and AI drafts the prompt, style and lyrics
+            </span>
+          </span>
+        </button>
+        <ArtistPickList
+          artists={[
+            { id: 'preview', name: 'Nova Hale' },
+            { id: 'lux', name: 'Lux Vale' },
+            { id: 'rio', name: 'Rio Chen' },
+          ]}
+          selectedId={artistId}
+          onSelect={setArtistId}
+        />
+        <SongFieldCard label="Title" count={title.length} max={300} highlighted={filled}>
+          <input
+            value={title}
+            onChange={event => setTitle(event.target.value)}
+            className="h-12 w-full bg-transparent text-[#F5F4F8] focus:outline-none"
+          />
+        </SongFieldCard>
+        <SongFieldCard label="Prompt" count={prompt.length} max={1000} highlighted={filled} chips={['Dreamy', 'Late night']}>
+          <textarea
+            rows={4}
+            value={prompt}
+            onChange={event => setPrompt(event.target.value)}
+            placeholder="Vibe and story of the song"
+            className="w-full resize-none bg-transparent text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
+          />
+        </SongFieldCard>
+        <SongFieldCard label="Lyrics" count={lyrics.length} max={5000} highlighted={filled}>
+          <textarea
+            rows={4}
+            value={lyrics}
+            onChange={event => setLyrics(event.target.value)}
+            placeholder="Optional. Leave blank and the artist writes the lyrics."
+            className="w-full resize-none bg-transparent text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
+          />
+        </SongFieldCard>
         <button
           type="submit"
-          className="flex h-[52px] w-full items-center justify-center rounded-xl bg-[#E8E6F2] text-base font-semibold text-[#0A0A10]"
+          className="flex h-14 w-full items-center justify-center rounded-full bg-[#E8E6F2] text-base font-semibold text-[#0A0A10]"
         >
           Generate song
         </button>
       </div>
-      <SongHelperPanel
-        open
-        token="preview"
-        artistId="preview"
-        artistName="Nova Hale"
-        formDirty={false}
-        preview={PREVIEW}
-        onClose={() => undefined}
-        onUse={onUse}
-      />
+      {helperOpen ? (
+        <SongHelperPanel
+          open
+          token="preview"
+          artistId="preview"
+          artistName="Nova Hale"
+          formDirty={false}
+          preview={PREVIEW}
+          onClose={() => setHelperOpen(false)}
+          onUse={onUse}
+        />
+      ) : null}
     </div>
   );
 }
