@@ -2,8 +2,8 @@
  * Generated from stream-web lib/create/songRules.ts.
  * Do not edit. Run scripts/generate-song-rules.mjs and copy the result.
  */
-export const SONG_RULES_HASH = '537cf645f35883818eef82286057f8e87868b73eb4bbcafad3c561f39d24cf9b';
-export const SONG_RULES_VERSION = 'song-helper-v1.1';
+export const SONG_RULES_HASH = '73ede0f2bdecd3a4760a923aec452a7d3148cc1b23e82d9f1aeba6114b0fe12d';
+export const SONG_RULES_VERSION = 'song-helper-v1.2';
 export const SONG_PROMPT_MAX = 1000;
 export const SONG_LYRICS_MAX = 5000;
 export const SONG_TITLE_MAX = 300;

@@ -23,7 +23,7 @@ import {
 
 describe('shared song rules', () => {
   it('publishes the agreed limits', () => {
-    assert.equal(SONG_RULES_VERSION, 'song-helper-v1.1');
+    assert.equal(SONG_RULES_VERSION, 'song-helper-v1.2');
     assert.equal(SONG_PROMPT_MAX, 1000);
     assert.equal(SONG_LYRICS_MAX, 5000);
     assert.equal(SONG_TITLE_MAX, 300);
@@ -85,7 +85,11 @@ describe('song helper rules', () => {
     assert.match(prompt, /1,000|1000/);
     assert.match(prompt, /never generate/i);
     assert.match(prompt, /may keep that name/);
+    assert.match(prompt, /master producer/i);
+    assert.match(prompt, /subgenre, BPM and key/);
+    assert.match(prompt, /700 to 1000|700 to 1,000/);
     assert.equal(prompt.includes('swap the name'), false);
+    assert.equal(prompt.includes('must NOT contain artist'), false);
     const source = readFileSync('lib/create/songRules.ts', 'utf8');
     assert.equal(source.includes('REAL_ARTIST_NAMES'), false);
     assert.equal(source.includes('realArtistSwap'), false);
