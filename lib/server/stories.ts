@@ -27,6 +27,7 @@ import {
 import { liveCountForArtist, storyVisibleTo } from '@/lib/stories/visibility';
 import { orderStoryRow, toRowArtist } from '@/lib/stories/row';
 import { STORY_LIMIT } from '@/lib/stories/copy';
+import { getArtistCardContext } from '@/lib/server/artistDisplay';
 
 const REASONS = new Set<string>(REPORT_REASONS);
 
@@ -97,6 +98,16 @@ function storyFrom(id: string, data: Record<string, unknown> | undefined): Story
   };
 }
 
+/** Locked look first, then the artist avatar — the same photo the artist card uses. */
+async function withArtistDisplayPhotos(artists: StoryArtist[]): Promise<StoryArtist[]> {
+  if (artists.length === 0) return artists;
+  const { displays } = await getArtistCardContext(artists.map(artist => artist.id));
+  return artists.map(artist => ({
+    ...artist,
+    photoUrl: displays.get(artist.id)?.photoUrl ?? artist.photoUrl,
+  }));
+}
+
 function artistFrom(id: string, data: Record<string, unknown> | undefined): StoryArtist | null {
   if (!data) return null;
   const ownerId = typeof data.ownerId === 'string' ? data.ownerId : '';
@@ -163,13 +174,17 @@ function adminStore(): StoriesStore {
     },
     async getArtist(id) {
       const snap = await getAdminDb().collection(COLLECTIONS.artists).doc(id).get();
-      return snap.exists ? artistFrom(snap.id, snap.data() as Record<string, unknown>) : null;
+      const artist = snap.exists ? artistFrom(snap.id, snap.data() as Record<string, unknown>) : null;
+      if (!artist) return null;
+      const [resolved] = await withArtistDisplayPhotos([artist]);
+      return resolved ?? artist;
     },
     async listOwnedArtists(uid) {
       const snap = await getAdminDb().collection(COLLECTIONS.artists).where('ownerId', '==', uid).get();
-      return snap.docs
+      const artists = snap.docs
         .map(doc => artistFrom(doc.id, doc.data() as Record<string, unknown>))
         .filter((artist): artist is StoryArtist => Boolean(artist && !artist.deleted));
+      return withArtistDisplayPhotos(artists);
     },
     async listFollowedArtistIds(uid) {
       const snap = await getAdminDb().collection(COLLECTIONS.follows).where('followerId', '==', uid).get();

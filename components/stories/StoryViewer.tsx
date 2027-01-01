@@ -27,6 +27,7 @@ import {
   type ViewerCursor,
 } from '@/lib/stories/viewer';
 import type { StoryRowItem } from '@/lib/stories/model';
+import { getInitials } from '@/lib/utils/avatar';
 
 export function StoryViewer({
   row,
@@ -227,7 +228,7 @@ export function StoryViewer({
                 {artist.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={artist.photoUrl} alt="" />
-                ) : <span className="st-face" style={{ width: 32, height: 32 }} />}
+                ) : <span className="st-face st-face-initials" style={{ width: 32, height: 32 }}>{getInitials(artist.name)}</span>}
               </button>
               <button type="button" style={{ background: 'none', border: 0, color: '#fff', fontWeight: 600 }} onClick={event => { event.stopPropagation(); go(`/artists/${artist.artistId}`); }}>
                 {artist.name}
