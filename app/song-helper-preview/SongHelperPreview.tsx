@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { CreateFlowView } from '@/components/create/CreateFlowView';
+import { PageHeader } from '@/components/navigation/PageHeader';
+import { StreamstarAiIcon } from '@/components/branding/StreamstarAiIcon';
+import { StudioCreateHeader } from '@/components/create/StudioCreateHeader';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
 import { SongFieldCard } from '@/components/create/SongFieldCard';
 import { SongHelperPanel, type SongHelperFill } from '@/components/songHelper/SongHelperPanel';
@@ -48,6 +52,55 @@ export function SongHelperPreview() {
   const [lyrics, setLyrics] = useState('');
   const [filled, setFilled] = useState(false);
   const [helperOpen, setHelperOpen] = useState(true);
+  const searchParams = useSearchParams();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const view = searchParams.get('view');
+
+  if (view === 'icons') {
+    return (
+      <div className="flex min-h-screen items-center gap-8 bg-[#0A0A10] px-8 py-10 text-[#F5F4F8]">
+        {[14, 24, 40, 64].map(size => (
+          <div key={size} className="flex flex-col items-center gap-2">
+            <StreamstarAiIcon size={size} />
+            <span className="text-xs text-[#8B8896]">{size}px</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (view === 'artist') {
+    return (
+      <div className="min-h-screen bg-[#0A0A10] text-[#F5F4F8]">
+        <PageHeader title="Studio" />
+        <CreateFlowView
+          name=""
+          onNameChange={() => undefined}
+          nameError={null}
+          lookPrompt=""
+          onLookPromptChange={() => undefined}
+          faceUrl={null}
+          framingSrc={null}
+          onPickFile={() => undefined}
+          onUsePhoto={() => undefined}
+          onCancelFrame={() => undefined}
+          onGenerate={() => undefined}
+          generating={false}
+          uploading={false}
+          looks={[]}
+          onSkip={() => undefined}
+          faceError={null}
+          coin={null}
+          coinError={null}
+          submitError={null}
+          canSubmit={false}
+          submitting={false}
+          onSubmit={() => undefined}
+          fileInputRef={fileInputRef}
+        />
+      </div>
+    );
+  }
 
   function onUse(fill: SongHelperFill) {
     setPrompt(fill.prompt);
@@ -58,22 +111,22 @@ export function SongHelperPreview() {
   return (
     <div className="min-h-screen bg-[#0A0A10] px-6 py-8 text-[#F5F4F8] lg:pr-[448px]">
       <div className="mx-auto w-full max-w-[720px] space-y-4">
-        <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
-        <h1 className="font-playfair text-[30px] font-semibold">New song</h1>
+        <StudioCreateHeader title="New song" />
         <button
           type="button"
           aria-label={SONG_HELPER_COPY.entry}
           onClick={() => setHelperOpen(true)}
-          className="flex min-h-[72px] w-full cursor-pointer items-center gap-3 rounded-[20px] border border-[#6D5CFF]/50 bg-[#6D5CFF]/15 px-4 py-3 text-left"
+          className="flex w-full cursor-pointer flex-col items-center rounded-[20px] border border-[#6D5CFF]/45 bg-[#6D5CFF]/15 px-5 py-5 text-center"
         >
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#6D5CFF]/30">
-            <Sparkles className="h-5 w-5 text-[#6D5CFF]" aria-hidden />
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[#6D5CFF]/30 shadow-[0_0_24px_rgba(109,92,255,0.45)]">
+            <StreamstarAiIcon size={36} />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold text-white">{SONG_HELPER_COPY.entry}</span>
-            <span className="mt-0.5 block text-[13px] leading-[18px] text-[#8B8896]">
-              Describe your idea and AI drafts the prompt, style and lyrics
-            </span>
+          <span className="mt-3 text-lg font-semibold text-white">{SONG_HELPER_COPY.entry}</span>
+          <span className="mt-1.5 max-w-[28ch] text-[13px] leading-[18px] text-[#8B8896]">
+            Describe your idea and AI drafts the prompt, style and lyrics
+          </span>
+          <span className="mt-3 inline-flex min-h-9 items-center rounded-full bg-[#6D5CFF]/30 px-3.5 text-[13px] font-semibold text-white">
+            {SONG_HELPER_COPY.openProducer}
           </span>
         </button>
         <ArtistPickList

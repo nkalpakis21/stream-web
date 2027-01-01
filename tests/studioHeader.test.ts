@@ -21,4 +21,20 @@ describe('studio header', () => {
     assert.match(css, /\.page-header \{[\s\S]*justify-content: center/);
     assert.match(chat, />Chat</);
   });
+
+  it('uses the Studio header and title treatment on create screens', () => {
+    const create = readFileSync('app/create/CreatePageClient.tsx', 'utf8');
+    const songs = readFileSync('components/dashboard/SongsTab.tsx', 'utf8');
+    const artist = readFileSync('components/create/CreateFlowView.tsx', 'utf8');
+    const header = readFileSync('components/create/StudioCreateHeader.tsx', 'utf8');
+    const site = readFileSync('components/navigation/SiteHeader.tsx', 'utf8');
+    assert.match(create, /<PageHeader title="Studio" \/>/);
+    assert.match(songs, /StudioCreateHeader/);
+    assert.match(artist, /StudioCreateHeader/);
+    assert.match(artist, /Name your artist. A face is optional./);
+    assert.match(header, />Studio</);
+    assert.match(header, /font-playfair/);
+    assert.match(site, /max-md:hidden/);
+    assert.match(site, /Boolean\(user\) && isStudioPath/);
+  });
 });

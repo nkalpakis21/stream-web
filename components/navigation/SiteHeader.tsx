@@ -10,6 +10,7 @@ import { dmNavLabel } from '@/lib/dm/safety';
 import { Logo } from '@/components/branding/Logo';
 import { authHref } from '@/lib/auth/returnTo';
 import { isSongPagePath } from '@/lib/songs/paths';
+import { isStudioPath } from '@/lib/listen/surface';
 
 const navLinks = [
   { href: '/discover', label: 'Discover' },
@@ -33,13 +34,14 @@ export function SiteHeader() {
   const pathname = usePathname();
   const onAuthPage = pathname === '/signin' || pathname === '/signup';
   const songPage = isSongPagePath(pathname);
+  const studioChrome = Boolean(user) && isStudioPath(pathname);
   const returnTo = onAuthPage ? '/discover' : pathname;
   const visibleLinks =
     songPage && !user ? [] : navLinks.filter((link) => !link.requireAuth || user);
 
   return (
     <header
-      className="sticky top-0 z-50"
+      className={`sticky top-0 z-50 ${studioChrome ? 'max-md:hidden' : ''}`}
       style={{
         background: 'var(--bg)',
         borderBottom: '1px solid var(--line)',

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { AuthGateCard } from '@/components/auth/AuthGateCard';
 import { OneFlowCreate } from '@/components/create/OneFlowCreate';
+import { PageHeader } from '@/components/navigation/PageHeader';
 import { currentReturnTo } from '@/lib/auth/returnTo';
 import type { PublicStreamstarVoice } from '@/lib/voices/streamstarVoices';
 
@@ -46,7 +47,12 @@ function CreatePageContent({ voices }: { voices: readonly PublicStreamstarVoice[
   }
 
   if (artistStep) {
-    return <OneFlowCreate voices={voices} />;
+    return (
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Studio" />
+        <OneFlowCreate voices={voices} />
+      </div>
+    );
   }
 
   return <div className="min-h-[70vh]" />;

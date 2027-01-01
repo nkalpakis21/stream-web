@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Mic, MoreHorizontal, Pause, Play, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mic, MoreHorizontal, Pause, Play } from 'lucide-react';
+import { StreamstarAiIcon } from '@/components/branding/StreamstarAiIcon';
+import { StudioCreateHeader } from '@/components/create/StudioCreateHeader';
 import { CreatePlusTile } from '@/components/create/CreatePlusTile';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
@@ -275,7 +277,7 @@ export function PodcastsTab() {
           }}
         >
           <div className="pod-form-head">
-            <h2 className="pod-form-title">{NEW_EPISODE_CTA}</h2>
+            <StudioCreateHeader title={NEW_EPISODE_CTA} />
             <button
               type="button"
               className="pod-form-cancel"
@@ -422,7 +424,7 @@ export function PodcastsTab() {
           </div>
 
           <button type="submit" className="pod-generate">
-            <Sparkles size={18} aria-hidden />
+            <StreamstarAiIcon size={18} />
             {GENERATE_EPISODE_CTA}
           </button>
         </form>
