@@ -45,7 +45,7 @@ async function helperFetch<T>(
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string; capped?: boolean };
   if (!response.ok) {
-    const error = new Error(data.error || 'Could not reach Song helper') as Error & {
+    const error = new Error(data.error || 'Could not reach Producer') as Error & {
       status?: number;
       capped?: boolean;
     };

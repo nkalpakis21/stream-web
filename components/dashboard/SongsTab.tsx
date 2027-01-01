@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SongCard } from '@/components/songs/SongCard';
 import { CreateSongCard } from '@/components/dashboard/CreateSongCard';
+import { StudioCreateHeader } from '@/components/create/StudioCreateHeader';
 import { CreativeSongForm } from '@/components/dashboard/CreativeSongForm';
 import type { SongDocument } from '@/types/firestore';
 import type { ArtistCardDisplay } from '@/lib/artists/cardDisplay';
@@ -35,13 +36,10 @@ export function SongsTab({
     <div className={showForm ? 'mx-auto w-full max-w-[680px] px-0 sm:px-2' : 'space-y-8'}>
       {showForm ? (
         <div className="mb-6">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-logo">Studio</p>
-          <h2 className="mt-1 font-playfair text-[27px] font-semibold tracking-tight text-[#F5F4F8] sm:text-[30px]">
-            New song
-          </h2>
-          <p className="mt-2 text-sm leading-5 text-[#8B8896]">
-            Pick an artist, add a title and a prompt. Lyrics are optional.
-          </p>
+          <StudioCreateHeader
+            title="New song"
+            subtitle="Pick an artist, add a title and a prompt. Lyrics are optional."
+          />
         </div>
       ) : (
         <div>

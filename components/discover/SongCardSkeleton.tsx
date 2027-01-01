@@ -2,7 +2,7 @@ export const DISCOVER_SONG_GRID =
   'grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6';
 
 /**
- * Skeleton for SongCard — square PlayableArt + play circle + title/artist.
+ * Skeleton for SongCard — square cover, play circle, title/artist.
  * Discover / New pass showCluster so the metric row slot is reserved.
  */
 export function SongCardSkeleton({

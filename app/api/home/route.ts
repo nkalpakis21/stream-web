@@ -10,7 +10,7 @@ import {
   type HomeFeedDeps,
   type HomeSourceSong,
 } from '@/lib/server/homeFeed';
-import { getPublicSongs, getTopSongs, loadShelfVersionsBySong } from '@/lib/services/songs';
+import { getHeatSongs, getPublicSongs, loadShelfVersionsBySong } from '@/lib/services/songs';
 import { adminGetSong } from '@/lib/server/songsAdmin';
 import type { AudioVersionRef } from '@/lib/songs/audioAvailability';
 
@@ -27,7 +27,7 @@ function json(body: unknown, status = 200) {
 async function productionDeps(): Promise<HomeFeedDeps> {
   return {
     latest: async () => (await getPublicSongs(HOME_LATEST_LIMIT)) as HomeSourceSong[],
-    heat: async () => (await getTopSongs(HOME_HEAT_LIMIT)) as HomeSourceSong[],
+    heat: async () => (await getHeatSongs(HOME_HEAT_LIMIT)) as HomeSourceSong[],
     heroSongId: async () => {
       const snap = await getAdminDb().collection('config').doc('mobile').get();
       if (!snap.exists) return null;

@@ -27,6 +27,7 @@ import {
   type ViewerCursor,
 } from '@/lib/stories/viewer';
 import type { StoryRowItem } from '@/lib/stories/model';
+import { getInitials } from '@/lib/utils/avatar';
 
 export function StoryViewer({
   row,
@@ -52,13 +53,15 @@ export function StoryViewer({
     if (typeof window !== 'undefined') window.location.assign(path);
   };
   const [cursor, setCursor] = useState<ViewerCursor | null>(() => openViewerAt(artists, startId));
-  const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [fillStart, setFillStart] = useState(0);
   const [menu, setMenu] = useState<'menu' | 'delete' | 'report' | null>(null);
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const hold = useRef<number | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  const fillFromRef = useRef(0);
+  const fillElRef = useRef<HTMLElement | null>(null);
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const artist = cursor ? artists[cursor.artistIndex] : null;
   const photo = artist && cursor ? artist.stories[cursor.photoIndex] : null;
@@ -71,23 +74,26 @@ export function StoryViewer({
     reportStoryViewed(photo.id, photo.artistId);
   }, [photo, onSeen]);
 
-  useEffect(() => {
-    if (!photo || paused || menu) return;
-    const started = Date.now() - progress * STORY_PHOTO_MS;
-    const timer = window.setInterval(() => {
-      const next = Math.min(1, (Date.now() - started) / STORY_PHOTO_MS);
-      setProgress(next);
-      if (next >= 1) {
-        const moved = cursor ? nextPhoto(artists, cursor) : 'close';
-        if (moved === 'close') onClose();
-        else {
-          setCursor(moved);
-          setProgress(0);
-        }
-      }
-    }, 50);
-    return () => window.clearInterval(timer);
-  }, [photo, paused, menu, cursor, artists, onClose, progress]);
+  const resetFill = () => {
+    fillFromRef.current = 0;
+    setFillStart(0);
+  };
+
+  const captureFill = () => {
+    const el = fillElRef.current;
+    if (!el) return;
+    const transform = getComputedStyle(el).transform;
+    if (!transform || transform === 'none') return;
+    const scale = Number(transform.slice(transform.indexOf('(') + 1).split(',')[0]);
+    if (Number.isFinite(scale)) fillFromRef.current = Math.min(1, Math.max(0, scale));
+  };
+
+  const advanceFill = () => {
+    resetFill();
+    const moved = cursor ? nextPhoto(artists, cursor) : 'close';
+    if (moved === 'close') onClose();
+    else setCursor(moved);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -96,11 +102,11 @@ export function StoryViewer({
       if (event.key === 'ArrowRight') {
         const moved = nextPhoto(artists, cursor);
         if (moved === 'close') onClose();
-        else { setCursor(moved); setProgress(0); }
+        else { resetFill(); setCursor(moved); }
       }
       if (event.key === 'ArrowLeft') {
+        resetFill();
         setCursor(previousPhoto(artists, cursor));
-        setProgress(0);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -119,11 +125,11 @@ export function StoryViewer({
   const goNext = () => {
     const moved = nextPhoto(artists, cursor);
     if (moved === 'close') onClose();
-    else { setCursor(moved); setProgress(0); }
+    else { resetFill(); setCursor(moved); }
   };
   const goPrev = () => {
+    resetFill();
     setCursor(previousPhoto(artists, cursor));
-    setProgress(0);
   };
   const goArtist = (direction: 'next' | 'prev') => {
     setTurn(direction);
@@ -131,10 +137,10 @@ export function StoryViewer({
       if (direction === 'next') {
         const moved = nextArtist(artists, cursor);
         if (moved === 'close') onClose();
-        else { setCursor(moved); setProgress(0); }
+        else { resetFill(); setCursor(moved); }
       } else {
+        resetFill();
         setCursor(previousArtist(artists, cursor));
-        setProgress(0);
       }
       setTurn(null);
     }, reduced ? 120 : 220);
@@ -149,13 +155,17 @@ export function StoryViewer({
         onPointerDown={event => {
           start.current = { x: event.clientX, y: event.clientY };
           swiped.current = false;
-          hold.current = window.setTimeout(() => setPaused(true), 180);
+          hold.current = window.setTimeout(() => {
+            captureFill();
+            setPaused(true);
+          }, 180);
         }}
         onPointerMove={event => {
           if (!start.current) return;
           if (Math.abs(event.clientX - start.current.x) > 12 || Math.abs(event.clientY - start.current.y) > 12) {
             swiped.current = true;
             if (hold.current) window.clearTimeout(hold.current);
+            if (paused) setFillStart(fillFromRef.current);
             setPaused(false);
           }
         }}
@@ -164,6 +174,7 @@ export function StoryViewer({
           const origin = start.current;
           start.current = null;
           if (paused && !swiped.current) {
+            setFillStart(fillFromRef.current);
             setPaused(false);
             return;
           }
@@ -199,8 +210,16 @@ export function StoryViewer({
           <>
             <div className="st-bars">
               {artist.stories.map((item, index) => (
-                <div key={item.id} className={`st-bar${index < cursor.photoIndex ? ' done' : ''}`}>
-                  <i style={{ width: index === cursor.photoIndex ? `${progress * 100}%` : undefined }} />
+                <div key={item.id} className={`st-bar${index < cursor.photoIndex ? ' done' : ''}${index === cursor.photoIndex ? ' playing' : ''}`}>
+                  <i
+                    ref={index === cursor.photoIndex ? fillElRef : undefined}
+                    onAnimationEnd={index === cursor.photoIndex ? advanceFill : undefined}
+                    style={index === cursor.photoIndex ? {
+                      animationDuration: `${Math.max(0, (1 - fillStart) * STORY_PHOTO_MS)}ms`,
+                      ['--st-from' as string]: String(fillStart),
+                      animationPlayState: paused || menu ? 'paused' : 'running',
+                    } : undefined}
+                  />
                 </div>
               ))}
             </div>
@@ -209,16 +228,18 @@ export function StoryViewer({
                 {artist.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={artist.photoUrl} alt="" />
-                ) : <span className="st-face" style={{ width: 32, height: 32 }} />}
+                ) : <span className="st-face st-face-initials" style={{ width: 32, height: 32 }}>{getInitials(artist.name)}</span>}
               </button>
               <button type="button" style={{ background: 'none', border: 0, color: '#fff', fontWeight: 600 }} onClick={event => { event.stopPropagation(); go(`/artists/${artist.artistId}`); }}>
                 {artist.name}
               </button>
               <span style={{ opacity: 0.72 }}>{storyAgeLabel(photo.postedAtMs, Date.now())}</span>
-              {!own ? (
-                <button type="button" className="st-iconbtn" style={{ position: 'relative', marginLeft: 'auto' }} aria-label={STORY_A11Y_MORE} onClick={event => { event.stopPropagation(); setMenu('menu'); }}>⋯</button>
-              ) : <span style={{ marginLeft: 'auto' }} />}
-              <button type="button" className="st-iconbtn st-frame-close" style={{ position: 'relative' }} aria-label={STORY_A11Y_CLOSE} onClick={event => { event.stopPropagation(); onClose(); }}>×</button>
+              <div className="st-vactions">
+                {!own ? (
+                  <button type="button" className="st-iconbtn" aria-label={STORY_A11Y_MORE} onClick={event => { event.stopPropagation(); captureFill(); setMenu('menu'); }}>⋯</button>
+                ) : null}
+                <button type="button" className="st-iconbtn st-frame-close" aria-label={STORY_A11Y_CLOSE} onClick={event => { event.stopPropagation(); onClose(); }}>×</button>
+              </div>
             </div>
           </>
         ) : null}
@@ -229,7 +250,7 @@ export function StoryViewer({
             onPointerUp={event => event.stopPropagation()}
             onClick={event => event.stopPropagation()}
           >
-            <button type="button" onClick={() => setMenu('delete')}>{STORY_DELETE}</button>
+            <button type="button" onClick={() => { captureFill(); setMenu('delete'); }}>{STORY_DELETE}</button>
           </div>
         ) : null}
       </div>

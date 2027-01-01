@@ -1,8 +1,36 @@
+/* Gallery tokens for create-tile ambient fills. */
+.create-plus-tile {
+  --gallery-surface: #171725;
+  --gallery-bg: #090912;
+  --gallery-accent: #9b65ff;
+  --gallery-accent-secondary: #42cfff;
+  --gallery-pink: #e38bff;
+  --gallery-amber: #e8a15a;
+  --create-tile-glow: 52%;
+}
+
+.create-plus-tile.is-song {
+  --create-tile-hue: var(--gallery-accent);
+}
+
+.create-plus-tile.is-artist {
+  --create-tile-hue: var(--gallery-pink);
+}
+
+.create-plus-tile.is-podcast {
+  --create-tile-hue: var(--gallery-accent-secondary);
+}
+
+.create-plus-tile.is-episode {
+  --create-tile-hue: var(--gallery-amber);
+}
+
 .create-plus-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 16px 12px;
   align-items: flex-start;
+  container-type: inline-size;
 }
 
 .create-plus-tile {
@@ -26,17 +54,28 @@
 }
 
 .create-plus-square {
+  position: relative;
   display: flex;
   width: 100%;
   aspect-ratio: 1 / 1;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 13px;
   border-radius: 20px;
-  border: 1px solid #2a2a38;
-  background: #14141c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: var(--gallery-surface, #171725);
+  background-image:
+    linear-gradient(to top, rgba(9, 9, 18, 0.62), rgba(9, 9, 18, 0) 58%),
+    radial-gradient(
+      120% 120% at 100% 0%,
+      color-mix(in srgb, var(--create-tile-hue, #171725) var(--create-tile-glow, 0%), transparent) 0%,
+      color-mix(in srgb, var(--create-tile-hue, #171725) 18%, transparent) 42%,
+      transparent 78%
+    ),
+    linear-gradient(160deg, var(--gallery-surface, #171725), var(--gallery-bg, #090912));
   color: #f5f4f8;
+  overflow: hidden;
   transition:
-    background-color 120ms ease,
     border-color 120ms ease,
     transform 120ms ease;
 }
@@ -44,13 +83,11 @@
 .create-plus-tile:hover .create-plus-square,
 .create-plus-tile:focus-visible .create-plus-square {
   border-color: #e8e6f2;
-  background: #1c1c28;
 }
 
 .create-plus-tile:active .create-plus-square,
 .create-plus-tile.is-selected .create-plus-square {
   border-color: #e8e6f2;
-  background: #1c1c28;
   transform: scale(0.98);
 }
 
@@ -63,91 +100,128 @@
 }
 
 .create-plus-icon {
-  font-size: 30px;
-  font-weight: 300;
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: 0;
+}
+
+.create-plus-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
 }
 
 .create-plus-headline {
-  margin: 8px 0 0;
-  padding-top: 2px;
+  margin: 0;
   overflow: visible;
-  color: #f5f4f8;
+  color: #ffffff;
+  font-family: Figtree, sans-serif;
   font-size: 15px;
   font-weight: 600;
-  line-height: 23px;
+  line-height: 18px;
   white-space: nowrap;
 }
 
 .create-plus-sub {
-  margin: 2px 0 0;
-  color: #8b8896;
+  margin: 3px 0 0;
+  color: rgba(255, 255, 255, 0.75);
   font-size: 12px;
   font-weight: 400;
-  line-height: 16px;
+  line-height: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .create-plus-grid.is-studio {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 112px));
-  gap: 10px;
-  margin: 20px 0 24px;
-}
-
-.create-plus-tile.is-studio {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   width: 100%;
-  max-width: 112px;
+  margin: 20px 0 24px;
+  container-type: inline-size;
 }
 
-.create-plus-tile.is-studio .create-plus-square {
-  border-radius: 17px;
+.create-plus-tile.is-studio,
+.create-plus-tile.is-wide {
+  width: 100%;
+  max-width: none;
 }
 
-.create-plus-tile.is-studio .create-plus-icon {
-  font-size: 25px;
+.create-plus-tile.is-wide {
+  grid-column: 1 / -1;
 }
 
-.create-plus-tile.is-studio .create-plus-headline {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 21px;
+.create-plus-tile.is-studio .create-plus-square,
+.create-plus-tile.is-wide .create-plus-square {
+  border-radius: 18px;
+  aspect-ratio: 2 / 1.2;
+  padding: 13px;
 }
 
-.create-plus-tile.is-studio .create-plus-sub {
-  font-size: 11px;
-  line-height: 14px;
+.create-plus-tile.is-wide .create-plus-square {
+  aspect-ratio: auto;
+  height: calc((100cqw - 16px) / 2 * 1.2 / 2);
+  min-height: 96px;
+}
+
+
+.create-plus-tile.is-studio .create-plus-copy,
+.create-plus-tile.is-wide .create-plus-copy {
+  padding-right: 36px;
+}
+
+.create-plus-tile.is-studio .create-plus-headline,
+.create-plus-tile.is-wide .create-plus-headline {
+  font-size: 16px;
+  line-height: 20px;
   white-space: normal;
+}
+
+.create-plus-tile.is-studio .create-plus-sub,
+.create-plus-tile.is-wide .create-plus-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 15px;
 }
 
 @media (min-width: 768px) {
   .create-plus-grid.is-studio {
-    grid-template-columns: repeat(3, 156px);
+    max-width: 560px;
     gap: 16px;
     margin: 24px 0 28px;
   }
 
-  .create-plus-tile.is-studio {
-    max-width: 156px;
+  .create-plus-grid:not(.is-studio) {
+    max-width: 560px;
   }
 
-  .create-plus-tile.is-studio .create-plus-square {
-    border-radius: 20px;
+  .create-plus-tile.is-wide {
+    width: 100%;
+    max-width: 560px;
   }
 
-  .create-plus-tile.is-studio .create-plus-icon {
-    font-size: 30px;
-  }
-
-  .create-plus-tile.is-studio .create-plus-headline {
-    margin-top: 8px;
-    font-size: 15px;
-    line-height: 23px;
-  }
-
-  .create-plus-tile.is-studio .create-plus-sub {
-    font-size: 12px;
-    line-height: 16px;
+  .create-plus-tile.is-wide .create-plus-square {
+    height: 163px;
   }
 }
 
@@ -159,11 +233,11 @@
 
   .create-plus-headline {
     font-size: 16px;
-    line-height: 24px;
+    line-height: 20px;
   }
 
   .create-plus-sub {
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 12px;
+    line-height: 15px;
   }
 }

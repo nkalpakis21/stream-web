@@ -6,6 +6,8 @@ import type { DisplayMode } from './LyricsSection';
 interface LyricsLineProps {
   text: string;
   isActive: boolean;
+  dimmed?: boolean;
+  upcoming?: boolean;
   mode: DisplayMode;
   timestamp?: number;
   audioUrl?: string | null;
@@ -13,7 +15,7 @@ interface LyricsLineProps {
 }
 
 export const LyricsLine = forwardRef<HTMLDivElement, LyricsLineProps>(
-  ({ text, isActive, mode, timestamp, audioUrl, index }, ref) => {
+  ({ text, isActive, dimmed = false, upcoming = false, mode, timestamp, audioUrl, index }, ref) => {
     const [isHovered, setIsHovered] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
 
@@ -40,14 +42,13 @@ export const LyricsLine = forwardRef<HTMLDivElement, LyricsLineProps>(
       }
     };
 
-    const baseClasses = 'transition-all duration-500 ease-out';
-    const activeClasses = isActive
-      ? 'text-accent font-semibold scale-[1.03] drop-shadow-lg'
-      : 'text-foreground';
-    const inactiveClasses =
-      isActive || mode === 'minimal'
-        ? ''
-        : 'text-muted-foreground/70';
+    const baseClasses = 'lyrics-line transition-all duration-500 ease-out';
+    const activeClasses = isActive ? 'lyrics-line-active' : '';
+    const inactiveClasses = upcoming
+      ? 'lyrics-line-upcoming'
+      : dimmed
+        ? 'lyrics-line-dim'
+        : '';
 
     const isClickable = timestamp !== undefined && audioUrl && mode !== 'shareable';
 
@@ -65,13 +66,8 @@ export const LyricsLine = forwardRef<HTMLDivElement, LyricsLineProps>(
         style={{
           transitionProperty: 'color, opacity, transform, filter',
           transitionDuration: isActive ? '400ms' : '300ms',
-          transitionTimingFunction: isActive 
-            ? 'cubic-bezier(0.34, 1.56, 0.64, 1)' // Spring for active
-            : 'cubic-bezier(0.4, 0.0, 0.2, 1)', // Ease for inactive
+          transitionTimingFunction: 'cubic-bezier(0.4, 0.0, 0.2, 1)',
           animationDelay: `${index * 50}ms`,
-          textShadow: isActive 
-            ? '0 2px 12px rgba(0, 122, 255, 0.4), 0 0 20px rgba(0, 122, 255, 0.2)' 
-            : 'none',
         }}
       >
         {isActive && mode === 'immersive' && (

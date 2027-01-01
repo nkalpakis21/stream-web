@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, X, ArrowUp, Music, Plus, Check, RefreshCw } from 'lucide-react';
+import { X, ArrowUp, Music, Plus, Check, RefreshCw } from 'lucide-react';
+import { StreamstarAiIcon } from '@/components/branding/StreamstarAiIcon';
 import { SONG_HELPER_COPY, counterLabel, revisionHelper, startingFrom } from '@/lib/songHelper/copy';
 import {
   openSongHelperSession,
@@ -67,8 +68,6 @@ export function SongHelperPanel({
   const [failedText, setFailedText] = useState<string | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState<Record<string, boolean>>({});
   const [confirmVersion, setConfirmVersion] = useState<SongHelperVersionView | null>(null);
-  const [handoff, setHandoff] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const reduceMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -163,8 +162,6 @@ export function SongHelperPanel({
         sessionId,
         versionId: version.id,
       });
-      setHandoff(true);
-      if (window.matchMedia('(max-width: 1023px)').matches) setCollapsed(true);
       window.requestAnimationFrame(() => {
         scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
       });
@@ -183,37 +180,15 @@ export function SongHelperPanel({
       sessionId,
       versionId: version.id,
     });
-    setHandoff(true);
     window.requestAnimationFrame(() => {
       scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
     });
-    const mobile = window.matchMedia('(max-width: 1023px)').matches;
-    if (mobile) setCollapsed(true);
     const generate = document.querySelector<HTMLButtonElement>('button[type="submit"]');
     generate?.focus();
     generate?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
   }
 
   if (!open) return null;
-
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        aria-label={SONG_HELPER_COPY.addedToForm}
-        onClick={() => setCollapsed(false)}
-        className="fixed inset-x-4 bottom-[calc(var(--tab-h,56px)+16px)] z-[80] flex h-[52px] items-center justify-between rounded-xl border border-[#2A2A38] bg-[#1C1C28] px-4 text-[15px] font-semibold text-[#F5F4F8] lg:hidden"
-        style={{
-          transition: reduceMotion
-            ? 'opacity 160ms ease'
-            : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-        }}
-      >
-        {SONG_HELPER_COPY.addedToForm}
-        <span aria-hidden>⌃</span>
-      </button>
-    );
-  }
 
   const panel = (
     <section
@@ -222,7 +197,7 @@ export function SongHelperPanel({
       className="flex h-full min-h-0 flex-col overflow-hidden bg-[#14141C] text-[#F5F4F8]"
     >
       <header className="flex h-14 shrink-0 items-center border-b border-[#2A2A38] px-2 pl-4 lg:h-[60px]">
-        <Sparkles className="h-5 w-5 text-[#6D5CFF]" aria-hidden />
+        <StreamstarAiIcon size={20} />
         <h2 className="ml-2 flex-1 font-playfair text-[20px] font-semibold leading-[26px]">
           {SONG_HELPER_COPY.title}
         </h2>
@@ -289,7 +264,7 @@ export function SongHelperPanel({
           return (
             <div key={message.id} className="flex flex-col gap-3">
               <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#978FD0]" aria-hidden />
+                <StreamstarAiIcon size={16} className="mt-0.5 shrink-0" />
                 <p className="text-[15px] leading-[21px]">{message.text}</p>
               </div>
               {version ? (
@@ -313,9 +288,6 @@ export function SongHelperPanel({
           <p className="text-sm text-[#8B8896]" aria-live="polite">
             {SONG_HELPER_COPY.writing}
           </p>
-        ) : null}
-        {handoff ? (
-          <p className="text-sm text-[#E8E6F2]">{SONG_HELPER_COPY.addedToFormDesktop}</p>
         ) : null}
         {error ? (
           <div role="alert" className="rounded-xl border border-[#FF4D6A]/40 px-3 py-2 text-sm">
@@ -436,7 +408,7 @@ function ProposalCard({
       className="overflow-hidden rounded-xl border border-[#2A2A38] bg-[#0F0F16]"
     >
       <div className="flex items-center gap-2 px-3.5 pt-3">
-        <Sparkles className="h-4 w-4 text-[#6D5CFF]" aria-hidden />
+        <StreamstarAiIcon size={16} />
         <p className="flex-1 text-[15px] font-semibold">{SONG_HELPER_COPY.proposal}</p>
         <p className="text-xs text-[#8B8896]">
           {version.edited ? SONG_HELPER_COPY.edited : SONG_HELPER_COPY.nothingMade}

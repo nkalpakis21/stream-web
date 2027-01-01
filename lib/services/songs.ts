@@ -40,6 +40,7 @@ import type {
 import { getArtist } from './artists';
 import { type CatalogSongRef } from '@/lib/songs/catalogAudio';
 import { blockSilentSongs, shelfVersionIds } from '@/lib/services/shelfVersionsPlan';
+import { resolveHeatSongs } from '@/lib/songs/heatSongs';
 import { SHELF_BATCH_GUARD } from '@/lib/songs/shelfPage';
 import {
   commitIdempotentSongCreate,
@@ -508,6 +509,47 @@ export async function omitExpiredAudioSongs<T extends ShelfSong>(
   if (songs.length === 0) return [];
   const blocked = await unplayablePublicSongIds(songs);
   return songs.filter(song => !blocked.has(song.id));
+}
+
+const MOBILE_CONFIG_PATH = 'config/mobile';
+
+async function readConfiguredHeatSongIds(): Promise<unknown> {
+  const snapshot = await getDoc(doc(db, MOBILE_CONFIG_PATH));
+  if (!snapshot.exists()) return undefined;
+  return snapshot.data()?.heatSongIds;
+}
+
+async function loadHeatSongById(songId: string): Promise<SongDocument | null> {
+  try {
+    const song = await getSong(songId);
+    if (!song) return null;
+    return song.id ? song : { ...song, id: songId };
+  } catch (error) {
+    // Private or missing songs are unreadable to a signed-out shelf.
+    console.warn('[getHeatSongs] song lookup failed', songId, error);
+    return null;
+  }
+}
+
+/**
+ * Home Heat. Uses ordered `heatSongIds` on `config/mobile` when at least one
+ * id resolves to a public, non-deleted, playable song. Otherwise ranks by
+ * play count, matching `getTopSongs`.
+ */
+export async function getHeatSongs(
+  limitCount: number = 12
+): Promise<SongDocument[]> {
+  try {
+    return await resolveHeatSongs(limitCount, {
+      heatSongIds: readConfiguredHeatSongIds,
+      songById: loadHeatSongById,
+      omitUnplayable: omitExpiredAudioSongs,
+      fallback: getTopSongs,
+    });
+  } catch (error) {
+    console.warn('[getHeatSongs] curated list failed, using top songs', error);
+    return getTopSongs(limitCount);
+  }
 }
 
 /**

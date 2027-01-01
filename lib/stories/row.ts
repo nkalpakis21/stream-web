@@ -76,3 +76,14 @@ export function orderStoryRow(input: {
 export function rowHasPublicStories(row: readonly StoryRowItem[]): boolean {
   return row.some(item => item.kind === 'artist' || item.artists.length > 0);
 }
+
+/** Active own story uses the posting artist. No story keeps the placeholder artist. */
+export function ownStoryBubble(
+  row: readonly StoryRowItem[],
+  placeholder: { name: string; photoUrl: string | null } | null
+): { name: string; photoUrl: string | null } {
+  const own = row.find(item => item.kind === 'own');
+  const poster = own && own.kind === 'own' ? own.artists[0] : null;
+  if (poster) return { name: poster.name, photoUrl: poster.photoUrl };
+  return { name: placeholder?.name ?? '', photoUrl: placeholder?.photoUrl ?? null };
+}

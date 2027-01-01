@@ -27,6 +27,7 @@ export function LyricsViewer({
 }: LyricsViewerProps) {
   const lines = splitLyricsIntoLines(stripLyricSectionTags(lyrics.raw));
   const [activeLineIndex, setActiveLineIndex] = useState<number>(-1);
+  const synced = Boolean(isPlaying && lyrics.timestamped && lyrics.timestamped.length > 0);
   const activeLineRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -92,12 +93,7 @@ export function LyricsViewer({
           (tl, i) => i === index || tl.text.includes(line)
         );
 
-        const isActive = Boolean(
-          isPlaying &&
-          activeLineIndex === index &&
-          lyrics.timestamped &&
-          lyrics.timestamped.length > 0
-        );
+        const isActive = Boolean(synced && activeLineIndex === index);
 
         return (
           <LyricsLine
@@ -105,6 +101,8 @@ export function LyricsViewer({
             ref={isActive ? activeLineRef : null}
             text={line}
             isActive={isActive}
+            dimmed={synced && !isActive}
+            upcoming={synced && activeLineIndex >= 0 && index > activeLineIndex}
             mode={mode}
             timestamp={timestampedLine?.start}
             audioUrl={audioUrl}

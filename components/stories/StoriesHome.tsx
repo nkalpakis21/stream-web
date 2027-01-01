@@ -17,7 +17,8 @@ import {
   storyCountLabel,
 } from '@/lib/stories/copy';
 import { fetchStoriesFeed, markStorySeenRequest, postStoryRequest, deleteStoryRequest, reportStoryRequest, type StoriesFeed } from '@/lib/stories/client';
-import { rowHasPublicStories } from '@/lib/stories/row';
+import { ownStoryBubble, rowHasPublicStories } from '@/lib/stories/row';
+import { getInitials } from '@/lib/utils/avatar';
 import { StoryEditor } from '@/components/stories/StoryEditor';
 import { StoryViewer } from '@/components/stories/StoryViewer';
 import './stories.css';
@@ -36,6 +37,20 @@ function readLocalSeen(): string[] {
 
 function writeLocalSeen(ids: string[]) {
   localStorage.setItem(LOCAL_SEEN, JSON.stringify([...new Set(ids)].slice(-500)));
+}
+
+function StoryFace({ photoUrl, name }: { photoUrl: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [photoUrl]);
+  if (!photoUrl || failed) {
+    return <span className="st-face st-face-initials">{getInitials(name)}</span>;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="st-face" src={photoUrl} alt="" onError={() => setFailed(true)} />
+  );
 }
 
 export function StoriesHome() {
@@ -74,7 +89,10 @@ export function StoriesHome() {
     void reload();
   }, [reload]);
 
-  const ownFace = feed?.ownArtists[0]?.photoUrl ?? null;
+  const ownBubble = ownStoryBubble(
+    feed?.row ?? [],
+    feed?.ownArtists[0] ? { name: feed.ownArtists[0].name, photoUrl: feed.ownArtists[0].photoUrl } : null
+  );
   const chosen = feed?.ownArtists.find(artist => artist.id === artistId) ?? null;
 
   const startPost = () => {
@@ -150,10 +168,7 @@ export function StoriesHome() {
             >
               <span className={`st-ring own${uploading ? ' upload' : ''}`}>
                 <span className="st-gap">
-                  {ownFace ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="st-face" src={ownFace} alt="" />
-                  ) : <span className="st-face" />}
+                  <StoryFace photoUrl={ownBubble.photoUrl} name={ownBubble.name || STORY_YOUR} />
                 </span>
                 <span
                   className="st-plus"
@@ -182,10 +197,7 @@ export function StoriesHome() {
             >
               <span className={`st-ring ${seen ? 'seen' : 'unseen'}`}>
                 <span className="st-gap">
-                  {item.artist.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="st-face" src={item.artist.photoUrl} alt="" />
-                  ) : <span className="st-face" />}
+                  <StoryFace photoUrl={item.artist.photoUrl} name={item.artist.name} />
                 </span>
               </span>
               <div className="st-label">{item.artist.name}</div>
