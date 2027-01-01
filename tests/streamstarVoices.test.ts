@@ -372,7 +372,8 @@ describe('curated Streamstar voices', () => {
     );
     assert.match(artists, /data-artist-picker/);
     assert.match(artists, />Nova</);
-    assert.match(artists, /aria-selected="true"/);
+    assert.match(artists, /aria-checked="true"/);
+    assert.match(artists, /role="radiogroup"/);
     assert.equal(artists.includes('<select'), false);
     assert.equal(artists.includes('#C8F542'), false);
 

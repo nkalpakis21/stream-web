@@ -75,9 +75,14 @@ describe('song helper copy and wiring', () => {
     const panel = readFileSync('components/songHelper/SongHelperPanel.tsx', 'utf8');
     assert.match(panel, /switchedId !== session.currentVersionId/);
     assert.match(panel, /applyVersion\(switched/);
-    assert.match(panel, /cubic-bezier\(0.2, 0.8, 0.2, 1\)/);
+    assert.equal(panel.includes('Added to the form'), false);
     const form = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
     assert.match(form, /setHelperVersionId\(fill.versionId\)/);
-    assert.match(form, /song-helper-highlight/);
+    assert.match(form, /highlighted=\{highlight\}/);
+    assert.match(readFileSync('components/create/SongFieldCard.tsx', 'utf8'), /song-helper-highlight/);
+    assert.match(form, /Describe your idea and AI drafts the prompt, style and lyrics/);
+    const picker = readFileSync('components/create/ArtistPickList.tsx', 'utf8');
+    assert.match(picker, /role="radiogroup"/);
+    assert.match(picker, /#6D5CFF/);
   });
 });

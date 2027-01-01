@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Sparkles } from 'lucide-react';
 import { ArtistPickList } from '@/components/create/ArtistPickList';
+import { SongFieldCard } from '@/components/create/SongFieldCard';
 import { SoundWaveLoader } from '@/components/ui/SoundWaveLoader';
 import { getFreshIdToken, userFacingApiError } from '@/lib/api/clientAuth';
 import { SONG_LYRICS_MAX, SONG_PROMPT_MAX } from '@/lib/create/limits';
@@ -384,11 +385,31 @@ export function CreativeSongForm({
 
   return (
     <div className={helperOpen ? 'lg:flex lg:items-start lg:gap-6' : undefined}>
-      <div className={`mx-auto w-full max-w-[680px] ${helperOpen ? 'lg:mr-[424px]' : ''}`}>
+      <div className={`mx-auto w-full max-w-[720px] ${helperOpen ? 'lg:mr-[424px]' : ''}`}>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
+          {songHelperEnabled ? (
+            <button
+              type="button"
+              aria-label={SONG_HELPER_COPY.entry}
+              onClick={() => setHelperOpen(true)}
+              className="flex min-h-[72px] w-full cursor-pointer items-center gap-3 rounded-[20px] border border-[#6D5CFF]/50 bg-[#6D5CFF]/15 px-4 py-3 text-left hover:bg-[#6D5CFF]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6D5CFF]"
+            >
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#6D5CFF]/30">
+                <Sparkles className="h-5 w-5 text-[#6D5CFF]" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold text-white">{SONG_HELPER_COPY.entry}</span>
+                <span className="mt-0.5 block text-[13px] leading-[18px] text-[#8B8896]">
+                  Describe your idea and AI drafts the prompt, style and lyrics
+                </span>
+              </span>
+              <span aria-hidden className="text-[#8B8896]">›</span>
+            </button>
+          ) : null}
+
           <div>
-            <p className="mb-1.5 block text-sm font-medium text-foreground">Artist</p>
+            <p className="mb-2 block text-sm font-semibold text-white">Artist</p>
             <ArtistPickList
               artists={artists.map(artist => ({
                 id: artist.id,
@@ -401,8 +422,8 @@ export function CreativeSongForm({
             />
           </div>
 
-          <div>
-            <label htmlFor="title" className="mb-1.5 block text-sm font-medium text-foreground">
+          <SongFieldCard label="Title" count={formData.title.length} max={300} highlighted={highlight}>
+            <label htmlFor="title" className="sr-only">
               Title
             </label>
             <input
@@ -412,42 +433,43 @@ export function CreativeSongForm({
               value={formData.title}
               onChange={e => setFormData({ ...formData, title: e.target.value })}
               placeholder="Midnight Dreams"
-              className="h-12 w-full rounded-[12px] border border-white/10 bg-[#14141C] px-4 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2]"
+              className="h-12 w-full bg-transparent text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
             />
-          </div>
+          </SongFieldCard>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="prompt" className="block text-sm font-medium text-foreground">
-                Prompt
-              </label>
-              {songHelperEnabled ? (
-                <button
-                  type="button"
-                  aria-label={SONG_HELPER_COPY.entry}
-                  onClick={() => setHelperOpen(true)}
-                  className="mr-auto ml-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#F5F4F8]"
-                >
-                  <Sparkles className="h-4 w-4 text-logo" aria-hidden />
-                  {SONG_HELPER_COPY.entry}
-                </button>
-              ) : null}
-              <span
-                className={`text-xs font-medium transition-colors ${
-                  formData.prompt.length > SONG_PROMPT_MAX
-                    ? 'text-red-500'
-                    : formData.prompt.length > SONG_PROMPT_MAX - 100
-                    ? 'text-yellow-500'
-                    : 'text-muted-foreground'
-                }`}
-              >
-                {formData.prompt.length} / {SONG_PROMPT_MAX}
-              </span>
-            </div>
+          <SongFieldCard
+            label="Prompt"
+            count={formData.prompt.length}
+            max={SONG_PROMPT_MAX}
+            highlighted={highlight}
+            chips={(selectedArtist?.styleDNA?.moods ?? []).filter(Boolean)}
+            onChip={chip => {
+              const next = formData.prompt.trim() ? `${formData.prompt.trim()} ${chip}` : chip;
+              const fitted = fitUserText(next, SONG_PROMPT_MAX);
+              setFormData({ ...formData, prompt: fitted.text });
+              setFormDirty(true);
+            }}
+            editor={
+              <textarea
+                aria-label="Prompt editor"
+                rows={12}
+                value={formData.prompt}
+                onChange={e => {
+                  const fitted = fitUserText(e.target.value, SONG_PROMPT_MAX);
+                  setFormData({ ...formData, prompt: fitted.text });
+                  setFormDirty(true);
+                }}
+                className="min-h-[280px] w-full resize-none bg-transparent text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
+              />
+            }
+          >
+            <label htmlFor="prompt" className="sr-only">
+              Prompt
+            </label>
             <textarea
               id="prompt"
               required
-              rows={3}
+              rows={4}
               value={formData.prompt}
               onChange={e => {
                 const fitted = fitUserText(e.target.value, SONG_PROMPT_MAX);
@@ -456,30 +478,35 @@ export function CreativeSongForm({
                 setFormDirty(true);
               }}
               placeholder="Vibe and story of the song"
-              className={`w-full resize-none rounded-[12px] border bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
-                highlight ? 'song-helper-highlight ' : ''
-              }${
-                formData.prompt.length > SONG_PROMPT_MAX
-                  ? 'border-red-500 focus:ring-red-500'
-                  : formData.prompt.length > SONG_PROMPT_MAX - 100
-                  ? 'border-yellow-500 focus:ring-yellow-500'
-                  : 'border-border'
-              }`}
+              className="w-full resize-none bg-transparent py-1 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
             />
-          </div>
+          </SongFieldCard>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="lyrics" className="block text-sm font-medium text-foreground">
-                Lyrics <span className="font-normal text-[#8B8896]">Optional</span>
-              </label>
-              <span className="text-xs font-medium text-muted-foreground">
-                {lyrics.length} / {SONG_LYRICS_MAX}
-              </span>
-            </div>
+          <SongFieldCard
+            label="Lyrics"
+            count={lyrics.length}
+            max={SONG_LYRICS_MAX}
+            highlighted={highlight}
+            editor={
+              <textarea
+                aria-label="Lyrics editor"
+                rows={12}
+                value={lyrics}
+                onChange={event => {
+                  const fitted = fitUserText(event.target.value, SONG_LYRICS_MAX);
+                  setLyrics(fitted.text);
+                  setFormDirty(true);
+                }}
+                className="min-h-[280px] w-full resize-none bg-transparent text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
+              />
+            }
+          >
+            <label htmlFor="lyrics" className="sr-only">
+              Lyrics
+            </label>
             <textarea
               id="lyrics"
-              rows={4}
+              rows={5}
               value={lyrics}
               disabled={loading}
               onChange={event => {
@@ -489,11 +516,9 @@ export function CreativeSongForm({
                 setFormDirty(true);
               }}
               placeholder="Optional. Leave blank and the artist writes the lyrics."
-              className={`w-full resize-none rounded-[12px] border border-white/10 bg-[#14141C] px-4 py-2.5 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none focus:ring-2 focus:ring-[#E8E6F2] ${
-                highlight ? 'song-helper-highlight' : ''
-              }`}
+              className="w-full resize-none bg-transparent py-1 text-[#F5F4F8] placeholder:text-[#8B8896] focus:outline-none"
             />
-          </div>
+          </SongFieldCard>
 
           {trimNotice ? (
             <p role="status" className="text-xs text-[#8B8896]">
@@ -510,7 +535,7 @@ export function CreativeSongForm({
               type="submit"
               aria-busy={loading}
               disabled={loading || formData.prompt.length > SONG_PROMPT_MAX || formData.prompt.trim().length === 0 || lyrics.length > SONG_LYRICS_MAX}
-              className="group flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8E6F2] px-6 text-base font-semibold text-[#0A0A10] hover:opacity-90 disabled:cursor-not-allowed"
+              className="group flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-[#E8E6F2]/90 px-6 text-base font-semibold text-[#0A0A10] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] backdrop-blur-md hover:bg-[#E8E6F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6D5CFF] disabled:cursor-not-allowed"
             >
               <Sparkles className="h-[18px] w-[18px] shrink-0 text-logo" aria-hidden />
               {loading ? (
