@@ -102,4 +102,37 @@ describe('story editor and owner viewer', () => {
     assert.match(viewer, /paused \|\| menu/);
     assert.equal(viewer.includes("menu === 'menu' && own"), false);
   });
+
+  it('fills the active bar with a linear transform animation and resumes from the current progress', () => {
+    const viewer = readFileSync('components/stories/StoryViewer.tsx', 'utf8');
+    const css = readFileSync('components/stories/stories.css', 'utf8');
+    assert.equal(viewer.includes('setInterval'), false);
+    assert.equal(viewer.includes('progress * 100'), false);
+    assert.match(viewer, /fillFromRef/);
+    assert.match(viewer, /animationPlayState: paused \|\| menu \? 'paused' : 'running'/);
+    assert.match(viewer, /captureFill/);
+    assert.match(css, /transform-origin: left center/);
+    assert.match(css, /@keyframes st-story-fill/);
+    assert.match(css, /animation-timing-function: linear/);
+  });
+
+  it('tints the lyrics card on the mobile breakpoint and keeps desktop on the current surface', () => {
+    const css = readFileSync('app/globals.css', 'utf8');
+    const section = readFileSync('components/lyrics/LyricsSection.tsx', 'utf8');
+    assert.match(section, /lyrics-card-title/);
+    assert.match(css, /\.lyrics-card-title \{[\s\S]*font-size: 16px/);
+    assert.match(css, /html\.listen \.lyrics-listen \{[\s\S]*font-size: 23px/);
+    assert.match(css, /html\.listen \.lyrics-listen \{[\s\S]*font-weight: 700/);
+    assert.match(css, /\.lyrics-card \{[\s\S]*background: var\(--surface, #14141C\)/);
+    assert.match(css, /@media \(max-width: 1023px\) \{\s*\.lyrics-card \{\s*background: rgba\(109, 92, 255, 0\.16\)/);
+  });
+
+  it('keeps the more and close buttons together on the right', () => {
+    const viewer = readFileSync('components/stories/StoryViewer.tsx', 'utf8');
+    const css = readFileSync('components/stories/stories.css', 'utf8');
+    assert.match(viewer, /className="st-vactions"/);
+    assert.match(css, /\.st-vactions \{[\s\S]*margin-left: auto/);
+    assert.match(css, /\.st-vactions \{[\s\S]*gap: 10px/);
+    assert.match(css, /\.st-iconbtn \{[\s\S]*width: 44px/);
+  });
 });
