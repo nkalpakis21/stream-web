@@ -78,12 +78,14 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
             headline={CREATE_SONG_TILE_TITLE}
             subheadline={CREATE_SONG_TILE_BODY}
             accessibilityLabel={CREATE_SONG_TILE_LABEL}
+            tone="song"
             onClick={() => go(STUDIO_NEW_SONG_HREF, ANALYTICS_EVENTS.CREATE_SHEET_SONG)}
           />
           <CreatePlusTile
             headline={CREATE_ARTIST_TILE_TITLE}
             subheadline={CREATE_ARTIST_TILE_BODY}
             accessibilityLabel={CREATE_ARTIST_TILE_LABEL}
+            tone="artist"
             onClick={() => go(CREATE_ARTIST_HREF, ANALYTICS_EVENTS.CREATE_SHEET_ARTIST)}
           />
           {podcastsEnabled ? (
@@ -91,6 +93,7 @@ export function CreateEntrySheet({ open, onOpenChange }: CreateEntrySheetProps) 
               headline={CREATE_PODCAST_TILE_TITLE}
               subheadline={CREATE_PODCAST_TILE_BODY}
               accessibilityLabel={CREATE_PODCAST_TILE_LABEL}
+              tone="podcast"
               onClick={() => go(CREATE_PODCAST_HREF)}
             />
           ) : null}

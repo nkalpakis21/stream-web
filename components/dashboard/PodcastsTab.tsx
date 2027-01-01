@@ -237,6 +237,8 @@ export function PodcastsTab() {
             headline={NEW_EPISODE_TILE_TITLE}
             subheadline={NEW_EPISODE_TILE_BODY}
             accessibilityLabel={NEW_EPISODE_TILE_LABEL}
+            tone="episode"
+            span="full"
             onClick={openCreate}
           />
         </div>
