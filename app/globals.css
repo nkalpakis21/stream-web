@@ -669,6 +669,36 @@ select:focus-visible {
   box-shadow: 0 0 0 1px var(--accent, #e8e6f2);
 }
 
+/* Song field cards are the field. The control inside stays borderless. */
+.song-field-card input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']):not([type='color']),
+.song-field-card textarea {
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  min-height: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.song-field-card textarea {
+  min-height: 0;
+}
+
+.song-field-card input:focus,
+.song-field-card input:focus-visible,
+.song-field-card textarea:focus,
+.song-field-card textarea:focus-visible {
+  outline: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.song-field-card:focus-within {
+  border-color: #6d5cff;
+  box-shadow: 0 0 0 1px #6d5cff;
+}
+
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,

@@ -79,7 +79,13 @@ describe('song helper copy and wiring', () => {
     const form = readFileSync('components/dashboard/CreativeSongForm.tsx', 'utf8');
     assert.match(form, /setHelperVersionId\(fill.versionId\)/);
     assert.match(form, /highlighted=\{highlight\}/);
-    assert.match(readFileSync('components/create/SongFieldCard.tsx', 'utf8'), /song-helper-highlight/);
+    const card = readFileSync('components/create/SongFieldCard.tsx', 'utf8');
+    assert.match(card, /song-helper-highlight/);
+    assert.match(card, /song-field-card/);
+    assert.match(card, /querySelector<HTMLElement>\('input, textarea'\)/);
+    const css = readFileSync('app/globals.css', 'utf8');
+    assert.match(css, /\.song-field-card:focus-within/);
+    assert.match(css, /background-color: transparent !important/);
     assert.match(form, /Describe your idea and AI drafts the prompt, style and lyrics/);
     const picker = readFileSync('components/create/ArtistPickList.tsx', 'utf8');
     assert.match(picker, /role="radiogroup"/);
