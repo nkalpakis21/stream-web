@@ -114,6 +114,11 @@ describe('story editor and owner viewer', () => {
     assert.match(css, /transform-origin: left center/);
     assert.match(css, /@keyframes st-story-fill/);
     assert.match(css, /animation-timing-function: linear/);
+    assert.match(css, /\.st-bar \{[\s\S]*height: 3px/);
+    assert.match(css, /\.st-bar \{[\s\S]*border-radius: 9999px/);
+    assert.match(css, /\.st-bar \{[\s\S]*overflow: hidden/);
+    const fillRule = css.match(/\.st-bar > i \{[^}]*\}/)?.[0] ?? '';
+    assert.equal(fillRule.includes('border-radius'), false);
   });
 
   it('tints the lyrics card on the mobile breakpoint and keeps desktop on the current surface', () => {

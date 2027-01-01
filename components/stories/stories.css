@@ -343,7 +343,8 @@
 }
 .st-bar {
   flex: 1;
-  height: 2.5px;
+  height: 3px;
+  border-radius: 9999px;
   background: rgba(255,255,255,.35);
   overflow: hidden;
 }
