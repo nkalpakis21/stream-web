@@ -19,6 +19,20 @@ describe('discover grid', () => {
     assert.match(card, /fontSize: 12/);
     assert.match(card, /fontSize: 11/);
     assert.match(card, /compact/);
+    assert.match(card, /href=\{`\/songs\/\$\{song\.id\}`\}/);
+  });
+
+  it('hides the artwork play overlay when the cover opens the song page', () => {
+    const art = readFileSync('components/songs/PlayableArt.tsx', 'utf8');
+    const songCard = readFileSync('components/songs/SongCard.tsx', 'utf8');
+    const stage = readFileSync('components/songs/SongStage.tsx', 'utf8');
+    const skeleton = readFileSync('components/discover/SongCardSkeleton.tsx', 'utf8');
+    assert.match(art, /showPlayAffordance \?\? !href/);
+    assert.match(art, /playOnArt \?/);
+    assert.match(songCard, /href=\{`\/songs\/\$\{shown\.id\}`\}/);
+    assert.match(stage, /<PlayableArt/);
+    assert.doesNotMatch(stage, /href=/);
+    assert.doesNotMatch(skeleton, /rounded-full bg-black\/55/);
   });
 
   it('paints the search field light, with a bold dark icon and dark type', () => {

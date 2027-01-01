@@ -2,7 +2,7 @@ export const DISCOVER_SONG_GRID =
   'grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6';
 
 /**
- * Skeleton for SongCard — square PlayableArt + play circle + title/artist.
+ * Skeleton for SongCard — square cover + title/artist.
  * Discover / New pass showCluster so the metric row slot is reserved.
  */
 export function SongCardSkeleton({
@@ -18,13 +18,7 @@ export function SongCardSkeleton({
         className={`relative aspect-square overflow-hidden bg-muted ${
           compact ? 'rounded-[8px]' : 'rounded-cover'
         }`}
-      >
-        <span
-          className={`absolute inset-0 z-10 m-auto flex rounded-full bg-black/55 ${
-            compact ? 'h-8 w-8' : 'h-12 w-12'
-          }`}
-        />
-      </div>
+      />
       <div className={compact ? 'mt-1' : 'p-3'}>
         <div className={`${compact ? 'h-3' : 'h-4'} w-3/4 rounded bg-muted`} />
         <div className="mt-0.5 h-3 w-1/2 rounded bg-muted" />
