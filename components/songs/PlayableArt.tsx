@@ -38,10 +38,10 @@ interface PlayableArtProps {
   /** Discover grid: 8px corners and a smaller play control. */
   compact?: boolean;
   /**
-   * Artwork that navigates (`href`) hides the circular overlay.
-   * Artwork that plays in place keeps it. Pass this only to override that.
+   * Cover click plays through the overlay button, even when the art also has a song link.
+   * Set false only when clicking the cover navigates and does not play.
    */
-  showPlayAffordance?: boolean;
+  playsOnCoverClick?: boolean;
 }
 
 export function PlayableArt({
@@ -58,9 +58,9 @@ export function PlayableArt({
   sharePage = false,
   emptyInitials = null,
   compact = false,
-  showPlayAffordance,
+  playsOnCoverClick = true,
 }: PlayableArtProps) {
-  const playOnArt = showPlayAffordance ?? !href;
+  const playOnArt = playsOnCoverClick;
   const radius = compact ? 'rounded-[8px]' : 'rounded-cover';
   const coverSizes = compact ? '(max-width: 640px) 25vw, 16vw' : '(max-width: 768px) 50vw, 25vw';
   const { play, nowPlaying, isPlaying, togglePlayPause } = useSongPlayer();
@@ -132,7 +132,23 @@ export function PlayableArt({
       style={playingCover ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}
     >
       <div className={`relative aspect-square overflow-hidden ${radius}`}>
-        {href ? (
+        {playOnArt ? (
+          <button
+            type="button"
+            onClick={onPlay}
+            className="absolute inset-0"
+            aria-label={showPause ? `Pause ${title}` : `Play ${title}`}
+          >
+            <CoverMedia
+              cover={coverFields}
+              title={title}
+              playback={playback}
+              sizes={coverSizes}
+              rounded={radius}
+              emptyInitials={emptyInitials}
+            />
+          </button>
+        ) : href ? (
           <Link href={href} className="absolute inset-0" aria-label={`${title} by ${artistName}`}>
             <CoverMedia
               cover={coverFields}
