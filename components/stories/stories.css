@@ -347,8 +347,24 @@
   background: rgba(255,255,255,.35);
   overflow: hidden;
 }
-.st-bar > i { display: block; height: 100%; background: #fff; width: 0; }
-.st-bar.done > i { width: 100%; }
+.st-bar > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.st-bar.done > i { transform: scaleX(1); }
+.st-bar.playing > i {
+  animation-name: st-story-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes st-story-fill {
+  from { transform: scaleX(var(--st-from, 0)); }
+  to { transform: scaleX(1); }
+}
 .st-vhead {
   position: absolute;
   top: 18px;
@@ -360,6 +376,18 @@
   z-index: 3;
   color: #fff;
 }
+.st-vactions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.st-vactions .st-iconbtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.st-vactions .st-frame-close { display: none; }
 .st-vhead img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .st-vhead button.face { border: 0; background: none; padding: 0; }
 .st-ownerbar {
@@ -434,7 +462,8 @@
 }
 @media (max-width: 1023px) {
   .st-page-close { display: none; }
-  .st-frame-close { display: grid; place-items: center; }
+  .st-frame-close,
+  .st-vactions .st-frame-close { display: grid; place-items: center; }
   .st-arrow { display: none; }
 }
 .st-fail {

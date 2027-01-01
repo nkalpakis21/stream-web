@@ -27,12 +27,7 @@ export function LyricsSection({
   isPlaying = false,
 }: LyricsSectionProps) {
   const [mode, setMode] = useState<DisplayMode>('minimal');
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    setIsVisible(true);
-  }, []);
+  const [isExpanded, setIsExpanded] = useState(true);
 
   useEffect(() => {
     if (mode !== 'immersive') return;
@@ -50,89 +45,50 @@ export function LyricsSection({
   return (
     <section className="w-full">
       {mode === 'minimal' && (
-        <div
-          className={`relative bg-gradient-to-br from-card via-card to-card/95 rounded-xl border border-border/50 overflow-hidden shadow-2xl backdrop-blur-sm transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-          }`}
-          style={{
-            boxShadow: '0 20px 60px -15px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05)',
-          }}
-        >
-          {/* Decorative gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-accent/10 pointer-events-none" />
-          
-          {/* Header */}
-          <div className="relative">
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="w-full px-8 py-6 flex items-center justify-between text-left hover:bg-muted/30 transition-all duration-300 group"
-              aria-expanded={isExpanded}
-              aria-label={isExpanded ? 'Collapse lyrics' : 'Expand lyrics'}
-            >
-              <div className="flex items-center gap-4">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-accent/20 rounded-xl blur-xl group-hover:bg-accent/30 transition-all duration-300" />
-                  <div className="relative p-2 bg-gradient-to-br from-accent/10 to-accent/5 rounded-xl">
-                    <svg
-                      className="w-6 h-6 text-accent"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                      />
-                    </svg>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[21px] leading-7 font-bold text-foreground tracking-tight">Lyrics</h3>
-                  <p className="text-sm text-muted-foreground mt-0.5">Tap to {isExpanded ? 'collapse' : 'expand'}</p>
-                </div>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-0 bg-accent/10 rounded-full blur-lg group-hover:bg-accent/20 transition-all duration-300" />
+        <div className="lyrics-card">
+          <div className="lyrics-card-head">
+            <h3 className="lyrics-card-title">Lyrics</h3>
+            <div className="lyrics-card-actions">
+              <button
+                type="button"
+                className="lyrics-icon-btn"
+                onClick={() => setMode('immersive')}
+                aria-label="View lyrics in immersive mode"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="lyrics-icon-btn"
+                onClick={() => setIsExpanded(!isExpanded)}
+                aria-expanded={isExpanded}
+                aria-label={isExpanded ? 'Collapse lyrics' : 'Expand lyrics'}
+              >
                 <svg
-                  className={`relative w-6 h-6 text-accent transition-all duration-300 ${
-                    isExpanded ? 'rotate-180' : ''
-                  }`}
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  viewBox="0 0 24 24"
+                  aria-hidden
+                  className={isExpanded ? 'lyrics-chevron-open' : undefined}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
-              </div>
-            </button>
+              </button>
+            </div>
           </div>
 
           {isExpanded && (
-            <div className="relative px-8 pb-8 pt-4 border-t border-border/50">
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
-              <LyricsViewer
-                lyrics={lyrics}
-                mode={mode}
-                currentTime={currentTime}
-                isPlaying={isPlaying}
-                audioUrl={audioUrl}
-              />
-              <LyricsControls
-                mode={mode}
-                onModeChange={setMode}
-                lyrics={lyrics}
-                songTitle={songTitle}
-                artistName={artistName}
-                albumCoverUrl={albumCoverUrl}
-              />
-            </div>
+            <LyricsViewer
+              lyrics={lyrics}
+              mode={mode}
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+              audioUrl={audioUrl}
+            />
           )}
         </div>
       )}
